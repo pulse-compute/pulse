@@ -27,6 +27,9 @@ try {
   const result=spawnSync(process.execPath,['fixture.cjs'],{cwd,stdio:'inherit',timeout:120000});
   if(result.error)throw result.error;
   if(result.status!==0)throw new Error('NODE-01 fixture failed: '+result.status);
+  const codecs=spawnSync(process.execPath,[path.join(__dirname,'node-build-schema-codecs.cjs')],{cwd,stdio:'inherit',timeout:120000});
+  if(codecs.error)throw codecs.error;
+  if(codecs.status!==0)throw new Error('Node build schema codecs failed: '+codecs.status);
 } finally { fs.rmSync(cwd,{recursive:true,force:true}); }
 
 }

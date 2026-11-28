@@ -12,7 +12,7 @@ export const contextCorpus = freeze({
     "commands": "pulse.cli-command-spec.v5",
     "diagnostics": "pulse.cli-diagnostics.v1"
   },
-  "corpusHash": "671277583153aca29d475efa15910a8febd6916bdc48663d2fe6558aa2199e27",
+  "corpusHash": "239873bda6a2c8b106db5118c2aad21a02d62ca302ffef571f50a4093ebed94f",
   "limits": {
     "maxContentBytes": 24576,
     "maxRecords": 512,
@@ -454,9 +454,9 @@ export const contextCorpus = freeze({
         "endLine": 233,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:One application contract and one compiler spine",
-        "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
+        "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
         "startLine": 111,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
       },
       "status": "candidate",
       "tags": [
@@ -533,9 +533,9 @@ export const contextCorpus = freeze({
         "endLine": 1707,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Retained build metadata",
-        "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
+        "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
         "startLine": 1689,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
       },
       "status": "candidate",
       "tags": [
@@ -620,9 +620,9 @@ export const contextCorpus = freeze({
         "endLine": 2449,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Providers, targets, and eligibility",
-        "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
+        "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
         "startLine": 2088,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
       },
       "status": "candidate",
       "tags": [
@@ -834,9 +834,9 @@ export const contextCorpus = freeze({
         "endLine": 2538,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Package-owned capabilities",
-        "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
+        "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
         "startLine": 2450,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
       },
       "status": "candidate",
       "tags": [
@@ -999,9 +999,9 @@ export const contextCorpus = freeze({
         "endLine": 1853,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Report comparison contract",
-        "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
+        "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
         "startLine": 1708,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
       },
       "status": "candidate",
       "tags": [
@@ -10372,9 +10372,9 @@ export const contextCorpus = freeze({
         "endLine": 45,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Configure the Node provider",
-        "sha256": "993b227f882b28a818faa873e25dc4e0a936a8db6d76228e9e5644d717296744",
+        "sha256": "09ae58f85657e5f46738fb808a7c010a894089002d8e1b76a3bdd733197d56a2",
         "startLine": 8,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/caa93aaea474d511a0de2a9658abc4a25d356b9d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/be19f6f5752aa43d5a1259e15de8be622ea73ff8"
       },
       "status": "candidate",
       "tags": [
@@ -10396,12 +10396,12 @@ export const contextCorpus = freeze({
       "id": "node/javascript",
       "pulseVersion": "1.0.0-beta.11",
       "source": {
-        "endLine": 105,
+        "endLine": 108,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Node JavaScript candidate",
-        "sha256": "993b227f882b28a818faa873e25dc4e0a936a8db6d76228e9e5644d717296744",
-        "startLine": 82,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/caa93aaea474d511a0de2a9658abc4a25d356b9d"
+        "sha256": "09ae58f85657e5f46738fb808a7c010a894089002d8e1b76a3bdd733197d56a2",
+        "startLine": 85,
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/be19f6f5752aa43d5a1259e15de8be622ea73ff8"
       },
       "status": "candidate",
       "tags": [
@@ -10418,17 +10418,17 @@ export const contextCorpus = freeze({
         }
       ],
       "category": "guide",
-      "content": "## Node Native candidate\n\nWith `target: 'native'`, `pulse build` emits:\n\n```text\ncanonical-program.json\ncanonical-handler.cjs\ncanonical-native-plan.json\ncanonical-native.wasm\npulse-build.json\n```\n\nThe Wasm imports the provider-neutral `pulse_host` contract. The build manifest\nrecords the Node Native target, compiler identity, imports/exports,\noptimization profile, provider requirements, and artifact hashes.\n\nThe production launcher loads the build manifest, verifies the plan, Wasm and\npackage artifact hashes, and validates the Native ABI before readiness. Each\nrequest executes the built Wasm; it never loads `canonical-handler.cjs` or\nfalls back to JavaScript.\n",
-      "contentSha256": "fca15624391eee00ff9ceecd05905b5beefb860651431a8635425a8b716469c6",
+      "content": "## Node Native candidate\n\nWith `target: 'native'`, `pulse build` emits:\n\n```text\ncanonical-program.json\ncanonical-handler.cjs\ncanonical-native-plan.json\ncanonical-native.wasm\npulse-build.json\n```\n\nThe Wasm imports the provider-neutral `pulse_host` contract. The build manifest\nrecords the Node Native target, compiler identity, imports/exports,\noptimization profile, provider requirements, and artifact hashes.\n\nThe production launcher loads the build manifest, verifies the plan, Wasm and\npackage artifact hashes, and validates the Native ABI before readiness. It generates\nschema preflight codecs once per loaded build and reuses them across requests and\nlauncher restarts. Codec ownership stays with that launcher; separate builds do\nnot share a global cache. Each request still owns a fresh Wasm instance, memory,\nNative codec bridge and effect lifecycle. It never loads `canonical-handler.cjs`\nor falls back to JavaScript.\n",
+      "contentSha256": "b6232be837ff329a1ebff8d6d2deb0340deea1007f202b4483338cc21ec602c9",
       "id": "node/native",
       "pulseVersion": "1.0.0-beta.11",
       "source": {
-        "endLine": 81,
+        "endLine": 84,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Node Native candidate",
-        "sha256": "993b227f882b28a818faa873e25dc4e0a936a8db6d76228e9e5644d717296744",
+        "sha256": "09ae58f85657e5f46738fb808a7c010a894089002d8e1b76a3bdd733197d56a2",
         "startLine": 61,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/caa93aaea474d511a0de2a9658abc4a25d356b9d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/be19f6f5752aa43d5a1259e15de8be622ea73ff8"
       },
       "status": "candidate",
       "tags": [
@@ -10454,12 +10454,12 @@ export const contextCorpus = freeze({
       "id": "node/production",
       "pulseVersion": "1.0.0-beta.11",
       "source": {
-        "endLine": 201,
+        "endLine": 204,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Production launcher (NODE-01)",
-        "sha256": "993b227f882b28a818faa873e25dc4e0a936a8db6d76228e9e5644d717296744",
-        "startLine": 122,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/caa93aaea474d511a0de2a9658abc4a25d356b9d"
+        "sha256": "09ae58f85657e5f46738fb808a7c010a894089002d8e1b76a3bdd733197d56a2",
+        "startLine": 125,
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/be19f6f5752aa43d5a1259e15de8be622ea73ff8"
       },
       "status": "candidate",
       "tags": [
@@ -11407,8 +11407,8 @@ export const contextCorpus = freeze({
   "sources": [
     {
       "path": "docs/architecture/current-contracts.md",
-      "sha256": "51b30ceadbc185159c7be2b1c2fc2025cf5edda8e24dc9a84b5b19b09f45239c",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/c5edb127e7a1978b46358c68ad96ee73234881f7"
+      "sha256": "648284661d6dee38b74d8ea5b4597389db44aa9b2b753b8564158d8b4b7a63a3",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/96c8ddbc1cc94db9c55a8e79583a3ee4223b7ca6"
     },
     {
       "path": "docs/concepts/bodies.md",
@@ -11432,8 +11432,8 @@ export const contextCorpus = freeze({
     },
     {
       "path": "docs/guides/deploying-node.md",
-      "sha256": "993b227f882b28a818faa873e25dc4e0a936a8db6d76228e9e5644d717296744",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/caa93aaea474d511a0de2a9658abc4a25d356b9d"
+      "sha256": "09ae58f85657e5f46738fb808a7c010a894089002d8e1b76a3bdd733197d56a2",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/be19f6f5752aa43d5a1259e15de8be622ea73ff8"
     },
     {
       "path": "docs/guides/json-schemas.md",
