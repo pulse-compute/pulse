@@ -199,6 +199,84 @@ The HTTP host preserves existing opaque responses without implicit text decoding
 No event transport, TLS termination, automatic environment loading, hot reload,
 or durable KV backend is added by this launcher.
 
+## Production observation and cleanup ownership
+
+The launcher accepts an optional `onObservation(record)` host callback and
+`maxObservationsPerRequest` (0–4096, default 64). Records use
+`pulse.node-observation.v1`. A request-completed summary carries a launcher-local
+request ID, host generation, target, status (null when headers were never sent),
+terminal outcome, monotonic elapsed time, phase durations, and effect/cleanup
+counters. Request IDs and generations correlate late work without accepting an
+inbound identifier. Records omit URLs, headers, bodies, store keys, namespace and
+binding names, credentials, application values and exception text.
+
+```js
+const launcher = createNodeLauncher({
+  target: 'native', buildDir: '/srv/app/dist',
+  maxObservationsPerRequest: 0, // summaries only; accounting remains enabled
+  onObservation(record) {
+    if (record.type === 'request-completed') {
+      metrics.recordDuration(record.durationMs);
+      metrics.recordPendingCleanup(record.cleanup.pending);
+    }
+  },
+});
+```
+
+`metrics` above is the deployment owner's bounded, nonblocking metrics sink.
+Callbacks are trusted host code and must return quickly. Exceptions are isolated
+and counted. A returned promise is never awaited by request execution; while one
+observer promise is outstanding, subsequent records are dropped. There is no
+observer queue. The launcher cannot preempt blocking synchronous callback code.
+
+Effect/cleanup start and settlement records are capped per request; the cap
+includes late work. A zero cap selects summaries only. Summaries, admission
+rejections and drain results are outside that per-request cap but obey the same
+single-outstanding-observer rule. `status().observation.observationsDropped`
+counts suppressed records, and `observerErrors` counts callback failures. Status
+accounting works even when no observer is installed or delivery is dropped.
+
+`status().observation` contains fixed-size lifetime counters, active owner count,
+peak ownership, pending/settled/failed effects and cleanup, late settlements,
+request cancellation/deadlines, admission rejections, forced drains and uncertain
+writes. Counters persist across `start()` generations. A conditional mutation
+cancelled after dispatch increments `unknownWrites`; this means it may have
+committed, never that it rolled back. Cancellation does not count as provider
+settlement. A fulfilled conditional result can still represent a failed or
+unknown business operation; effect failure counters describe thrown/rejected
+provider work, not all business failures.
+
+Phase durations cover body admission, execution through response construction,
+and response delivery. Execution includes provider waits and cleanup performed
+on that path. Effect duration is the sum of observed provider-operation elapsed
+times, including overlapping operations and nested realization work; it is not
+exclusive CPU time or a value to subtract from total duration. These summaries
+do not export the runtime's existing detailed traces or change their retention.
+
+HTTP Native adapter disposal and abandoned-body cancellation remain asynchronous.
+Started cleanup is tracked through settlement, including failures and bodies
+arriving after cancellation. Native delivery tickets are still invalidated before
+cleanup. An execution failure retains priority over a cleanup failure. Existing
+JavaScript adapter disposal remains awaited; the observer does not alter that
+contract. Response completion is not a declaration that cleanup has finished.
+
+A request with outstanding provider work or cleanup continues to consume one
+`maxConcurrentRequests` slot after its HTTP handler ends. New application requests
+receive 503 when these owners exhaust capacity. Readiness still reports host
+initialization, not capacity or dependency health. `close()` waits for handlers
+and tracked work until `shutdownTimeoutMs`; its result includes `pendingEffects`
+and `pendingCleanup` at that instant, and a `drain-completed` record additionally
+reports outstanding owners. Forced close revokes request authority and destroys
+sockets, but never reports unsettled work as completed. Late settlement updates
+live status under the original generation and releases its capacity slot.
+Restarting the launcher does not erase these owners. A permanently uncooperative
+provider requires the deployment owner's process recovery policy.
+
+The public integration covers Node Native and Node JavaScript. The observer seam
+in the managed host/runtime is internal; it grants no application capability or
+lifecycle callback authority. Fastly's generated Native driver has separate
+resource/lifecycle machinery and does not inherit this Node observation API.
+
 ## Deployment-owner boundary
 
 After Pulse produces and validates the candidate, the deployment owner remains

@@ -23,6 +23,10 @@ export interface NodeLauncherOptions {
   maxEffects?: number;
   maxConcurrentRequests?: number;
   maxConnections?: number;
+  /** Optional trusted, fast host callback. Payload-free records; exceptions are counted and isolated. */
+  onObservation?: (observation: NodeLauncherObservation) => void;
+  /** Maximum effect/cleanup detail records per request, 0–4096; default 64. Summaries are separate. */
+  maxObservationsPerRequest?: number;
   /** Explicit outbound fetch authorization; default false. */
   networkFetch?: boolean;
   /** Strict structured JSON policy; default true. Development profile values are not loaded. */
@@ -37,16 +41,64 @@ export interface NodeLauncherOptions {
   /** In-memory reference KV seed. Reset on restart; no durability promise. */
   kv?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
+export interface NodeWorkCounters {
+  readonly started: number;
+  readonly settled: number;
+  readonly failed: number;
+  readonly pending: number;
+  readonly peak: number;
+  /** Sum of operation durations, including overlapping operations; not CPU time. */
+  readonly durationMs: number;
+}
+export interface NodeLauncherObservationStatus {
+  readonly requestsStarted: number;
+  readonly requestsCompleted: number;
+  readonly requestsFailed: number;
+  readonly requestsCancelled: number;
+  readonly deadlinesExceeded: number;
+  readonly admissionRejected: number;
+  readonly unknownWrites: number;
+  readonly forcedDrains: number;
+  readonly ownedRequests: number;
+  readonly peakOwnedRequests: number;
+  readonly lateSettlements: number;
+  readonly observationsDropped: number;
+  readonly observerErrors: number;
+  readonly effects: Readonly<NodeWorkCounters>;
+  readonly cleanup: Readonly<NodeWorkCounters>;
+}
+export type NodeLauncherObservation = Readonly<{
+  version: 'pulse.node-observation.v1';
+  generation: number;
+  target: 'native' | 'javascript';
+} & (
+  { type: 'admission-rejected'; reason: 'capacity' | 'draining' } |
+  { type: 'drain-completed'; forced: boolean; pendingEffects: number; pendingCleanup: number; ownedRequests: number } |
+  { type: 'request-completed'; requestId: number; outcome: 'completed' | 'failed' | 'cancelled' | 'deadline';
+    status: number | null; durationMs: number;
+    phases: Readonly<{ admissionMs: number; executionMs: number; responseMs: number }>;
+    effects: Readonly<NodeWorkCounters>; cleanup: Readonly<NodeWorkCounters> } |
+  { type: 'effect-started' | 'cleanup-started'; requestId: number; kind: string; operationId: number } |
+  { type: 'effect-settled' | 'cleanup-settled'; requestId: number; kind: string; operationId: number;
+    outcome: 'completed' | 'failed'; durationMs: number; late: boolean } |
+  { type: 'write-outcome'; requestId: number; outcome: 'unknown'; mayHaveCommitted: true }
+)>;
 export interface NodeLauncherStatus {
   readonly state: 'created' | 'starting' | 'ready' | 'draining' | 'stopped';
   readonly target: 'native' | 'javascript';
   readonly buildId: string;
   readonly activeRequests: number;
+  readonly generation: number;
+  /** Lifetime counters, including outstanding work from previous generations. */
+  readonly observation: Readonly<NodeLauncherObservationStatus>;
   readonly address: Readonly<{ host: string; port: number }> | null;
 }
 export interface NodeLauncherCloseResult {
   readonly forced: boolean;
   readonly abortedRequests: number;
+  /** Snapshot at drain completion; forced close does not claim these have settled. */
+  readonly pendingEffects: number;
+  readonly pendingCleanup: number;
 }
 export interface NodeLauncher {
   /** Resolves after validated host initialization and successful listen. Idempotent while ready/starting. */
