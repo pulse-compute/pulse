@@ -98,6 +98,7 @@ async function executeNodeJavascriptApplication(application, request, options = 
     options.outputExecution?.bindInput(incomingBody);
     return await runtimeHost.executeApplication(assertNodeJavascriptApplication(application), request, {
     outputExecution: options.outputExecution,
+    executionObserver: options.executionObserver,
     incomingBody,
     capabilities,
     effectAdapter: options.effectAdapter,

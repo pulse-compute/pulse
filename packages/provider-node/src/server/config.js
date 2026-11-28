@@ -6,17 +6,19 @@ const defaults = Object.freeze({
   host: '127.0.0.1', port: 8787, readinessPath: '/_pulse/ready',
   maxDurationMs: 10000, shutdownTimeoutMs: 10000, headersTimeoutMs: 10000,
   keepAliveTimeoutMs: 5000, maxRequestBodyBytes: 65536, maxFetchBodyBytes: 65536,
-  maxEffects: 128, maxConcurrentRequests: 128, maxConnections: 512, networkFetch: false, strict: true
+  maxObservationsPerRequest: 64, maxEffects: 128, maxConcurrentRequests: 128, maxConnections: 512, networkFetch: false, strict: true
 });
 
 function normalizeOptions(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Node launcher options are required.');
-  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings']);
+  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings', 'onObservation']);
   for (const key of Reflect.ownKeys(input)) {
     if (!allowed.has(key)) throw new TypeError('Unknown Node launcher option.');
     if (!Object.hasOwn(Object.getOwnPropertyDescriptor(input, key), 'value')) throw new TypeError('Node launcher options must be data properties.');
   }
   const options = { ...defaults, ...input };
+  if (options.onObservation !== undefined && typeof options.onObservation !== 'function') throw new TypeError('Node launcher onObservation must be a function.');
+  if (!Number.isSafeInteger(options.maxObservationsPerRequest) || options.maxObservationsPerRequest < 0 || options.maxObservationsPerRequest > 4096) throw new TypeError('Invalid Node launcher maxObservationsPerRequest.');
   if (!['native', 'javascript'].includes(options.target)) throw new TypeError('Explicit Node target native or javascript is required.');
   if (typeof options.buildDir !== 'string' || !options.buildDir) throw new TypeError('Node launcher buildDir is required.');
   if (typeof options.host !== 'string' || !options.host.trim()) throw new TypeError('Node launcher host must be nonempty.');

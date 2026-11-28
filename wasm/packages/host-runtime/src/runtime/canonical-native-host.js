@@ -1291,8 +1291,21 @@ function raceNativeSignal(value, signal, eventMode = true) {
 async function executeCanonicalNativeInvocation(compiled, options = {}, invocation = Object.freeze({ plane: 'http' })) {
   const ownedResponseBodies = new Set();
   let responseBodyTransferred, invocationClosed = false;
-  const cancelBody = body => { try { void body.cancel().catch(() => {}); } catch (_) {} };
-  options = { ...options, registerResponseBody(body) {
+  const cleanup = (kind, work) => options.executionObserver ? options.executionObserver.cleanup(kind, work) : work();
+  const cancelledBodies = new WeakSet();
+  const cancelBody = body => {
+    if (cancelledBodies.has(body)) return;
+    cancelledBodies.add(body);
+    try {
+      Promise.resolve(cleanup('body', () => {
+        if (typeof body.cancel === 'function') return body.cancel();
+        if (typeof body.destroy === 'function' && !body.closed) return new Promise(resolve => {
+          body.once('close', resolve); body.on('error', () => {}); body.destroy();
+        });
+      })).catch(() => {});
+    } catch (_) { /* observer records failure; preserve the request outcome */ }
+  };
+  options = { ...options, cancelResponseBody: cancelBody, registerResponseBody(body) {
     if (invocationClosed) cancelBody(body);
     else ownedResponseBodies.add(body);
   } };
@@ -1408,7 +1421,9 @@ async function executeCanonicalNativeInvocation(compiled, options = {}, invocati
             : conditional
             ? await portableKv.executeConditionalKv(normalized, adapter.prepareConditionalKv || ((_admitted, kvExecution) => () => adapter.dispatchEffect(normalized, kvExecution)),
                 { ...effectExecution, onKvObservation: (event) => controller.trace.push(event) }, options)
-            : await raceNativeSignal(adapter.dispatchEffect(normalized, effectExecution), options.signal, eventMode);
+            : await raceNativeSignal(options.executionObserver
+                ? options.executionObserver.effect(normalized.kind, () => adapter.dispatchEffect(normalized, effectExecution))
+                : adapter.dispatchEffect(normalized, effectExecution), options.signal, eventMode);
           options.requestBudget?.check();
           controller.assertPendingEffect(entry.ticket);
           // executeConditionalKv already validates, detaches, freezes and registers
@@ -1567,13 +1582,13 @@ async function executeCanonicalNativeInvocation(compiled, options = {}, invocati
     invocationClosed = true;
     for (const body of ownedResponseBodies) if (body !== responseBodyTransferred) cancelBody(body);
     ownedResponseBodies.clear();
-    try { controller.close(); }
+    try { cleanup('controller', () => controller.close()); }
     catch (error) { if (!executionFailure) throw error; }
     finally {
       try {
-        const disposal = adapter.disposeExecution(Object.freeze({ executionId, metadata: controller.plan.canonical, plan: controller.plan, status: executionFailure ? 'failed' : 'completed', error: executionFailure }));
+        const disposal = cleanup('provider', () => adapter.disposeExecution(Object.freeze({ executionId, metadata: controller.plan.canonical, plan: controller.plan, status: executionFailure ? 'failed' : 'completed', error: executionFailure })));
         if (eventMode) await disposal;
-        else Promise.resolve(disposal).catch(() => {}); // HTTP cleanup remains best effort, including asynchronous failures.
+        else Promise.resolve(disposal).catch(() => {}); // HTTP completion stays asynchronous; the host observer retains pending/failed disposal ownership.
       } catch (_) {
         if (eventMode && !executionFailure) throw new CanonicalNativeHostError('Native event provider disposal failed.', 'PULSE_CANONICAL_NATIVE_EVENT_DISPOSAL_FAILED');
         // Preserve a primary execution failure.

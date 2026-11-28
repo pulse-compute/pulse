@@ -812,6 +812,31 @@ Production qualification remains open. Applications must handle a continuing
 chain at the cap as incomplete rather than conclude that the searched value is
 absent.
 
+### Managed-host production observation and cleanup
+
+The Node production launcher owns a bounded metadata-only observation sink and
+fixed-size lifetime accounting, exposed through its existing `/server` export.
+Native invocation and JavaScript effect execution accept an internal trusted
+`executionObserver` seam: `effect(kind, work)`, `cleanup(kind, work)` and
+`kvOutcome(observation)`. It is host state, never a guest callback or an effect
+capability. Conditional KV accounts for the actual prepared operation's lifetime,
+including work outliving its timeout/cancellation race. Observations do not claim
+rollback or confirmed remote acceptance after an uncertain write.
+
+Response completion and cleanup settlement are distinct. HTTP Native disposal and
+body cancellation remain asynchronous, with failures observed and the original
+execution outcome preserved. Existing event and JavaScript disposal semantics
+remain unchanged. The Node launcher retains admission ownership while observed
+provider work or cleanup is pending, including across forced close and restart;
+it releases ownership only after handler completion and settlement. Shutdown has
+a finite drain deadline and reports unresolved counts rather than erasing them.
+A stuck provider may reduce availability until process recovery; it cannot reopen
+invalidated guest delivery authority. Observer errors cannot alter request results,
+and one pending observer promise causes drops rather than a delivery backlog.
+See [Node production observation](../guides/deploying-node.md#production-observation-and-cleanup-ownership)
+for the supported records, timing interpretation, bounds and generated-Fastly
+boundary. Existing internal execution traces retain their own semantics.
+
 ### Shared lifecycle planning and driver sites (P02/P03/P09A)
 
 The contracts package owns internal `executionLifecycle`, optional `httpLifecycle`

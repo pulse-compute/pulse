@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '../../..');
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-node01-local-'));
 async function main() {
 try {
+  await require('./production-observation.cjs')();
   const body = nativeResponseBody({chunks: [Buffer.from([0, 255]), new Uint8Array([128]), 'é']});
   assert.deepEqual(Buffer.from(await new Response(body).arrayBuffer()), Buffer.from([0, 255, 128, 195, 169]));
   assert.equal(await new Response(nativeResponseBody({chunks: []})).text(), '');
