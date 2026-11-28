@@ -18,7 +18,7 @@ const { inspectWasmFile } = load('@pulse-compute/wasm-guest-link');
 const cells = [], artifacts = [];
 for (const id of ids) {
   fixture.write(root, jwk);
-  const config = { pulse: { entry: 'app.ts', schema: 'schemas.ts', defaultProfile: 'fastly', strict: false,
+  const config = { pulse: { entry: 'app.ts', ...(id === 'schema' || id === 'consumer' ? { schema: 'schemas.ts' } : {}), defaultProfile: 'fastly', strict: false,
     crypto: ['RS256', ...(id === 'mac' || id === 'consumer' ? ['HS256'] : [])] },
     fastly: { host: 'fastly', target: 'native', outDir: 'out/reality', fastly: { maxDurationMs: 15000,
       bindings: { secretStore: 'app_secrets', configStore: 'app_config', kv: { commands: 'commands', views: 'views', static: 'static' } } } } };

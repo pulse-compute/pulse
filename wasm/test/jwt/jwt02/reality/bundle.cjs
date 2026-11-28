@@ -9,6 +9,7 @@ function load(directory) {
   assert.equal(receipt.version, 'pulse.native-composition-reality.v1');
   assert.equal(receipt.status, 'built');
   assert.equal(receipt.packageClosureVerified, true);
+  assert.equal(hash(fs.readFileSync(path.join(root, 'public-key.json'))), receipt.publicKeySha256, 'Public fixture key changed');
   assert.deepEqual(receipt.cells.map(c => c.id), ids);
   for (const item of [...receipt.packages, ...receipt.artifacts]) {
     const file = path.resolve(root, item.file);
