@@ -17,7 +17,7 @@ function request(port, route = '/hello', { method = 'GET', body, unfinished = fa
   const result = new Promise((resolve, reject) => {
     req = http.request({ host: '127.0.0.1', port, path: route, method, agent }, res => {
       const chunks = []; res.on('data', bytes => chunks.push(bytes)); res.on('error', reject);
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString() }));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString(), bytes: Buffer.concat(chunks) }));
     });
     req.on('error', reject);
     req.setTimeout(5000, () => req.destroy(new Error('fixture timeout')));
@@ -38,7 +38,9 @@ async function main() {
   fs.mkdirSync('src', { recursive: true }); fs.mkdirSync('.pulse', { recursive: true });
   fs.writeFileSync('.pulse/config.ts', `import {defineConfig} from '@pulse-compute/pulse'; export default defineConfig((_scope)=>({pulse:{entry:'src/index.ts',schema:'src/schemas.ts',strict:false},native:{host:'node',target:'native',outDir:'dist-native'},javascript:{host:'node',target:'javascript',outDir:'dist-javascript'}}));`);
   fs.writeFileSync('src/schemas.ts', `import {defineSchemaRegistry,schema} from '@pulse-compute/pulse/schema'; interface Value {n:number}; export default defineSchemaRegistry({schemas:{'app.Value':schema<Value>()}});`);
-  fs.writeFileSync('src/index.ts', `import {Pulse} from '@pulse-compute/pulse'; const app=new Pulse({auto:true});
+  fs.writeFileSync('src/index.ts', `import {Pulse} from '@pulse-compute/pulse'; import {assets} from '@pulse-compute/assets'; const app=new Pulse({auto:true});
+    app.get('/asset',async ctx=>{const found=await assets.lookup(ctx,'static','/index.html');return assets.respond(found);});
+    app.head('/asset',async ctx=>{const found=await assets.lookup(ctx,'static','/index.html',{method:'HEAD'});return assets.respond(found);});
     app.get('/hello',async ctx=>{const name=await ctx.config.get('name');return ctx.text(name ?? 'missing');});
     app.get('/schema',async ctx=>ctx.json({n:7},{schema:'app.Value'}));
     app.get('/fetch',async ctx=>{const origin=await ctx.config.get('origin');const text=await ctx.fetch(origin ?? 'http://invalid/').text();return ctx.text(text);});
@@ -52,12 +54,14 @@ async function main() {
   // Production starts without source, configuration, or the development server.
   fs.rmSync('src', { recursive: true }); fs.rmSync('.pulse', { recursive: true });
   for (const target of ['native', 'javascript']) {
-    const base = { target, buildDir: path.resolve('dist-' + target), port: 0, config: {name: 'NODE-01'}, secrets: {token: 'never-return-this-secret'}, maxDurationMs: 200, maxRequestBodyBytes: 16, maxConcurrentRequests: 1 };
+    const base = { target, buildDir: path.resolve('dist-' + target), port: 0, config: {name: 'NODE-01'}, secrets: {token: 'never-return-this-secret'}, kv: {static: {'/index.html': '<html>café 😀</html>'}}, maxDurationMs: 200, maxRequestBodyBytes: 16, maxConcurrentRequests: 1 };
     const launcher = make(base);
     assert.equal(launcher.status().state, 'created');
     const first = launcher.start(); assert.equal(launcher.start(), first);
     let { address: { port } } = await first;
     assert.equal((await request(port).result).body, 'NODE-01');
+    assert.equal((await request(port, '/asset').result).body, '<html>café 😀</html>');
+    assert.equal((await request(port, '/asset', {method:'HEAD'}).result).bytes.length, 0);
     assert.equal((await request(port, '/_pulse/ready').result).status, 200);
     assert.equal((await request(port, '/head', {method:'HEAD'}).result).body, '');
     assert.equal((await request(port, '/echo', {method:'POST',body:'hello'}).result).body, 'hello');
@@ -142,7 +146,7 @@ async function main() {
         child.kill('SIGTERM');assert.deepEqual(await exited,{code:0,signal:null});
       } finally {clearTimeout(watchdog);child.kill('SIGKILL');}
     }
-    report.targets[target]={status:'passed',readiness:true,requestBudget:true,bodyLimit:true,effectLimit:true,concurrency:true,disconnect:true,gracefulDrain:true,forcedDrain:true,fetchCancellation:true,signalShutdown:true,processRestart:true,schemas:true,utf8:true,restart:true,portConflict:true,redaction:true};
+    report.targets[target]={status:'passed',readiness:true,requestBudget:true,bodyLimit:true,effectLimit:true,concurrency:true,disconnect:true,gracefulDrain:true,forcedDrain:true,fetchCancellation:true,signalShutdown:true,processRestart:true,schemas:true,assetUtf8:true,assetHead:true,utf8:true,restart:true,portConflict:true,redaction:true};
     console.log('ok - NODE-01 ' + target + ' public launcher lifecycle and budgets');
   }
   fs.writeFileSync('public-types.cts', `import {createNodeLauncher, type NodeLauncherOptions} from '@pulse-compute/provider-node/server';

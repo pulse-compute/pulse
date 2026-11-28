@@ -23,3 +23,21 @@ for (const corrupt of [
   r => r.cleanup.sockets++, r => r.nativeQualified = true
 ]) { const bad = structuredClone(report); corrupt(bad); assert.throws(() => validate(bad)); }
 console.log('STAB-04 attribution and evidence rejection controls passed');
+
+const native = structuredClone(report);
+native.status = 'passed'; native.target = 'node-native'; native.nativeQualified = true;
+native.native = { started: 10, completed: 10, closed: 10, disposed: 10, guestMemoryBytes: 2097152, maxTerminalValueHandles: 20, wasmSha256: 'a'.repeat(64) };
+for (const point of [...native.quiet, native.cleanup]) Object.assign(point, { native: {...native.native}, activeCaptures: 0, activeResponseBodies: 0, memory: {rss: 1, heapUsed: 1, external: 1, arrayBuffers: 1} });
+for (const phase of native.phases) Object.assign(phase, { recoveredBacklogMs: 1, serverMs: {count: 1}, injectedWaitMs: {max: 10}, latency: {'/api/command': {success: {count: 1}}, '/static/index.html': {success: {count: 1}}} });
+validate(native, 'native');
+assert.throws(() => validate(native));
+assert.throws(() => validate(report, 'native'));
+for (const corrupt of [
+  r => r.target = 'node-javascript', r => r.native.closed--, r => r.native.disposed--,
+  r => r.native.completed--, r => r.native.guestMemoryBytes++, r => r.native.wasmSha256 = '',
+  r => r.quiet[2].native.closed--, r => r.cleanup.activeCaptures++, r => r.cleanup.activeResponseBodies++,
+  r => r.quiet[1].memory.rss = NaN, r => r.cleanup.records++, r => r.phases[3].recoveredBacklogMs = null,
+  r => r.phases[1].injectedWaitMs.max = 0, r => r.phases[0].latency['/api/command'].success.count = 0,
+  r => r.hostedQualified = true
+]) { const bad = structuredClone(native); corrupt(bad); assert.throws(() => validate(bad, 'native')); }
+console.log('STAB-04 Native lifecycle, recovery, target and memory evidence rejection controls passed');

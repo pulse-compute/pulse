@@ -252,6 +252,7 @@ const tasks = Object.freeze({
     description: 'crypto profile replacement, reachable requirements, and deterministic target realization planning'
   }),
   'cli-stab05-compiler-replay': nodeTask('test/qualification/stab05/replay.cjs', {timeoutMs:240000,evidence:'native',scheduling:{compiler:true},description:'STAB-05 generic source replay, Native controls and real CLI failure diagnostics; no syntax expansion'}),
+  'stab04-native-installed': nodeTask('test/qualification/stab04/native-installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed Node Native sustained load, KV outage/lost-ack recovery and isolated resource retention; no hosted qualification'}),
   'stab04-installed': nodeTask('test/qualification/stab04/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed isolated-server sustained load, bounded outage recovery and attribution; no Native/hosted qualification'}),
   'stab04-evidence-contract': nodeTask('test/qualification/stab04/assert-metrics.cjs', {evidence:'unit',description:'STAB-04 interval attribution and incomplete/recovery/resource evidence rejection'}),
   'stab03-installed': nodeTask('test/qualification/stab03/installed.cjs', {timeoutMs:1200000,evidence:'external',scheduling:{compiler:true},description:'JWT-02.3/STAB-03 exact-package Native composition matrix and generic consumer; no hosted claim'}),
