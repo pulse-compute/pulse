@@ -1,7 +1,7 @@
 'use strict';
 
 const http = require('node:http');
-const { Readable } = require('node:stream');
+const { nativeResponseBody } = require('./native-response.js');
 const { createRequestBudget } = require('@pulse-compute/runtime/host');
 const { executeCanonicalNativeModule } = require('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
 const { createNodeProviderAdapter } = require('../runtime/canonical-api-runtime.js');
@@ -40,7 +40,7 @@ function nativeHandler(build, options) {
         if (typeof body.cancel === 'function') await body.cancel();
         else body.destroy?.();
       }
-      if (body && typeof body.pipe === 'function') body = Readable.toWeb(body);
+      if (!suppressed) body = nativeResponseBody(body);
       const webResponse = new Response(suppressed ? null : body, { status: result.status, headers: result.headers });
       await writeWebResponseToNode(webResponse, response, { requestMethod: adapted.method, requestBudget: budget, signal: budget.signal });
     } finally { packageCapture?.close(); budget.close(); }

@@ -6,7 +6,11 @@ support tiers, target eligibility and explicit `latest` npm dist-tag policy.
 The RC label does not promote experimental interfaces or promise stable 1.0
 compatibility. Publication, merge and tagging remain separate human actions.
 
-The development input is `3688fd96a5d90731a757a089ffc37011ec0bf1d1`.
+The refreshed development input is `190672552dcc74fac5559405bafdd3f5a9b5d395`
+(`latest` through #632). The original RC-H00–04 input was
+`3688fd96a5d90731a757a089ffc37011ec0bf1d1`; its passing qualification does not
+qualify the refreshed candidate. The owner requested “Finish 03” on November 28,
+2026, authorizing recovery of the interrupted merge and refresh of #616.
 The release PR targets `main`; its exact clean merge candidate owns full CI and
 `Release qualification`, including the aggregate seal and twelve separately
 required installed feature gates. That workflow retains original source, tree,
@@ -21,8 +25,13 @@ untriggered gate remains a blocker. The PR is the live qualification ledger.
   historical delivery metadata. Do not replace published beta.11 bytes.
 - Admit the Release Candidate label only on the `rc` channel; continue rejecting
   mismatched labels and unknown channels. Preserve beta history validation.
-- Keep S3 upload/list/delete, OpenAPI export, new timeout controls and other
-  deferred features outside this release scope.
+- Include the merged bounded S3 list/delete, secret-backed HMAC text verification,
+  Native JWT/schema composition repairs, conditional-KV deadline hardening,
+  package response declarations, compiler import-admission optimization and
+  provider asset-body fixes. Preserve their existing target eligibility.
+- Keep the upload spike, OpenAPI export, new provider phase-timeout controls and
+  other deferred features outside this release scope. No experimental support
+  tier is promoted by this refresh.
 
 ## Provider evidence boundary
 
@@ -36,6 +45,25 @@ The dedicated installed local K4 gate must execute against the RC candidate;
 only the pre-existing narrow Viceroy 0.21.0/0.21.1 missing-key discrepancy has
 an owner disposition. Deployed RC identity requires fresh proof or an explicit
 reviewed binding. The aggregate seal alone cannot close those separate gates.
+
+## Refreshed-candidate stability evidence
+
+The merged #631 proof passed 56/56 Viceroy HTTP checks on its original four
+installed Native composition artifacts. Its prepared deployed Fastly campaign
+has not run. Rebuild/replay or an explicitly reviewed identity binding is needed
+for the RC artifacts; local Viceroy evidence is not deployed acceptance.
+
+The merged #632 campaign completed 11,431 Native requests and reconciled 2,247
+accepted commands over three local fault/recovery cycles. Backlog drains were
+4.035–4.412 seconds. Post-GC heap increased 3.24 MiB over the finite campaign;
+a plateau was not established. The Node asset-byte defect found by this proof
+is fixed, but longer same-process retention investigation remains open. These
+observations retain their original source/package identities and do not establish
+leak-free operation or stability of the refreshed RC bytes.
+
+Actual downstream package migration and application acceptance remain separate.
+This repository retains generic synthetic acceptance only. No deployed-proof,
+memory-retention or downstream-migration gap is waived by the RC refresh.
 
 ## Release handoff
 

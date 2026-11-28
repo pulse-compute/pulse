@@ -228,6 +228,13 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'Canonical PUT/HEAD/GET, ambiguous writes and cancellation on Node Native/JavaScript and Fastly Native'
   }),
+  's3-list-delete-contract': nodeTask('test/s3/assert-s3-list-delete-contract.cjs', {
+    description: 'S3 LIST/DELETE lowering, bounded options and result contracts'
+  }),
+  's3-list-delete-conformance': nodeTask('test/s3/run-list-delete-acceptance.cjs', {
+    timeoutMs: 180000,
+    description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
+  }),
   's3-body-read': nodeTask('test/s3/assert-body-read.cjs', {
     timeoutMs: 60000,
     description: 'AST-02A/C Node and Fastly Native bounded binary S3 response ownership and HTTP subset'
@@ -244,12 +251,35 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'crypto profile replacement, reachable requirements, and deterministic target realization planning'
   }),
+  'cli-stab05-compiler-replay': nodeTask('test/qualification/stab05/replay.cjs', {timeoutMs:240000,evidence:'native',scheduling:{compiler:true},description:'STAB-05 generic source replay, Native controls and real CLI failure diagnostics; no syntax expansion'}),
+  'stab04-native-installed': nodeTask('test/qualification/stab04/native-installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed Node Native sustained load, KV outage/lost-ack recovery and isolated resource retention; no hosted qualification'}),
+  'stab04-installed': nodeTask('test/qualification/stab04/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed isolated-server sustained load, bounded outage recovery and attribution; no Native/hosted qualification'}),
+  'stab04-evidence-contract': nodeTask('test/qualification/stab04/assert-metrics.cjs', {evidence:'unit',description:'STAB-04 interval attribution and incomplete/recovery/resource evidence rejection'}),
+  'stab03-installed': nodeTask('test/qualification/stab03/installed.cjs', {timeoutMs:1200000,evidence:'external',scheduling:{compiler:true},description:'JWT-02.3/STAB-03 exact-package Native composition matrix and generic consumer; no hosted claim'}),
+  'crypto-mac-text-installed': nodeTask('test/crypto/mac03/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'MAC-03 exact tarball consumers and independent proof headers across four targets; no hosted claim'}),
+  'crypto-mac-text-proof-contract': nodeTask('test/crypto/mac03/assert-proof.cjs', {evidence:'unit',description:'MAC-03 evidence binding, bounded redaction and unchanged Bearer proof controls'}),
+  'crypto-mac-text-provider': nodeTask('test/crypto/assert-mac-text-provider.cjs', {timeoutMs:180000,evidence:'unit',description:'MAC provider precedence, secret snapshots, cleanup and cancellation'}),
+  'crypto-mac-text-conformance': nodeTask('test/crypto/assert-mac-text-conformance.cjs', {timeoutMs:180000,evidence:'conformance',description:'Exact-text MAC corpus across Node/Fastly Native/JavaScript dispatch'}),
+  'crypto-mac-text-contract': nodeTask('test/crypto/assert-mac-text-contract.cjs', {
+    description: 'MAC authoring, trusted dispatch bounds, status projection and explicit target admission'
+  }),
+  'crypto-mac-text-corpus': nodeTask('test/crypto/assert-mac-text-corpus.cjs', {
+    description: 'MAC-00 reference-only HMAC text known answers, classification and bounded envelope evidence'
+  }),
   'crypto-digest-text-contract': nodeTask('test/crypto/assert-digest-text-contract.cjs', {
     description: 'Exact-text digest admission, bounded failures, unavailable providers and cancellation'
   }),
   'jwt-rs256': nodeTask('test/jwt/assert-jwt-rs256.cjs', {
     timeoutMs: 600000, evidence: 'conformance',
     description: 'RS256 issuance and verification through all four targets and normal CLI builds'
+  }),
+  'jwt02-runtime-boundaries': nodeTask('test/jwt/jwt02/boundaries.cjs', {
+    evidence: 'conformance', timeoutMs: 180000, scheduling: { compiler: true },
+    description: 'JWT-02.2 initializer failure/reentry, fixed allocator canaries and bounded crypto limits'
+  }),
+  'jwt02-native-composition': nodeTask('test/jwt/jwt02/composition.cjs', {
+    evidence: 'conformance', timeoutMs: 300000, scheduling: { compiler: true },
+    description: 'JWT-02.2 independent RS256/HMAC/schema and combined Native initialization and execution'
   }),
   'jwt-installed-workflow': nodeTask('test/jwt/assert-jwt-installed-workflow.cjs', {
     timeoutMs: 600000, evidence: 'external',
@@ -1481,6 +1511,7 @@ const tasks = Object.freeze({
 const installedCorpusOwners = Object.freeze({
   's3-native-read': 's3',
   's3-write-conformance': 's3',
+  's3-list-delete-conformance': 's3',
   'request-budget-transport': 'request-deadline',
   'multifile-source-identity': 'multifile',
   'http-input-outcomes': 'http-input',
@@ -1532,10 +1563,15 @@ const profiles = Object.freeze({
     'kv-conditional-gates',
     's3-read-contract',
     's3-write-contract',
+    's3-list-delete-contract',
     'crypto-config-planning',
     'crypto-es256-signing',
     'crypto-rs256',
     'crypto-digest-text-contract',
+    'crypto-mac-text-corpus',
+    'crypto-mac-text-contract',
+    'crypto-mac-text-provider',
+    'crypto-mac-text-proof-contract',
     'reachable-graph',
     'project-modules',
     'package-reachability',
@@ -1659,8 +1695,12 @@ const profiles = Object.freeze({
     'jwt-signing',
     'jwt-es256-signing',
     'jwt-rs256',
+    'jwt02-native-composition',
+    'jwt02-runtime-boundaries',
     's3-write-conformance',
+    's3-list-delete-conformance',
     'crypto-cross-target-conformance',
+    'crypto-mac-text-conformance',
     'crypto-digest-text-conformance',
     'crypto-digest-storage-conformance',
     'multifile-source-identity',
@@ -1718,6 +1758,7 @@ const profiles = Object.freeze({
     'fastly-entities-native-workflow',
     'events-cli-workflow',
     'cli-diagnostics',
+    'cli-stab05-compiler-replay',
     'docs-executable-contracts',
     'docs-executable-init-dev',
     'docs-migration-schema-lowering',
@@ -1748,6 +1789,7 @@ const profiles = Object.freeze({
     'fastly-request-headers'
   ]),
   release: Object.freeze([
+    'crypto-mac-text-installed',
     '@unit',
     '@native',
     '@javascript',

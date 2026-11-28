@@ -6,6 +6,18 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## 1.0.0-rc.1 — Release Candidate (2026-11-26)
 
+- Add bounded secret-backed HMAC text verification and repair Native guest
+  composition for JWT with HMAC, digest, S3 and independently registered schemas.
+- Close Fastly host-backed asset bodies after reads and preserve Native asset
+  bytes through the public Node launcher, including GET/HEAD handling.
+- Add bounded S3 listing and single-key deletion, and avoid repeated unused
+  project-import admission scans within one compiler resolver.
+- Recheck conditional KV deadlines on rejected provider completions, including
+  overdue timers. Preserve write uncertainty and add contention, cancellation,
+  request/member deadline, and terminal qualification evidence regressions.
+- Fix public handler result declarations for supported Assets, S3 opaque-body,
+  and GRIP responses. Add strict installed-consumer coverage without widening
+  Native source admission or changing response ownership.
 - Align canonical host fetch admission with the JavaScript runtime: reject invalid
   methods and malformed headers before dispatch, and preserve an explicit empty
   JSON content type. Add installed-runtime DELETE/OPTIONS HTTP regressions.
