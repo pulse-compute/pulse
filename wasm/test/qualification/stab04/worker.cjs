@@ -7,12 +7,15 @@ const { write, asset } = require('./fixture.cjs');
 const { distribution, trend, validate } = require('./metrics.cjs');
 const root = fs.realpathSync(process.cwd()), output = path.resolve(process.argv[2]);
 const installed = createRequire(path.join(root, 'package.json'));
+for (const name of ['@pulse-compute/cli/project-execution', '@pulse-compute/cli/project-config']) assert(fs.realpathSync(installed.resolve(name)).startsWith(root + '/node_modules/'), 'workspace product import');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const secrets = { INGRESS_KEY: crypto.randomBytes(32).toString('hex'), WORKER_KEY: crypto.randomBytes(32).toString('hex') };
 const keys = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const now = Math.floor(Date.now() / 1000);
 const signed = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'fixture' })).toString('base64url') + '.' + Buffer.from(JSON.stringify({ iss: 'composed-fixture', aud: 'consumer', sub: 'reader', iat: now - 60, exp: now + 3600 })).toString('base64url');
 const bearer = 'Bearer ' + signed + '.' + crypto.sign('sha256', Buffer.from(signed), keys.privateKey).toString('base64url');
+const target = process.argv[4] || 'javascript';
+assert(['javascript', 'native'].includes(target), 'explicit measurement target');
 const phaseMs = 10000, cycles = 3, cadenceMs = 200, maxPending = 256;
 let child, fatal, stopped = false, origin, agent, sequence = 0, currentPhase = 'warmup', mode = 'normal';
 const rpcs = new Map(), clientRows = [], serverRows = [], pending = new Map(), foreground = new Set();
@@ -80,7 +83,7 @@ async function background() {
       if (!job.accepted) continue;
       const result = await request('/worker', { id: job.id });
       if (result.status === 503) { counts.workerFailures++; await delay(100); continue; }
-      assert([200, 202].includes(result.status), JSON.stringify(result));
+      assert([200, 202].includes(result.status), 'unexpected worker status ' + result.status);
       assert(['projected', 'replayed'].includes(result.body.status));
       const read = await request('/api/read', { id: job.id });
       if (read.status === 503) { await delay(25); continue; }
@@ -137,7 +140,7 @@ app.error(`);
   fs.writeFileSync(path.join(root, 'app.ts'), source);
   const execution = installed('@pulse-compute/cli/project-execution');
   const { resolveProject } = installed('@pulse-compute/cli/project-config');
-  const project = resolveProject({ cwd: root, profile: 'node-javascript' });
+  const project = resolveProject({ cwd: root, profile: 'node-' + target });
   const result = execution.buildProject(project); assert.equal(result.status, 'built'); return result;
 }
 async function main() {
@@ -145,18 +148,21 @@ async function main() {
   const buildFiles = [];
   function visitBuild(dir, prefix='') { for(const e of fs.readdirSync(dir,{withFileTypes:true})) { const file=path.join(dir,e.name), name=prefix+e.name; if(e.isDirectory())visitBuild(file,name+'/');else buildFiles.push({file:name,sha256:hash(fs.readFileSync(file))}); } }
   visitBuild(build.outDir);
+  fs.cpSync(build.outDir, path.join(output, 'build'), {recursive:true});
+  for (const file of ['app.ts', 'schemas.ts', '.pulse/config.ts']) fs.copyFileSync(path.join(root,file), path.join(output,path.basename(file)));
   const started = performance.now();
-  child = fork(path.join(root, 'server.cjs'), [], { cwd: root, execArgv: ['--expose-gc'], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  child = fork(path.join(root, target === 'native' ? 'native-server.cjs' : 'server.cjs'), [], { cwd: root, execArgv: ['--expose-gc'], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   let log = ''; child.stdout.on('data', b => { log = (log + b).slice(-65536); }); child.stderr.on('data', b => { log = (log + b).slice(-65536); });
   const exited = new Promise(resolve => child.once('exit', (code, signal) => { if (code !== 0 || signal) fatal ||= Error(`host exited ${code}/${signal}: ${log}`); resolve({ code, signal }); }));
   const ready = new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => { fatal ||= Error('measurement host readiness timeout'); reject(fatal); }, 10000);
     child.on('message', message => {
-      if (message.type === 'ready') resolve(message.port);
+      if (message.type === 'ready') { clearTimeout(deadline); resolve(message.port); }
       if (message.type === 'request') serverRows.push(message);
       if (message.type === 'reply') { const pending = rpcs.get(message.token); rpcs.delete(message.token); pending?.resolve(message.result); }
-      if (message.type === 'error') { fatal ||= Error(message.error); reject(fatal); }
+      if (message.type === 'error') { clearTimeout(deadline); fatal ||= Error(message.error); reject(fatal); }
     });
-    child.once('exit', () => reject(fatal || Error('host exited before ready')));
+    child.once('exit', () => { clearTimeout(deadline); reject(fatal || Error('host exited before ready')); });
   });
   const tasks = [];
   try {
@@ -174,13 +180,13 @@ async function main() {
     const cpuProfile = await rpc('profile-stop');
     stopped = true; await Promise.all(tasks); agent.destroy(); await delay(100);
     const cleanup = await rpc('close'); const exit = await exited; assert.equal(exit.code, 0); check();
-    const report = { status: 'passed', target: 'node-javascript', cycles, phaseMs, cadenceMs, elapsedMs: performance.now() - started,
+    const report = { status: 'passed', target: 'node-' + target, cycles, phaseMs, cadenceMs, elapsedMs: performance.now() - started,
       limits: { foreground: 8, workers: 2, serverAdmission: 8, pending: maxPending, requestBudgetMs: 1000 },
       phases, jobs: { ...counts, remaining: pending.size, completionMs: distribution(completionMs) },
-      quiet, memoryTrend: trend(quiet), host: cleanup.counters, cleanup, cpuProfile, nativeQualified: false, hostedQualified: false,
-      measurement: { transport: 'loopback HTTP through installed Node JavaScript adapter; fixture admission and KV authority',
+      quiet, memoryTrend: trend(quiet), host: cleanup.counters, cleanup, cpuProfile, nativeQualified: target === 'native', hostedQualified: false,
+      measurement: { transport: target === 'native' ? 'loopback HTTP through installed Native engine and Node request/response adapters; fixture admission and KV authority' : 'loopback HTTP through installed Node JavaScript adapter; fixture admission and KV authority',
         memory: 'isolated server process; 100ms peak sampling; post-GC equal-state quiet points; excludes compiler/client; no leak-free guarantee',
-        attribution: 'effect interval union avoids parallel double counting; residual includes application/runtime/HTTP/GC; CPU leaf sampling is a separate window' } };
+        attribution: target === 'native' ? 'provider preparation/dispatch interval union; provider intervals include nested guest calls; residual includes other guest/application/runtime/HTTP/GC; separate CPU leaf sampling cannot attribute Wasm guest internals' : 'effect interval union avoids parallel double counting; residual includes application/runtime/HTTP/GC; CPU leaf sampling is a separate window' } };
     for (const phase of phases) {
       const client = clientRows.filter(r => r.phase === phase.id), host = serverRows.filter(r => r.phase === phase.id);
       phase.latency = Object.fromEntries(['/api/command', '/worker', '/static/index.html'].map(route => [route, Object.fromEntries([['all',()=>true],['success',r=>r.status<400],['failure',r=>r.status>=400]].map(([name,filter])=>[name,distribution(client.filter(r=>r.route===route&&r.method!=='DELETE'&&filter(r)).map(r=>r.ms))]))]));
@@ -188,7 +194,8 @@ async function main() {
       phase.serverMs = distribution(host.map(r => r.totalMs)); phase.effectUnionMs = distribution(host.map(r => r.effectUnionMs)); phase.residualMs = distribution(host.map(r => r.residualMs));
       phase.injectedWaitMs = distribution(host.map(r => r.injectedMs));
     }
-    validate(report);
+    if (target === 'native') report.native = cleanup.native;
+    validate(report, target);
     fs.writeFileSync(path.join(output, 'requests.json'), JSON.stringify({ client: clientRows, server: serverRows, progress }));
     fs.writeFileSync(path.join(output, 'campaign.json'), JSON.stringify(report, null, 2) + '\n');
     for(const item of buildFiles)assert.equal(hash(fs.readFileSync(path.join(build.outDir,item.file))),item.sha256,'build mutated during execution');
@@ -198,7 +205,7 @@ async function main() {
     for (const file of ['app.ts', 'schemas.ts', '.pulse/config.ts']) { const name = path.basename(file); fs.copyFileSync(path.join(root, file), path.join(output, name)); artifacts.push({ file: name, sha256: hash(fs.readFileSync(path.join(output, name))) }); }
     const bytes = JSON.stringify({ report, clientRows, serverRows }); for (const secret of [...Object.values(secrets), bearer, keys.privateKey.export({ format: 'jwk' }).d]) assert(!bytes.includes(secret));
     fs.writeFileSync(path.join(output, 'worker.json'), JSON.stringify({ ...report, artifacts }, null, 2) + '\n');
-    console.log(JSON.stringify({ status: 'passed', jobs: counts.projected, requests: clientRows.length, nativeQualified: false, hostedQualified: false }));
+    console.log(JSON.stringify({ status: 'passed', jobs: counts.projected, requests: clientRows.length, nativeQualified: target === 'native', hostedQualified: false }));
   } catch (error) {
     fs.writeFileSync(path.join(output, 'failed-campaign.json'), JSON.stringify({ status: 'failed', error: error.stack, counts, phases, quiet, clientRows, serverRows, log }, null, 2)); throw error;
   } finally { stopped = true; agent?.destroy(); if (child?.connected) child.kill('SIGKILL'); }

@@ -75,6 +75,60 @@ memory trend. Timing values are observations, not invented RC latency SLOs.
 `requests.json` retains request timings and producer/worker progress;
 `campaign.json` contains phase statistics, recovery, resource and memory results.
 The receipt binds those artifacts, harness source, candidate tree and package
-hashes. Failed attempts retain partial observations. There is no hosted Fastly,
-Native sustained-load, cross-process KV durability or downstream-application
-qualification claim. Those gaps remain explicit.
+hashes. Failed attempts retain partial observations. This JavaScript receipt makes no Native or hosted Fastly claim. Cross-process KV
+durability and downstream-application qualification remain outside this campaign.
+
+
+## Native sustained-operation extension
+
+Run the independent Native lane from a clean committed checkout:
+
+```sh
+node wasm/scripts/run-wasm-tests.cjs --task stab04-evidence-contract --no-report
+node wasm/scripts/run-wasm-tests.cjs --task stab04-native-installed --no-report
+```
+
+This lane packs the candidate's 20 packages, verifies their isolated installed
+closure before/after execution, runs the public launcher regression on both
+targets from those same installed packages, and builds the composed fixture with explicit
+`node-native` selection. The same controller runs all twelve phases through
+loopback HTTP. The measured child executes the retained Wasm through the installed
+Native engine and Node request/response adapters. Admission, storage authority,
+fault injection and instrumentation are test code; this does not qualify the
+production launcher or a remote provider. No JavaScript handler executes the app.
+The earlier composition matrix remains its own evidence; this lane records its
+own build, source, package and harness identities rather than reusing its result.
+
+Native observations include per-request terminal value-handle counts, continuation
+counts, exact Wasm identity, invocation-closed callbacks, provider disposal calls,
+and 2 MiB guest memory capacity. Each completed request must close its invocation
+exactly once. Quiet points additionally require no active request capture or
+response body, and all started invocations completed, closed and disposed.
+Terminal value handles are not retained-handle counts; fixed guest memory is not
+process RSS. Fresh request instances match the installed execution API; this does
+not qualify a pooled/reused instance. Equal-state process samples and observed
+resource counts expose retention trends without promising leak freedom.
+
+Outage faults happen before projection dispatch; acknowledgement loss happens
+**after the command commits** in the installed local KV reference. Reconciliation
+must recover exactly that value, with unique commit and projection counts matching
+confirmed jobs. Every recovery phase must finish its old backlog while new work
+continues, and the campaign must drain after load stops. No remote service outage,
+cross-process durability, or Fastly hostcall failure is claimed.
+
+Native timing splits the union of provider preparation/dispatch intervals from
+residual wall time. Provider intervals include any nested guest crypto calls; other guest work stays
+in residual time. These intervals are not directly comparable to JavaScript effect observations.
+CPU sampling reports Wasm frames as unattributed guest work. Latencies, sampled
+peaks and post-GC memory slope are observations, not newly defined release SLOs.
+The Native receipt is distinct (`pulse.stab04-native-installed.v1`) and explicitly
+keeps `hostedQualified: false`. Do not substitute it for hosted acceptance.
+
+
+The initial Native campaign exposed a response realization defect: chunk-backed
+asset bodies became `[object Object]` through the Node HTTP boundary. The public
+launcher now realizes these chunks as byte streams. Its Native/JavaScript launcher
+regression checks UTF-8 asset contents and empty HEAD bodies; focused conversion
+checks also cover binary chunks. The measurement host uses that same installed
+conversion helper. Failed campaign and reproduction attempts remain separate
+from the repaired-candidate receipt.

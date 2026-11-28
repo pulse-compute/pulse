@@ -3,9 +3,20 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { nativeResponseBody } = require('../../../packages/provider-node/src/server/native-response.js');
+const { Readable } = require('node:stream');
 const root = path.resolve(__dirname, '../../..');
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-node01-local-'));
+async function main() {
 try {
+  const body = nativeResponseBody({chunks: [Buffer.from([0, 255]), new Uint8Array([128]), 'é']});
+  assert.deepEqual(Buffer.from(await new Response(body).arrayBuffer()), Buffer.from([0, 255, 128, 195, 169]));
+  assert.equal(await new Response(nativeResponseBody({chunks: []})).text(), '');
+  assert.equal(await new Response(nativeResponseBody(Readable.from([Buffer.from('node')]))).text(), 'node');
+  const web = new ReadableStream({start(c) {c.enqueue(new Uint8Array([7])); c.close();}});
+  assert.equal(nativeResponseBody(web), web);
+  assert.equal(nativeResponseBody('plain'), 'plain');
   const manifest = require('../../../release/pulse-release-manifest.json');
   fs.mkdirSync(path.join(cwd, 'node_modules/@pulse-compute'), {recursive:true});
   for (const entry of manifest.packages) fs.symlinkSync(path.join(root, entry.dir), path.join(cwd, 'node_modules',entry.name),'dir');
@@ -16,3 +27,6 @@ try {
   if(result.error)throw result.error;
   if(result.status!==0)throw new Error('NODE-01 fixture failed: '+result.status);
 } finally { fs.rmSync(cwd,{recursive:true,force:true}); }
+
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -20,7 +20,9 @@ function trend(points) {
   const denominator = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
   return { count: points.length, heapDeltaBytes: ys.at(-1) - ys[0], heapBytesPerMinute: denominator ? xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / denominator : null };
 }
-function validate(report) {
+function validate(report, target = 'javascript') {
+  assert(['javascript', 'native'].includes(target));
+  if (target === 'native') assert.equal(report.target, 'node-native');
   assert.equal(report.cycles, 3);
   assert.equal(report.phaseMs, 10000);
   assert.equal(report.phases.length, 12);
@@ -43,6 +45,32 @@ function validate(report) {
   assert.equal(report.cleanup.activeRequests, 0); assert.equal(report.cleanup.sockets, 0);
   assert.equal(report.cleanup.pendingEffects, 0); assert.equal(report.cleanup.injectedWaits, 0);
   assert(report.cpuProfile.samples > 0);
-  assert.equal(report.nativeQualified, false); assert.equal(report.hostedQualified, false);
+  if (target === 'native') {
+    assert.equal(report.nativeQualified, true);
+    assert.equal(report.native.guestMemoryBytes, 2 * 1024 * 1024);
+    assert(report.native.started > 0);
+    assert.equal(report.cleanup.records, 0);
+    assert.equal(report.status, 'passed');
+    assert.equal(report.native.started, report.native.closed);
+    assert.equal(report.native.started, report.native.disposed);
+    assert.equal(report.native.started, report.native.completed);
+    assert(report.native.maxTerminalValueHandles > 0);
+    assert.match(report.native.wasmSha256, /^[a-f0-9]{64}$/);
+    for (const p of [...report.quiet, report.cleanup]) {
+      assert.equal(p.native.started, p.native.closed);
+      assert.equal(p.native.started, p.native.disposed);
+      assert.equal(p.native.started, p.native.completed);
+      assert.equal(p.activeCaptures, 0);
+      assert.equal(p.activeResponseBodies, 0);
+    }
+    for (const phase of report.phases) {
+      assert(phase.serverMs.count > 0);
+      for (const route of ['/api/command', '/static/index.html']) assert(phase.latency[route].success.count > 0);
+      if (phase.name === 'contention') assert(phase.injectedWaitMs.max > 0);
+    }
+    for (const point of report.quiet) for (const field of ['rss', 'heapUsed', 'external', 'arrayBuffers']) assert(Number.isFinite(point.memory[field]) && point.memory[field] >= 0);
+    assert(report.phases.filter(p => p.name === 'recovery').every(p => Number.isFinite(p.recoveredBacklogMs) && p.recoveredBacklogMs >= 0));
+  } else assert.equal(report.nativeQualified, false);
+  assert.equal(report.hostedQualified, false);
 }
 module.exports = { distribution, union, trend, validate };
