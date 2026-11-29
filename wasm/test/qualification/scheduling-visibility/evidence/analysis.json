@@ -1,0 +1,1925 @@
+{
+  "version": "pulse.scheduling-analysis.v1",
+  "source": "94671197010bf2300ee5121e60db3493e913c1bf",
+  "build": {
+    "manifestSha256": "7ce728db707f8b0a6f1161bf0fe7eed3eab55c5bc80100d5f2ca1b80d2c6d5d8",
+    "wasmSha256": "5203d9f1a50261bee64d6081fc151c939b09c94a24d1c70e1288605baa791b11",
+    "wasmBytes": 109906,
+    "applicationSha256": "2479860aaf6b2415b9af7826e0fd6fd694d02eae4a6c53318c3250b68e242cfe"
+  },
+  "quick": false,
+  "trials": [
+    {
+      "concurrency": 1,
+      "peakOwned": 1,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "clientMs": {
+                "min": 14.774332001805305,
+                "median": 14.774332001805305,
+                "max": 14.774332001805305
+              },
+              "dispatchWaitMs": {
+                "min": 1.318343997001648,
+                "median": 1.318343997001648,
+                "max": 1.318343997001648
+              },
+              "ownedMs": {
+                "min": 13.568377999999939,
+                "median": 13.568377999999939,
+                "max": 13.568377999999939
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.6745260000000002,
+                  "active": 14.502107000374963,
+                  "utilization": 0.8964848865668655
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 14.142981998622417,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 0,
+                  "minMs": null,
+                  "maxMs": null,
+                  "meanMs": null,
+                  "p99Ms": null
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 1,
+                "time.now": 1,
+                "jwt.verify": 1,
+                "kv.insertIfAbsent": 1,
+                "kv.getVersioned": 1,
+                "kv.delete": 1
+              },
+              "individual": [
+                {
+                  "id": 2048,
+                  "clientMs": 14.774332001805305,
+                  "clientToDispatchMs": 1.318343997001648,
+                  "dispatchToOwnedStartMs": 0.23669099807739258,
+                  "ownedMs": 13.568377999999939,
+                  "ownedEndToClientEndMs": -0.34908099472522736,
+                  "connectMs": 0.4751169979572296,
+                  "sendToDispatchMs": 0.8146760016679764
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "clientMs": {
+                "min": 7.745571002364159,
+                "median": 11.88841799646616,
+                "max": 20.516699999570847
+              },
+              "dispatchWaitMs": {
+                "min": 0.3394069969654083,
+                "median": 1.0699919983744621,
+                "max": 6.4660430029034615
+              },
+              "ownedMs": {
+                "min": 7.310237999998208,
+                "median": 9.95009100000243,
+                "max": 13.992518999999447
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 3.4532820000000006,
+                  "active": 82.94489499789779,
+                  "utilization": 0.9600306149968416
+                },
+                "sinceFirstDispatch": {
+                  "idle": 3.0589260000000014,
+                  "active": 82.70766999691477,
+                  "utilization": 0.9643342963021403
+                },
+                "delay": {
+                  "samples": 5,
+                  "minMs": 11.378688,
+                  "maxMs": 20.889599,
+                  "meanMs": 15.513190400000001,
+                  "p99Ms": 20.889599
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 7,
+                "time.now": 7,
+                "jwt.verify": 7,
+                "kv.insertIfAbsent": 7,
+                "kv.getVersioned": 7,
+                "kv.delete": 7
+              }
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "clientMs": {
+                "min": 5.580934002995491,
+                "median": 9.58058200031519,
+                "max": 20.381398998200893
+              },
+              "dispatchWaitMs": {
+                "min": 0.28939300030469894,
+                "median": 1.0920020043849945,
+                "max": 5.882778003811836
+              },
+              "ownedMs": {
+                "min": 4.580904999998893,
+                "median": 8.64950300000055,
+                "max": 16.63742800000182
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 41.187000000000005,
+                  "active": 524.27313599634,
+                  "utilization": 0.9271619741550329
+                },
+                "sinceFirstDispatch": {
+                  "idle": 40.737286000000005,
+                  "active": 523.9920220016975,
+                  "utilization": 0.9278640484515502
+                },
+                "delay": {
+                  "samples": 38,
+                  "minMs": 9.150464,
+                  "maxMs": 21.954559,
+                  "meanMs": 14.326406736842106,
+                  "p99Ms": 21.954559
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "clientMs": {
+                "min": 10.016673997044563,
+                "median": 10.016673997044563,
+                "max": 10.016673997044563
+              },
+              "dispatchWaitMs": {
+                "min": 0.48521899431943893,
+                "median": 0.48521899431943893,
+                "max": 0.48521899431943893
+              },
+              "ownedMs": {
+                "min": 9.446417000002839,
+                "median": 9.446417000002839,
+                "max": 9.446417000002839
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 0.627906000000003,
+                  "active": 9.973216997703275,
+                  "utilization": 0.940769859935024
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.13620200000000438,
+                  "active": 9.699727997267473,
+                  "utilization": 0.9861526057995693
+                },
+                "delay": {
+                  "samples": 0,
+                  "minMs": null,
+                  "maxMs": null,
+                  "meanMs": null,
+                  "p99Ms": null
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 1,
+                "time.now": 1,
+                "jwt.verify": 1,
+                "kv.insertIfAbsent": 1,
+                "kv.getVersioned": 1,
+                "kv.delete": 1
+              },
+              "individual": [
+                {
+                  "id": 2112,
+                  "clientMs": 10.016673997044563,
+                  "clientToDispatchMs": 0.48521899431943893,
+                  "dispatchToOwnedStartMs": 0.022589005529880524,
+                  "ownedMs": 9.446417000002839,
+                  "ownedEndToClientEndMs": 0.062449000775814056,
+                  "connectMs": 0.3899739980697632,
+                  "sendToDispatchMs": 0.020541995763778687
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "clientMs": {
+                "min": 6.4783560037612915,
+                "median": 8.686678998172283,
+                "max": 13.179081998765469
+              },
+              "dispatchWaitMs": {
+                "min": 0.3274109959602356,
+                "median": 0.8913429975509644,
+                "max": 1.5730469971895218
+              },
+              "ownedMs": {
+                "min": 5.579857000000629,
+                "median": 7.818219000000681,
+                "max": 12.342500999999174
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 5.395911999999996,
+                  "active": 63.35681399607711,
+                  "utilization": 0.9215171191858215
+                },
+                "sinceFirstDispatch": {
+                  "idle": 4.990553999999996,
+                  "active": 62.17616300030568,
+                  "utilization": 0.9256990035708118
+                },
+                "delay": {
+                  "samples": 4,
+                  "minMs": 9.814016,
+                  "maxMs": 19.087359,
+                  "meanMs": 15.013888,
+                  "p99Ms": 19.087359
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 7,
+                "time.now": 7,
+                "jwt.verify": 7,
+                "kv.insertIfAbsent": 7,
+                "kv.getVersioned": 7,
+                "kv.delete": 7
+              }
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "clientMs": {
+                "min": 4.78396800160408,
+                "median": 9.542056001722813,
+                "max": 33.65701600164175
+              },
+              "dispatchWaitMs": {
+                "min": 0.324011005461216,
+                "median": 1.1780860051512718,
+                "max": 7.013261005282402
+              },
+              "ownedMs": {
+                "min": 4.3663330000017595,
+                "median": 8.900722000002133,
+                "max": 29.28871600000275
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 27.540543999999997,
+                  "active": 606.8786349999609,
+                  "utilization": 0.9565893577753871
+                },
+                "sinceFirstDispatch": {
+                  "idle": 26.866269000000003,
+                  "active": 606.6923890038088,
+                  "utilization": 0.9575946620559979
+                },
+                "delay": {
+                  "samples": 43,
+                  "minMs": 9.91232,
+                  "maxMs": 29.786111,
+                  "meanMs": 14.374769116279069,
+                  "p99Ms": 29.786111
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "clientMs": {
+                "min": 4.497377000749111,
+                "median": 4.497377000749111,
+                "max": 4.497377000749111
+              },
+              "dispatchWaitMs": {
+                "min": 0.7275369986891747,
+                "median": 0.7275369986891747,
+                "max": 0.7275369986891747
+              },
+              "ownedMs": {
+                "min": 3.6989120000034745,
+                "median": 3.6989120000034745,
+                "max": 3.6989120000034745
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 0.8493160000000017,
+                  "active": 4.127480001196091,
+                  "utilization": 0.8293448234977117
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.0947840000000042,
+                  "active": 3.880445002534543,
+                  "utilization": 0.9761563422032866
+                },
+                "delay": {
+                  "samples": 0,
+                  "minMs": null,
+                  "maxMs": null,
+                  "meanMs": null,
+                  "p99Ms": null
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 1,
+                "time.now": 1,
+                "jwt.verify": 1,
+                "kv.insertIfAbsent": 1,
+                "kv.getVersioned": 1,
+                "kv.delete": 1
+              },
+              "individual": [
+                {
+                  "id": 2176,
+                  "clientMs": 4.497377000749111,
+                  "clientToDispatchMs": 0.7275369986891747,
+                  "dispatchToOwnedStartMs": 0.05173599720001221,
+                  "ownedMs": 3.6989120000034745,
+                  "ownedEndToClientEndMs": 0.019192002713680267,
+                  "connectMs": 0.6586170047521591,
+                  "sendToDispatchMs": 0.04146900027990341
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "clientMs": {
+                "min": 3.8474550023674965,
+                "median": 4.3382559940218925,
+                "max": 7.3837689980864525
+              },
+              "dispatchWaitMs": {
+                "min": 0.30319999903440475,
+                "median": 0.3648579940199852,
+                "max": 2.8534660041332245
+              },
+              "ownedMs": {
+                "min": 3.5274529999987863,
+                "median": 3.950763000000734,
+                "max": 6.472385999997641
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.3800099999999986,
+                  "active": 35.52859400348825,
+                  "utilization": 0.9626100732536627
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.890751999999992,
+                  "active": 34.975690002356714,
+                  "utilization": 0.9751647514983097
+                },
+                "delay": {
+                  "samples": 2,
+                  "minMs": 13.082624,
+                  "maxMs": 15.851519,
+                  "meanMs": 14.467072,
+                  "p99Ms": 15.851519
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 7,
+                "time.now": 7,
+                "jwt.verify": 7,
+                "kv.insertIfAbsent": 7,
+                "kv.getVersioned": 7,
+                "kv.delete": 7
+              }
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "clientMs": {
+                "min": 3.796859994530678,
+                "median": 4.738384000957012,
+                "max": 10.987498000264168
+              },
+              "dispatchWaitMs": {
+                "min": 0.2644760012626648,
+                "median": 0.44693300127983093,
+                "max": 4.50815299898386
+              },
+              "ownedMs": {
+                "min": 3.4075210000009974,
+                "median": 4.281938000000082,
+                "max": 9.275859000001219
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 18.32942,
+                  "active": 294.26311899753273,
+                  "utilization": 0.941363219804345
+                },
+                "sinceFirstDispatch": {
+                  "idle": 17.77637399999999,
+                  "active": 294.07633799792893,
+                  "utilization": 0.9429975327579706
+                },
+                "delay": {
+                  "samples": 24,
+                  "minMs": 9.805824,
+                  "maxMs": 18.907135,
+                  "meanMs": 12.527957333333333,
+                  "p99Ms": 18.907135
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "clientMs": {
+                "min": 13.821064002811909,
+                "median": 13.821064002811909,
+                "max": 13.821064002811909
+              },
+              "dispatchWaitMs": {
+                "min": 5.452100999653339,
+                "median": 5.452100999653339,
+                "max": 5.452100999653339
+              },
+              "ownedMs": {
+                "min": 8.13684099999955,
+                "median": 8.13684099999955,
+                "max": 8.13684099999955
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 5007.79853,
+                  "active": 17.63363100335482,
+                  "utilization": 0.0035088785279382166
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.051559999999881256,
+                  "active": 8.612236000182747,
+                  "utilization": 0.9940487980096953
+                },
+                "delay": {
+                  "samples": 493,
+                  "minMs": 9.084928,
+                  "maxMs": 33.783807,
+                  "meanMs": 10.176541079107505,
+                  "p99Ms": 10.772479
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 1,
+                "time.now": 1,
+                "jwt.verify": 1,
+                "kv.insertIfAbsent": 1,
+                "kv.getVersioned": 1,
+                "kv.delete": 1
+              },
+              "individual": [
+                {
+                  "id": 2240,
+                  "clientMs": 13.821064002811909,
+                  "clientToDispatchMs": 5.452100999653339,
+                  "dispatchToOwnedStartMs": 0.25976400822401047,
+                  "ownedMs": 8.13684099999955,
+                  "ownedEndToClientEndMs": -0.027642004191875458,
+                  "connectMs": 4.0302330031991005,
+                  "sendToDispatchMs": 1.2547179982066154
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "clientMs": {
+                "min": 4.127710998058319,
+                "median": 4.418829001486301,
+                "max": 6.157597996294498
+              },
+              "dispatchWaitMs": {
+                "min": 0.2947620004415512,
+                "median": 0.34300699830055237,
+                "max": 0.4195770025253296
+              },
+              "ownedMs": {
+                "min": 3.7835379999996803,
+                "median": 4.0504540000001725,
+                "max": 5.790890000000218
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.9935740000000806,
+                  "active": 31.399495006502548,
+                  "utilization": 0.9402997670081815
+                },
+                "sinceFirstDispatch": {
+                  "idle": 1.5762329999997746,
+                  "active": 31.167759999196278,
+                  "utilization": 0.9518619186108892
+                },
+                "delay": {
+                  "samples": 2,
+                  "minMs": 10.674176,
+                  "maxMs": 13.246463,
+                  "meanMs": 11.96032,
+                  "p99Ms": 13.246463
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 7,
+                "time.now": 7,
+                "jwt.verify": 7,
+                "kv.insertIfAbsent": 7,
+                "kv.getVersioned": 7,
+                "kv.delete": 7
+              }
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "clientMs": {
+                "min": 3.917439006268978,
+                "median": 5.097258001565933,
+                "max": 9.231285996735096
+              },
+              "dispatchWaitMs": {
+                "min": 0.2770479992032051,
+                "median": 0.43459999561309814,
+                "max": 3.712740994989872
+              },
+              "ownedMs": {
+                "min": 3.558196999998472,
+                "median": 4.462569999999687,
+                "max": 6.42236899999989
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 14.688176000000567,
+                  "active": 288.22022200238644,
+                  "utilization": 0.9515095121268813
+                },
+                "sinceFirstDispatch": {
+                  "idle": 14.320621000000756,
+                  "active": 288.0042550029648,
+                  "utilization": 0.9526316815561672
+                },
+                "delay": {
+                  "samples": 25,
+                  "minMs": 9.216,
+                  "maxMs": 14.319615,
+                  "meanMs": 11.6908032,
+                  "p99Ms": 14.319615
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "clientMs": {
+                "min": 31.181456997990608,
+                "median": 31.181456997990608,
+                "max": 31.181456997990608
+              },
+              "dispatchWaitMs": {
+                "min": 3.4346649944782257,
+                "median": 3.4346649944782257,
+                "max": 3.4346649944782257
+              },
+              "ownedMs": {
+                "min": 29.120260000025155,
+                "median": 29.120260000025155,
+                "max": 29.120260000025155
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 179613.267369,
+                  "active": 421.51530499965884,
+                  "utilization": 0.002341299268613683
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 29.766426995396614,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 17718,
+                  "minMs": 8.15104,
+                  "maxMs": 69.271551,
+                  "meanMs": 10.160532213568123,
+                  "p99Ms": 11.223039
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 1,
+                "time.now": 1,
+                "jwt.verify": 1,
+                "kv.insertIfAbsent": 1,
+                "kv.getVersioned": 1,
+                "kv.delete": 1
+              },
+              "individual": [
+                {
+                  "id": 2304,
+                  "clientMs": 31.181456997990608,
+                  "clientToDispatchMs": 3.4346649944782257,
+                  "dispatchToOwnedStartMs": 0.17001599818468094,
+                  "ownedMs": 29.120260000025155,
+                  "ownedEndToClientEndMs": -1.5434839949011803,
+                  "connectMs": 2.556410998106003,
+                  "sendToDispatchMs": 0.7311509996652603
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "clientMs": {
+                "min": 9.314986996352673,
+                "median": 11.094902001321316,
+                "max": 15.26818199455738
+              },
+              "dispatchWaitMs": {
+                "min": 0.43827199935913086,
+                "median": 0.5841329991817474,
+                "max": 3.572383999824524
+              },
+              "ownedMs": {
+                "min": 6.720415999996476,
+                "median": 10.535133999976097,
+                "max": 14.385855000000447
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 2.0868370000098366,
+                  "active": 84.76768499726313,
+                  "utilization": 0.9759731911244027
+                },
+                "sinceFirstDispatch": {
+                  "idle": 1.5480080000124872,
+                  "active": 84.49489600444213,
+                  "utilization": 0.9820088824531963
+                },
+                "delay": {
+                  "samples": 6,
+                  "minMs": 9.494528,
+                  "maxMs": 15.417343,
+                  "meanMs": 11.729578666666667,
+                  "p99Ms": 15.417343
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 7,
+                "time.now": 7,
+                "jwt.verify": 7,
+                "kv.insertIfAbsent": 7,
+                "kv.getVersioned": 7,
+                "kv.delete": 7
+              }
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "clientMs": {
+                "min": 5.40030799806118,
+                "median": 8.865682005882263,
+                "max": 21.574270002543926
+              },
+              "dispatchWaitMs": {
+                "min": 0.35596200078725815,
+                "median": 0.5939050018787384,
+                "max": 8.084351003170013
+              },
+              "ownedMs": {
+                "min": 4.616440000012517,
+                "median": 7.652242000011029,
+                "max": 15.297340999997687
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 39.788211999984924,
+                  "active": 500.49394399806624,
+                  "utilization": 0.9263566054176173
+                },
+                "sinceFirstDispatch": {
+                  "idle": 39.32929399999557,
+                  "active": 500.0325000023586,
+                  "utilization": 0.9270817947482874
+                },
+                "delay": {
+                  "samples": 37,
+                  "minMs": 9.216,
+                  "maxMs": 24.133631,
+                  "meanMs": 13.996806918918919,
+                  "p99Ms": 24.133631
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "concurrency": 8,
+      "peakOwned": 1,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "clientMs": {
+                "min": 11.701861001551151,
+                "median": 55.49151399731636,
+                "max": 87.9250830039382
+              },
+              "dispatchWaitMs": {
+                "min": 2.5279629975557327,
+                "median": 44.67137599736452,
+                "max": 73.67453100532293
+              },
+              "ownedMs": {
+                "min": 7.2978559999992285,
+                "median": 10.522428000000218,
+                "max": 14.235990999999558
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 0.8375650000000014,
+                  "active": 88.89414500182647,
+                  "utilization": 0.9906658972621502
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 86.78825200349092,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 1,
+                  "minMs": 43.58144,
+                  "maxMs": 43.614207,
+                  "meanMs": 43.597824,
+                  "p99Ms": 43.614207
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 8,
+                "time.now": 8,
+                "jwt.verify": 8,
+                "kv.insertIfAbsent": 8,
+                "kv.getVersioned": 8,
+                "kv.delete": 8
+              },
+              "individual": [
+                {
+                  "id": 4416,
+                  "clientMs": 11.701861001551151,
+                  "clientToDispatchMs": 2.5279629975557327,
+                  "dispatchToOwnedStartMs": 2.041643999516964,
+                  "ownedMs": 7.2978559999992285,
+                  "ownedEndToClientEndMs": -0.16560199856758118,
+                  "connectMs": 0.9623090028762817,
+                  "sendToDispatchMs": 1.5330989956855774
+                },
+                {
+                  "id": 4417,
+                  "clientMs": 22.4240680038929,
+                  "clientToDispatchMs": 11.800296001136303,
+                  "dispatchToOwnedStartMs": 0.032274000346660614,
+                  "ownedMs": 10.57758499999909,
+                  "ownedEndToClientEndMs": 0.013913005590438843,
+                  "connectMs": 0.8636490032076836,
+                  "sendToDispatchMs": 10.924543999135494
+                },
+                {
+                  "id": 4418,
+                  "clientMs": 33.00774700194597,
+                  "clientToDispatchMs": 22.41218100488186,
+                  "dispatchToOwnedStartMs": 0.0836159959435463,
+                  "ownedMs": 10.522428000000218,
+                  "ownedEndToClientEndMs": -0.010477997362613678,
+                  "connectMs": 0.8272650018334389,
+                  "sendToDispatchMs": 21.575959004461765
+                },
+                {
+                  "id": 4419,
+                  "clientMs": 43.2170529961586,
+                  "clientToDispatchMs": 33.03390199691057,
+                  "dispatchToOwnedStartMs": 0.04497000575065613,
+                  "ownedMs": 10.140604000000167,
+                  "ownedEndToClientEndMs": -0.002423003315925598,
+                  "connectMs": 0.8050819933414459,
+                  "sendToDispatchMs": 32.22084599733353
+                },
+                {
+                  "id": 4420,
+                  "clientMs": 55.49151399731636,
+                  "clientToDispatchMs": 44.67137599736452,
+                  "dispatchToOwnedStartMs": 0.06485400348901749,
+                  "ownedMs": 10.803241999999955,
+                  "ownedEndToClientEndMs": -0.047958001494407654,
+                  "connectMs": 0.5960059985518456,
+                  "sendToDispatchMs": 44.06664999574423
+                },
+                {
+                  "id": 4421,
+                  "clientMs": 64.99472700059414,
+                  "clientToDispatchMs": 55.53606499731541,
+                  "dispatchToOwnedStartMs": 0.16978000104427338,
+                  "ownedMs": 9.261954000001424,
+                  "ownedEndToClientEndMs": 0.026928000152111053,
+                  "connectMs": 0.5547019988298416,
+                  "sendToDispatchMs": 54.97208800166845
+                },
+                {
+                  "id": 4422,
+                  "clientMs": 73.67207700014114,
+                  "clientToDispatchMs": 64.98575399816036,
+                  "dispatchToOwnedStartMs": 0.025221005082130432,
+                  "ownedMs": 8.644752999998673,
+                  "ownedEndToClientEndMs": 0.01634899526834488,
+                  "connectMs": 0.535351999104023,
+                  "sendToDispatchMs": 64.44207599759102
+                },
+                {
+                  "id": 4423,
+                  "clientMs": 87.9250830039382,
+                  "clientToDispatchMs": 73.67453100532293,
+                  "dispatchToOwnedStartMs": 0.026647992432117462,
+                  "ownedMs": 14.235990999999558,
+                  "ownedEndToClientEndMs": -0.01208699494600296,
+                  "connectMs": 0.5182140022516251,
+                  "sendToDispatchMs": 73.14913000166416
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "clientMs": {
+                "min": 71.9405450001359,
+                "median": 126.97060099989176,
+                "max": 176.8978009968996
+              },
+              "dispatchWaitMs": {
+                "min": 2.5698959976434708,
+                "median": 113.46254300326109,
+                "max": 161.14209800213575
+              },
+              "ownedMs": {
+                "min": 8.114763999999923,
+                "median": 13.288892999999007,
+                "max": 68.59071300000141
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 3.2218700000000027,
+                  "active": 934.6742980009967,
+                  "utilization": 0.9965647903148309
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.16640300000000252,
+                  "active": 934.2309299961307,
+                  "utilization": 0.9998219140893024
+                },
+                "delay": {
+                  "samples": 47,
+                  "minMs": 9.355264,
+                  "maxMs": 105.840639,
+                  "meanMs": 18.398360510638298,
+                  "p99Ms": 105.840639
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "clientMs": {
+                "min": 10.796333000063896,
+                "median": 65.69015800207853,
+                "max": 206.87630800157785
+              },
+              "dispatchWaitMs": {
+                "min": 2.4474669992923737,
+                "median": 58.904945001006126,
+                "max": 200.5192550048232
+              },
+              "ownedMs": {
+                "min": 3.629644000000553,
+                "median": 8.582016000000294,
+                "max": 120.6436389999999
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 3.326679999999996,
+                  "active": 4626.752708000071,
+                  "utilization": 0.9992815069200278
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.9758749999999949,
+                  "active": 4626.2585900030135,
+                  "utilization": 0.9997891018906907
+                },
+                "delay": {
+                  "samples": 316,
+                  "minMs": 9.199616,
+                  "maxMs": 123.469823,
+                  "meanMs": 14.607735898734177,
+                  "p99Ms": 25.165823
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 448,
+                "time.now": 448,
+                "jwt.verify": 448,
+                "kv.insertIfAbsent": 448,
+                "kv.getVersioned": 448,
+                "kv.delete": 448
+              }
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "clientMs": {
+                "min": 6.112342998385429,
+                "median": 22.743085995316505,
+                "max": 36.03717299550772
+              },
+              "dispatchWaitMs": {
+                "min": 1.2137710005044937,
+                "median": 18.927525997161865,
+                "max": 32.43077299743891
+              },
+              "ownedMs": {
+                "min": 3.7731890000031854,
+                "median": 4.099216999999044,
+                "max": 5.768867999999202
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.076441999999986,
+                  "active": 37.33485700514939,
+                  "utilization": 0.9719759021985775
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 36.7997569963336,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 1,
+                  "minMs": 30.867456,
+                  "maxMs": 30.883839,
+                  "meanMs": 30.875648,
+                  "p99Ms": 30.883839
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 8,
+                "time.now": 8,
+                "jwt.verify": 8,
+                "kv.insertIfAbsent": 8,
+                "kv.getVersioned": 8,
+                "kv.delete": 8
+              },
+              "individual": [
+                {
+                  "id": 4928,
+                  "clientMs": 6.112342998385429,
+                  "clientToDispatchMs": 1.2137710005044937,
+                  "dispatchToOwnedStartMs": 0.06516899913549423,
+                  "ownedMs": 4.820047000001068,
+                  "ownedEndToClientEndMs": 0.013356000185012817,
+                  "connectMs": 1.0666190013289452,
+                  "sendToDispatchMs": -0.9535409957170486
+                },
+                {
+                  "id": 4929,
+                  "clientMs": 10.905024997889996,
+                  "clientToDispatchMs": 5.922086000442505,
+                  "dispatchToOwnedStartMs": 0.12588100135326385,
+                  "ownedMs": 4.850892999998905,
+                  "ownedEndToClientEndMs": 0.006164997816085815,
+                  "connectMs": 1.857065998017788,
+                  "sendToDispatchMs": 4.0417089983820915
+                },
+                {
+                  "id": 4930,
+                  "clientMs": 14.830403998494148,
+                  "clientToDispatchMs": 10.877705998718739,
+                  "dispatchToOwnedStartMs": 0.010526999831199646,
+                  "ownedMs": 3.9208959999996296,
+                  "ownedEndToClientEndMs": 0.021274998784065247,
+                  "connectMs": 1.8242870047688484,
+                  "sendToDispatchMs": 9.045652993023396
+                },
+                {
+                  "id": 4931,
+                  "clientMs": 18.91296599805355,
+                  "clientToDispatchMs": 14.810436002910137,
+                  "dispatchToOwnedStartMs": 0.010792002081871033,
+                  "ownedMs": 4.099216999999044,
+                  "ownedEndToClientEndMs": -0.0074790045619010925,
+                  "connectMs": 1.7985910028219223,
+                  "sendToDispatchMs": 13.004597999155521
+                },
+                {
+                  "id": 4932,
+                  "clientMs": 22.743085995316505,
+                  "clientToDispatchMs": 18.927525997161865,
+                  "dispatchToOwnedStartMs": 0.010579004883766174,
+                  "ownedMs": 3.781632999998692,
+                  "ownedEndToClientEndMs": 0.023347996175289154,
+                  "connectMs": 1.7768059968948364,
+                  "sendToDispatchMs": 17.144061997532845
+                },
+                {
+                  "id": 4933,
+                  "clientMs": 28.54789999872446,
+                  "clientToDispatchMs": 22.725842997431755,
+                  "dispatchToOwnedStartMs": 0.00988200306892395,
+                  "ownedMs": 5.768867999999202,
+                  "ownedEndToClientEndMs": 0.043306998908519745,
+                  "connectMs": 1.7530689984560013,
+                  "sendToDispatchMs": 20.96720699965954
+                },
+                {
+                  "id": 4934,
+                  "clientMs": 32.36685299873352,
+                  "clientToDispatchMs": 28.488752000033855,
+                  "dispatchToOwnedStartMs": 0.04347599297761917,
+                  "ownedMs": 3.842369999998482,
+                  "ownedEndToClientEndMs": -0.00774499773979187,
+                  "connectMs": 1.6344899982213974,
+                  "sendToDispatchMs": 26.847552999854088
+                },
+                {
+                  "id": 4935,
+                  "clientMs": 36.03717299550772,
+                  "clientToDispatchMs": 32.43077299743891,
+                  "dispatchToOwnedStartMs": 0.012257002294063568,
+                  "ownedMs": 3.7731890000031854,
+                  "ownedEndToClientEndMs": -0.17904600501060486,
+                  "connectMs": 1.6026729941368103,
+                  "sendToDispatchMs": 30.82210200279951
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "clientMs": {
+                "min": 10.14223299920559,
+                "median": 49.601438999176025,
+                "max": 66.61982899904251
+              },
+              "dispatchWaitMs": {
+                "min": 0.9084089994430542,
+                "median": 44.487139001488686,
+                "max": 58.18188600242138
+              },
+              "ownedMs": {
+                "min": 3.680147000002762,
+                "median": 5.675205999999889,
+                "max": 9.508233000000473
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 0.9207099999999855,
+                  "active": 360.17267499605805,
+                  "utilization": 0.9974502163754397
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 359.887326002121,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 27,
+                  "minMs": 9.248768,
+                  "maxMs": 19.103743,
+                  "meanMs": 12.972183703703703,
+                  "p99Ms": 19.103743
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "clientMs": {
+                "min": 5.880722999572754,
+                "median": 42.95704100281,
+                "max": 81.17788899689913
+              },
+              "dispatchWaitMs": {
+                "min": 0.7029240056872368,
+                "median": 37.82481599599123,
+                "max": 75.76541299372911
+              },
+              "ownedMs": {
+                "min": 3.5473840000013297,
+                "median": 4.575802000003023,
+                "max": 24.642179000002216
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 0.7093069999999955,
+                  "active": 2465.436963997825,
+                  "utilization": 0.9997123824290791
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 2465.1080920025706,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 185,
+                  "minMs": 9.273344,
+                  "maxMs": 30.359551,
+                  "meanMs": 13.119952951351353,
+                  "p99Ms": 20.807679
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 448,
+                "time.now": 448,
+                "jwt.verify": 448,
+                "kv.insertIfAbsent": 448,
+                "kv.getVersioned": 448,
+                "kv.delete": 448
+              }
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "clientMs": {
+                "min": 8.143633000552654,
+                "median": 25.007175996899605,
+                "max": 42.08339399844408
+              },
+              "dispatchWaitMs": {
+                "min": 2.4181919991970062,
+                "median": 20.912493996322155,
+                "max": 34.89708500355482
+              },
+              "ownedMs": {
+                "min": 3.6489739999997255,
+                "median": 4.558740000000398,
+                "max": 5.744651999997586
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 2.380133999999998,
+                  "active": 41.00034000116648,
+                  "utilization": 0.9451335179063282
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 40.59194000065327,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 2,
+                  "minMs": 10.100736,
+                  "maxMs": 24.444927,
+                  "meanMs": 17.270784,
+                  "p99Ms": 24.444927
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 8,
+                "time.now": 8,
+                "jwt.verify": 8,
+                "kv.insertIfAbsent": 8,
+                "kv.getVersioned": 8,
+                "kv.delete": 8
+              },
+              "individual": [
+                {
+                  "id": 5440,
+                  "clientMs": 8.143633000552654,
+                  "clientToDispatchMs": 2.4181919991970062,
+                  "dispatchToOwnedStartMs": 0.021011002361774445,
+                  "ownedMs": 5.712783999999374,
+                  "ownedEndToClientEndMs": -0.008354000747203827,
+                  "connectMs": 2.3338430002331734,
+                  "sendToDispatchMs": 0.05512399971485138
+                },
+                {
+                  "id": 5441,
+                  "clientMs": 12.856273002922535,
+                  "clientToDispatchMs": 8.07422199845314,
+                  "dispatchToOwnedStartMs": 0.012710005044937134,
+                  "ownedMs": 4.712862000000314,
+                  "ownedEndToClientEndMs": 0.05647899955511093,
+                  "connectMs": 2.155299000442028,
+                  "sendToDispatchMs": 5.910124994814396
+                },
+                {
+                  "id": 5442,
+                  "clientMs": 17.245447002351284,
+                  "clientToDispatchMs": 12.788855999708176,
+                  "dispatchToOwnedStartMs": 0.012248001992702484,
+                  "ownedMs": 4.44073600000047,
+                  "ownedEndToClientEndMs": 0.0036069974303245544,
+                  "connectMs": 2.110284000635147,
+                  "sendToDispatchMs": 10.67281499505043
+                },
+                {
+                  "id": 5443,
+                  "clientMs": 20.904835000634193,
+                  "clientToDispatchMs": 17.245722994208336,
+                  "dispatchToOwnedStartMs": 0.010273002088069916,
+                  "ownedMs": 3.6489739999997255,
+                  "ownedEndToClientEndMs": -0.00013499706983566284,
+                  "connectMs": 2.083177998661995,
+                  "sendToDispatchMs": 15.15736399590969
+                },
+                {
+                  "id": 5444,
+                  "clientMs": 25.007175996899605,
+                  "clientToDispatchMs": 20.912493996322155,
+                  "dispatchToOwnedStartMs": 0.010117001831531525,
+                  "ownedMs": 3.964992000001075,
+                  "ownedEndToClientEndMs": 0.11957299709320068,
+                  "connectMs": 2.0609279945492744,
+                  "sendToDispatchMs": 18.846184000372887
+                },
+                {
+                  "id": 5445,
+                  "clientMs": 29.142983004450798,
+                  "clientToDispatchMs": 25.021099999547005,
+                  "dispatchToOwnedStartMs": 0.011195003986358643,
+                  "ownedMs": 4.115513000000647,
+                  "ownedEndToClientEndMs": -0.004824995994567871,
+                  "connectMs": 2.0409459993243217,
+                  "sendToDispatchMs": 22.975441999733448
+                },
+                {
+                  "id": 5446,
+                  "clientMs": 34.89836899936199,
+                  "clientToDispatchMs": 29.12560599297285,
+                  "dispatchToOwnedStartMs": 0.011197999119758606,
+                  "ownedMs": 5.744651999997586,
+                  "ownedEndToClientEndMs": 0.016913004219532013,
+                  "connectMs": 1.9098239988088608,
+                  "sendToDispatchMs": 27.211221992969513
+                },
+                {
+                  "id": 5447,
+                  "clientMs": 42.08339399844408,
+                  "clientToDispatchMs": 34.89708500355482,
+                  "dispatchToOwnedStartMs": 0.046709999442100525,
+                  "ownedMs": 4.558740000000398,
+                  "ownedEndToClientEndMs": 2.580858998000622,
+                  "connectMs": 1.8536100015044212,
+                  "sendToDispatchMs": 33.03882900625467
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "clientMs": {
+                "min": 11.868337005376816,
+                "median": 45.22713299840689,
+                "max": 56.9665569961071
+              },
+              "dispatchWaitMs": {
+                "min": 0.8716600015759468,
+                "median": 40.9687260016799,
+                "max": 52.31872499734163
+              },
+              "ownedMs": {
+                "min": 3.7166459999971266,
+                "median": 4.508352000000741,
+                "max": 11.058970999998564
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.6904190000000199,
+                  "active": 321.99587500432244,
+                  "utilization": 0.9947776009324094
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.08486099999998942,
+                  "active": 321.6470380007049,
+                  "utilization": 0.9997362369094779
+                },
+                "delay": {
+                  "samples": 23,
+                  "minMs": 9.101312,
+                  "maxMs": 19.185663,
+                  "meanMs": 13.463908173913042,
+                  "p99Ms": 19.185663
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "clientMs": {
+                "min": 7.157382003962994,
+                "median": 42.77844099700451,
+                "max": 75.65990500152111
+              },
+              "dispatchWaitMs": {
+                "min": 2.5116360038518906,
+                "median": 37.617837995290756,
+                "max": 70.62010300159454
+              },
+              "ownedMs": {
+                "min": 3.5024689999991097,
+                "median": 4.530593999999837,
+                "max": 27.76074200000221
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 3.000595999999973,
+                  "active": 2422.4467760043917,
+                  "utilization": 0.9987628690547427
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.28398099999998294,
+                  "active": 2422.0921079992113,
+                  "utilization": 0.9998827675845672
+                },
+                "delay": {
+                  "samples": 183,
+                  "minMs": 9.388032,
+                  "maxMs": 39.190527,
+                  "meanMs": 13.199818841530055,
+                  "p99Ms": 21.643263
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 448,
+                "time.now": 448,
+                "jwt.verify": 448,
+                "kv.insertIfAbsent": 448,
+                "kv.getVersioned": 448,
+                "kv.delete": 448
+              }
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "clientMs": {
+                "min": 34.1122530028224,
+                "median": 57.62600599974394,
+                "max": 92.57463199645281
+              },
+              "dispatchWaitMs": {
+                "min": 12.247088998556137,
+                "median": 50.23061800003052,
+                "max": 86.06855199486017
+              },
+              "ownedMs": {
+                "min": 5.725375999998505,
+                "median": 8.628280000000814,
+                "max": 18.630722999998397
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 4991.011701,
+                  "active": 117.3037629974242,
+                  "utilization": 0.022963296574802793
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 87.35749500244856,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 496,
+                  "minMs": 9.13408,
+                  "maxMs": 29.409279,
+                  "meanMs": 10.263651096774195,
+                  "p99Ms": 13.631487
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 8,
+                "time.now": 8,
+                "jwt.verify": 8,
+                "kv.insertIfAbsent": 8,
+                "kv.getVersioned": 8,
+                "kv.delete": 8
+              },
+              "individual": [
+                {
+                  "id": 5952,
+                  "clientMs": 35.39548700302839,
+                  "clientToDispatchMs": 12.247088998556137,
+                  "dispatchToOwnedStartMs": 0.26945099979639053,
+                  "ownedMs": 18.630722999998397,
+                  "ownedEndToClientEndMs": 4.248224005103111,
+                  "connectMs": 7.827032998204231,
+                  "sendToDispatchMs": 4.273314997553825
+                },
+                {
+                  "id": 5953,
+                  "clientMs": 34.1122530028224,
+                  "clientToDispatchMs": 25.749121002852917,
+                  "dispatchToOwnedStartMs": 0.01898699253797531,
+                  "ownedMs": 8.982435000001715,
+                  "ownedEndToClientEndMs": -0.6382899954915047,
+                  "connectMs": 1.9644540026783943,
+                  "sendToDispatchMs": 23.775251999497414
+                },
+                {
+                  "id": 5954,
+                  "clientMs": 42.98252099752426,
+                  "clientToDispatchMs": 34.64544899761677,
+                  "dispatchToOwnedStartMs": 0.013654999434947968,
+                  "ownedMs": 8.51180100000056,
+                  "ownedEndToClientEndMs": -0.18838399648666382,
+                  "connectMs": 1.7462949976325035,
+                  "sendToDispatchMs": 32.89175099879503
+                },
+                {
+                  "id": 5955,
+                  "clientMs": 48.74387599527836,
+                  "clientToDispatchMs": 43.22341799736023,
+                  "dispatchToOwnedStartMs": 0.013916999101638794,
+                  "ownedMs": 5.725375999998505,
+                  "ownedEndToClientEndMs": -0.2188350036740303,
+                  "connectMs": 1.6995209977030754,
+                  "sendToDispatchMs": 41.51675300300121
+                },
+                {
+                  "id": 5956,
+                  "clientMs": 57.62600599974394,
+                  "clientToDispatchMs": 50.23061800003052,
+                  "dispatchToOwnedStartMs": 0.058372996747493744,
+                  "ownedMs": 7.551806999999826,
+                  "ownedEndToClientEndMs": -0.21479199826717377,
+                  "connectMs": 1.6552859991788864,
+                  "sendToDispatchMs": 48.568648003041744
+                },
+                {
+                  "id": 5957,
+                  "clientMs": 68.49008300155401,
+                  "clientToDispatchMs": 60.019155003130436,
+                  "dispatchToOwnedStartMs": 0.021834000945091248,
+                  "ownedMs": 8.628280000000814,
+                  "ownedEndToClientEndMs": -0.17918600142002106,
+                  "connectMs": 1.612352006137371,
+                  "sendToDispatchMs": 58.39937499910593
+                },
+                {
+                  "id": 5958,
+                  "clientMs": 85.20918200165033,
+                  "clientToDispatchMs": 74.45165200531483,
+                  "dispatchToOwnedStartMs": 0.03424300253391266,
+                  "ownedMs": 11.4742359999982,
+                  "ownedEndToClientEndMs": -0.750949002802372,
+                  "connectMs": 1.5597240030765533,
+                  "sendToDispatchMs": 72.88629800081253
+                },
+                {
+                  "id": 5959,
+                  "clientMs": 92.57463199645281,
+                  "clientToDispatchMs": 86.06855199486017,
+                  "dispatchToOwnedStartMs": 0.013557001948356628,
+                  "ownedMs": 6.784253999998327,
+                  "ownedEndToClientEndMs": -0.29173099994659424,
+                  "connectMs": 1.5256519988179207,
+                  "sendToDispatchMs": 84.53553399443626
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "clientMs": {
+                "min": 6.222339004278183,
+                "median": 51.38872899860144,
+                "max": 64.31474599987268
+              },
+              "dispatchWaitMs": {
+                "min": 1.5443250015377998,
+                "median": 45.157721005380154,
+                "max": 56.999619998037815
+              },
+              "ownedMs": {
+                "min": 3.7995559999981197,
+                "median": 5.557112999998935,
+                "max": 9.740429999998014
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 1.4610759999995935,
+                  "active": 370.03037499520724,
+                  "utilization": 0.9960669996682684
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 369.6806090027094,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 25,
+                  "minMs": 9.70752,
+                  "maxMs": 37.421055,
+                  "meanMs": 14.44282368,
+                  "p99Ms": 37.421055
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "clientMs": {
+                "min": 9.356857001781464,
+                "median": 54.51063600182533,
+                "max": 246.36986800283194
+              },
+              "dispatchWaitMs": {
+                "min": 2.731972999870777,
+                "median": 48.11718499660492,
+                "max": 233.73663199692965
+              },
+              "ownedMs": {
+                "min": 3.604103000005125,
+                "median": 7.066740000002028,
+                "max": 82.51383400000122
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 2.6145870000000286,
+                  "active": 4065.9729739964096,
+                  "utilization": 0.9993573723163623
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0,
+                  "active": 4065.571373000741,
+                  "utilization": 1
+                },
+                "delay": {
+                  "samples": 284,
+                  "minMs": 8.855552,
+                  "maxMs": 92.602367,
+                  "meanMs": 14.272930253521128,
+                  "p99Ms": 31.129599
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 448,
+                "time.now": 448,
+                "jwt.verify": 448,
+                "kv.insertIfAbsent": 448,
+                "kv.getVersioned": 448,
+                "kv.delete": 448
+              }
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "clientMs": {
+                "min": 44.59324999898672,
+                "median": 84.79050199687481,
+                "max": 124.21591199934483
+              },
+              "dispatchWaitMs": {
+                "min": 6.175646997988224,
+                "median": 71.19667499512434,
+                "max": 107.07792999595404
+              },
+              "ownedMs": {
+                "min": 7.161493999999948,
+                "median": 11.120263000018895,
+                "max": 38.233081999991555
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 179741.062981,
+                  "active": 467.88187699968694,
+                  "utilization": 0.0025963299289520096
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.08528499997919425,
+                  "active": 122.08075700007612,
+                  "utilization": 0.9993018927470929
+                },
+                "delay": {
+                  "samples": 17677,
+                  "minMs": 7.92576,
+                  "maxMs": 79.036415,
+                  "meanMs": 10.194155710584376,
+                  "p99Ms": 11.714559
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 8,
+                "time.now": 8,
+                "jwt.verify": 8,
+                "kv.insertIfAbsent": 8,
+                "kv.getVersioned": 8,
+                "kv.delete": 8
+              },
+              "individual": [
+                {
+                  "id": 6464,
+                  "clientMs": 44.59324999898672,
+                  "clientToDispatchMs": 6.175646997988224,
+                  "dispatchToOwnedStartMs": 0.11760300397872925,
+                  "ownedMs": 38.233081999991555,
+                  "ownedEndToClientEndMs": 0.06691800057888031,
+                  "connectMs": 4.9500399976968765,
+                  "sendToDispatchMs": 1.0689169988036156
+                },
+                {
+                  "id": 6465,
+                  "clientMs": 52.194086000323296,
+                  "clientToDispatchMs": 41.94244199991226,
+                  "dispatchToOwnedStartMs": 0.020889997482299805,
+                  "ownedMs": 10.032180999987759,
+                  "ownedEndToClientEndMs": 0.19857300072908401,
+                  "connectMs": 2.163364000618458,
+                  "sendToDispatchMs": 39.76228699833155
+                },
+                {
+                  "id": 6466,
+                  "clientMs": 59.906387001276016,
+                  "clientToDispatchMs": 52.076719000935555,
+                  "dispatchToOwnedStartMs": 0.01994999498128891,
+                  "ownedMs": 7.809687000000849,
+                  "ownedEndToClientEndMs": 0.00003100186586380005,
+                  "connectMs": 2.0452570021152496,
+                  "sendToDispatchMs": 50.02274800091982
+                },
+                {
+                  "id": 6467,
+                  "clientMs": 71.02643499523401,
+                  "clientToDispatchMs": 62.32116799801588,
+                  "dispatchToOwnedStartMs": 0.0588420033454895,
+                  "ownedMs": 8.608665000007022,
+                  "ownedEndToClientEndMs": 0.03775999695062637,
+                  "connectMs": 2.0001079961657524,
+                  "sendToDispatchMs": 60.30086400359869
+                },
+                {
+                  "id": 6468,
+                  "clientMs": 84.79050199687481,
+                  "clientToDispatchMs": 71.19667499512434,
+                  "dispatchToOwnedStartMs": 0.01992400735616684,
+                  "ownedMs": 13.605177999997977,
+                  "ownedEndToClientEndMs": -0.031275004148483276,
+                  "connectMs": 1.9754099994897842,
+                  "sendToDispatchMs": 69.21395599842072
+                },
+                {
+                  "id": 6469,
+                  "clientMs": 99.684146001935,
+                  "clientToDispatchMs": 88.59376200288534,
+                  "dispatchToOwnedStartMs": 0.023840993642807007,
+                  "ownedMs": 11.120263000018895,
+                  "ownedEndToClientEndMs": -0.05371999740600586,
+                  "connectMs": 1.9162959977984428,
+                  "sendToDispatchMs": 86.67066700011492
+                },
+                {
+                  "id": 6470,
+                  "clientMs": 106.66023600101471,
+                  "clientToDispatchMs": 99.90732200443745,
+                  "dispatchToOwnedStartMs": 0.016598999500274658,
+                  "ownedMs": 7.161493999999948,
+                  "ownedEndToClientEndMs": -0.42517900466918945,
+                  "connectMs": 1.8596210032701492,
+                  "sendToDispatchMs": 98.04050000011921
+                },
+                {
+                  "id": 6471,
+                  "clientMs": 124.21591199934483,
+                  "clientToDispatchMs": 107.07792999595404,
+                  "dispatchToOwnedStartMs": 0.01663399487733841,
+                  "ownedMs": 17.114870999997947,
+                  "ownedEndToClientEndMs": 0.006477005779743195,
+                  "connectMs": 1.6912899985909462,
+                  "sendToDispatchMs": 105.37002400308847
+                }
+              ]
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "clientMs": {
+                "min": 7.994280993938446,
+                "median": 81.04257099330425,
+                "max": 103.35661000013351
+              },
+              "dispatchWaitMs": {
+                "min": 2.1061629951000214,
+                "median": 72.47395300120115,
+                "max": 94.27564600110054
+              },
+              "ownedMs": {
+                "min": 5.274615000002086,
+                "median": 8.181615000008605,
+                "max": 19.558408999990206
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 2.2464359999867156,
+                  "active": 567.9625640063314,
+                  "utilization": 0.9960603287567158
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.47546600000350736,
+                  "active": 567.3081499989203,
+                  "utilization": 0.9991625929551226
+                },
+                "delay": {
+                  "samples": 32,
+                  "minMs": 9.428992,
+                  "maxMs": 80.150527,
+                  "meanMs": 17.346816,
+                  "p99Ms": 80.150527
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 56,
+                "time.now": 56,
+                "jwt.verify": 56,
+                "kv.insertIfAbsent": 56,
+                "kv.getVersioned": 56,
+                "kv.delete": 56
+              }
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "clientMs": {
+                "min": 18.221328996121883,
+                "median": 61.64906399697065,
+                "max": 96.64301200211048
+              },
+              "dispatchWaitMs": {
+                "min": 1.755342997610569,
+                "median": 54.64196799695492,
+                "max": 89.34317000210285
+              },
+              "ownedMs": {
+                "min": 3.8140450000064448,
+                "median": 6.63427199999569,
+                "max": 42.54960200001369
+              },
+              "eventLoop": {
+                "wholeWindow": {
+                  "idle": 3.510032999998657,
+                  "active": 3454.9802390004334,
+                  "utilization": 0.9989850967549582
+                },
+                "sinceFirstDispatch": {
+                  "idle": 0.7640229999960866,
+                  "active": 3454.357369995123,
+                  "utilization": 0.9997788723135618
+                },
+                "delay": {
+                  "samples": 240,
+                  "minMs": 9.453568,
+                  "maxMs": 69.926911,
+                  "meanMs": 14.397781333333334,
+                  "p99Ms": 32.456703
+                }
+              },
+              "effects": {
+                "crypto.verifyMacText": 448,
+                "time.now": 448,
+                "jwt.verify": 448,
+                "kv.insertIfAbsent": 448,
+                "kv.getVersioned": 448,
+                "kv.delete": 448
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
