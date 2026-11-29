@@ -11,7 +11,7 @@ const defaults = Object.freeze({
 
 function normalizeOptions(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Node launcher options are required.');
-  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings', 'onObservation']);
+  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings', 'onObservation', 'admission']);
   for (const key of Reflect.ownKeys(input)) {
     if (!allowed.has(key)) throw new TypeError('Unknown Node launcher option.');
     if (!Object.hasOwn(Object.getOwnPropertyDescriptor(input, key), 'value')) throw new TypeError('Node launcher options must be data properties.');
@@ -31,6 +31,7 @@ function normalizeOptions(input) {
     const maximum = key === 'port' ? 65535 : key.endsWith('Ms') ? 30000 : key.endsWith('Bytes') ? 2097152 : 65536;
     if (!Number.isSafeInteger(options[key]) || options[key] < (key === 'port' ? 0 : 1) || options[key] > maximum) throw new TypeError(`Invalid Node launcher ${key}.`);
   }
+  options.admission = require('./admission.js').normalizeAdmission(input.admission, options.maxConcurrentRequests);
   normalizeRequestDuration(options.maxDurationMs);
   if (options.maxDurationMs === undefined) throw new TypeError('Node launcher requires a finite maxDurationMs.');
   for (const key of ['config', 'secrets']) {

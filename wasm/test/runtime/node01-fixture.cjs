@@ -275,6 +275,8 @@ async function main() {
   fs.writeFileSync('public-types.cts', `import {createNodeLauncher, type NodeLauncherOptions} from '@pulse-compute/provider-node/server';
     const options:NodeLauncherOptions={target:'native',buildDir:'dist',port:0,strict:true,onObservation(event){if(event.type==='request-completed')console.log(event.effects.pending);}};
     const host=createNodeLauncher(options);void host.start();void host.close();host.status();
+    const partitioned = createNodeLauncher({...options, maxConcurrentRequests:3, admission:{partitions:{foreground:2,worker:1},defaultPartition:'foreground',routes:[{partition:'worker',pathPrefix:'/worker',method:'POST'}]}});
+    const capacity: number | undefined = partitioned.status().observation.partitions?.[0].availableRequests;
     const observation = createNodeLauncher(options).status().observation;
     const ages: readonly (number | null)[] = [observation.oldestOwnedRequestAgeMs, observation.effects.oldestPendingAgeMs, observation.cleanup.oldestPendingAgeMs];
     // @ts-expect-error target must be explicit

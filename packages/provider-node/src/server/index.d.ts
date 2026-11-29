@@ -23,6 +23,13 @@ export interface NodeLauncherOptions {
   maxEffects?: number;
   maxConcurrentRequests?: number;
   maxConnections?: number;
+  /** Optional fixed request-owner pools. Limits sum to maxConcurrentRequests; no borrowing or waiting queue. */
+  admission?: Readonly<{
+    partitions: Readonly<Record<string, number>>;
+    defaultPartition: string;
+    /** Longest segment-prefix match; method-specific wins ties. Omit method to match all methods. */
+    routes: readonly Readonly<{ partition: string; pathPrefix: string; method?: string }>[];
+  }>;
   /** Optional trusted, fast host callback. Payload-free records; exceptions are counted and isolated. */
   onObservation?: (observation: NodeLauncherObservation) => void;
   /** Maximum effect/cleanup detail records per request, 0–4096; default 64. Summaries are separate. */
@@ -50,7 +57,21 @@ export interface NodeWorkCounters {
   /** Sum of operation durations, including overlapping operations; not CPU time. */
   readonly durationMs: number;
 }
+export interface NodeAdmissionPartitionStatus {
+  readonly name: string;
+  readonly maxConcurrentRequests: number;
+  readonly ownedRequests: number;
+  readonly availableRequests: number;
+  readonly peakOwnedRequests: number;
+  readonly requestsStarted: number;
+  readonly admissionRejected: number;
+  readonly oldestOwnedRequestAgeMs: number | null;
+  readonly effects: Readonly<NodePendingWorkStatus>;
+  readonly cleanup: Readonly<NodePendingWorkStatus>;
+}
 export interface NodeLauncherObservationStatus {
+  /** Present only with configured admission partitions; lifetime accounting spans restarts. */
+  readonly partitions?: readonly Readonly<NodeAdmissionPartitionStatus>[];
   readonly requestsStarted: number;
   readonly requestsCompleted: number;
   readonly requestsFailed: number;
@@ -77,8 +98,10 @@ export type NodeLauncherObservation = Readonly<{
   version: 'pulse.node-observation.v1';
   generation: number;
   target: 'native' | 'javascript';
+  /** Host-configured partition name for attributed request records; absent for global records. */
+  partition?: string;
 } & (
-  { type: 'admission-rejected'; reason: 'capacity' | 'draining' } |
+  { type: 'admission-rejected'; reason: 'capacity' | 'draining' | 'invalid-request' } |
   { type: 'drain-completed'; forced: boolean; pendingEffects: number; pendingCleanup: number; ownedRequests: number } |
   { type: 'request-completed'; requestId: number; outcome: 'completed' | 'failed' | 'cancelled' | 'deadline';
     status: number | null; durationMs: number;
