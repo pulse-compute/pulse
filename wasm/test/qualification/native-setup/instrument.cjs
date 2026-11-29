@@ -20,7 +20,8 @@ module.exports = function install(mode) {
     }
     return value;
   };
-  const target = require.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
+  const providerRequire = Module.createRequire(require.resolve('@pulse-compute/provider-node/server'));
+  const target = providerRequire.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
   assert.ok(!require.cache[target], 'install before loading the Native host');
   const original = Module._extensions['.js'];
   Module._extensions['.js'] = (module, filename) => {
