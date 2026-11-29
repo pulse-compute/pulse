@@ -129,3 +129,42 @@ Research inputs: [source and ownership](../upload-00/README.md),
 [fault and cleanup findings](../upload-03/README.md),
 [installed and capacity gaps](../upload-05/README.md), and
 [deployed size/deadline observations](../upload-live-01/README.md).
+
+## OR-04 installed local replay
+
+Using the release build toolchain, run the following from the repository root
+with an absolute Viceroy executable path and a fresh receipt path.
+
+```sh
+node wasm/test/s3/put-body/installed.cjs /path/to/viceroy /tmp/upload-receipt.json
+```
+
+The runner packs the release set, installs every tarball into a new external
+consumer, and compares installed files with the archives before and after
+execution. The consumer type-checks the public API and builds the same handler
+for both Node launchers and Fastly Native. The independent loopback origin
+validates SigV4, framing and object bytes, including a full PUT whose
+acknowledgement is withheld. Node input streams and the Fastly ABI fixture
+exercise faults that HTTP clients or Viceroy can mask. Each fault class is
+followed by an independent healthy request.
+
+The receipt records package and artifact identities, handler outcomes and
+local resource observations. For Viceroy the origin remains available during
+recovery, even if an earlier response stays open past the observation window.
+Fixture teardown is recorded separately from provider settlement. The ABI
+fixture can count guest-owned bodies and responses; reclamation of an
+uncancellable host pending request is outside that observation.
+
+The clean-machine installed S3 corpus owns the Node wire and Fastly ABI replay.
+The separate `s3-upload-installed` suite task requires `PULSE_VICEROY_BIN` and
+also exercises the real Viceroy transport.
+
+The [local qualification receipt](./installed-receipt.json) records 140 outcomes
+and recovery checks at source `7fe527ec799f5f4ffba0a1366514c812337124d3`.
+The isolated consumer used 20 tarballs and verified 1,246 installed files.
+After the origin accepted the bytes and withheld acknowledgement, each target
+returned `unknown/timeout` and completed a fresh upload. Both Node targets
+released the stalled origin response within two seconds. Viceroy 0.22.0 kept
+one origin response open past that window for both the stalled acknowledgement
+and the post-transfer client disconnect. OR-08 owns deployed settlement and
+the supported size and concurrency limits.
