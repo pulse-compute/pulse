@@ -6,6 +6,12 @@ release, or deployment policy. No named Entry Point covers the combined provider
 measurement; the ordinary root/wasm instructions apply, with the qualification
 fixtures and test registry as the additional owners.
 
+The production codec follow-up and its separate evidence are in
+[Production build-owned schema codecs](SCHEMA-CODECS.md). The original codec
+override below is a historical comparison for the pre-optimization product.
+On current production code it redundantly generates a second codec set; use
+plain `--composed` to measure the implemented path.
+
 ## Reproduction
 
 Use the lockfile-pinned dependencies and built workspace package facades. The

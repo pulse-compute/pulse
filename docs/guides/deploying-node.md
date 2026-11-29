@@ -75,9 +75,12 @@ records the Node Native target, compiler identity, imports/exports,
 optimization profile, provider requirements, and artifact hashes.
 
 The production launcher loads the build manifest, verifies the plan, Wasm and
-package artifact hashes, and validates the Native ABI before readiness. Each
-request executes the built Wasm; it never loads `canonical-handler.cjs` or
-falls back to JavaScript.
+package artifact hashes, and validates the Native ABI before readiness. It generates
+schema preflight codecs once per loaded build and reuses them across requests and
+launcher restarts. Codec ownership stays with that launcher; separate builds do
+not share a global cache. Each request still owns a fresh Wasm instance, memory,
+Native codec bridge and effect lifecycle. It never loads `canonical-handler.cjs`
+or falls back to JavaScript.
 
 ## Node JavaScript candidate
 

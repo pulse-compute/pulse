@@ -2973,6 +2973,10 @@ Fastly JavaScript remains blocked by raw-header limitations.
 `createNodeLauncher` admits only an explicitly selected Node Native or JavaScript
 `pulse build` directory and bounded, host-owned configuration. Native startup
 checks plan/Wasm/package identity and ABI, then executes exact Wasm per request.
+Schema preflight codecs are generated once from the admitted Native plan and
+owned by that launcher across requests and restarts. Separate launchers do not
+share a codec cache. Guest instances, memory, Native codec bridges and request
+state remain invocation-owned.
 JavaScript loads the packaged application and codecs; neither target recompiles
 or reads development configuration at startup. Builds are trusted executable
 inputs, not a sandbox or an authenticity signature.

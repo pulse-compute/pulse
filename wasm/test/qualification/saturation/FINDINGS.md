@@ -8,6 +8,10 @@ reports, heap censuses and exact tested harness sources retain each comparison.
 These are local source-workspace observations on Node 24.18.0, not installed,
 Fastly, remote-storage, or deployment qualification.
 
+The production implementation of the codec follow-up is recorded separately in
+[Production build-owned schema codecs](SCHEMA-CODECS.md); the baseline findings
+and comparisons below remain historical evidence.
+
 ## Findings that change the next work
 
 | Area | Evidence | Consequence |
