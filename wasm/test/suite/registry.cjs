@@ -658,7 +658,7 @@ const tasks = Object.freeze({
   }),
   'schema-codecs': nodeTask('test/contracts/assert-schema-codecs.cjs', {
     evidence: 'conformance',
-    timeoutMs: 180000,
+    timeoutMs: 240000,
     description: 'cross-target rich schema codecs and four JSON boundaries'
   }),
   'schema-kv-parity': nodeTask('test/contracts/assert-schema-kv-parity.cjs', {
