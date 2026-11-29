@@ -249,6 +249,30 @@ settlement. A fulfilled conditional result can still represent a failed or
 unknown business operation; effect failure counters describe thrown/rejected
 provider work, not all business failures.
 
+Status also reports monotonic ages in milliseconds, sampled together when
+`status()` is called. `null` means that category has no outstanding work; zero
+is a valid age for newly started work.
+
+| Field under `status().observation` | Age starts at |
+| --- | --- |
+| `oldestOwnedRequestAgeMs` | Original admission of the oldest request still owning a capacity slot |
+| `effects.oldestPendingAgeMs` | Start of the oldest tracked effect that has not settled |
+| `cleanup.oldestPendingAgeMs` | Start of the oldest tracked cleanup operation that has not settled |
+
+Ages continue after cancellation, HTTP completion, forced drain and launcher
+restart until the corresponding ownership settles. Late cleanup can reestablish
+an older request's ownership; its request age still uses original admission,
+while its cleanup age starts when that cleanup begins. Settling the oldest work
+can decrease the reported age to that of the next pending operation. These are
+live point-in-time values, not accumulated durations, deadlines or a health
+verdict. They work without an observer and when observation records are dropped.
+
+Tracking retains one timestamp per live owner/operation, with no timers,
+completed-work history or request payloads. Admission and settlement perform
+constant work for age bookkeeping. A status snapshot examines live request owners
+and reads the earliest pending effect/cleanup; it does not scan completed work.
+Request-completed observation records keep their existing counter shape.
+
 Phase durations cover body admission, execution through response construction,
 and response delivery. Execution includes provider waits and cleanup performed
 on that path. Effect duration is the sum of observed provider-operation elapsed

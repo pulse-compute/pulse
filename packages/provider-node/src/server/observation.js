@@ -10,14 +10,26 @@ const counts = () => ({ started: 0, settled: 0, failed: 0, pending: 0, peak: 0, 
 
 function createLauncherObservation(options) {
   const owners = new Set();
+  const pendingEffects = new Set(), pendingCleanup = new Set();
   let sequence = 0, observerBusy = false, notifying = false;
   const totals = { requestsStarted: 0, requestsCompleted: 0, requestsFailed: 0,
     requestsCancelled: 0, deadlinesExceeded: 0, admissionRejected: 0, unknownWrites: 0, forcedDrains: 0,
     peakOwnedRequests: 0, lateSettlements: 0, observationsDropped: 0, observerErrors: 0 };
   const effects = counts(), cleanup = counts();
   let onIdle;
-  const snapshot = () => Object.freeze({ ...totals, ownedRequests: owners.size,
-    effects: Object.freeze({ ...effects }), cleanup: Object.freeze({ ...cleanup }) });
+  function snapshot() {
+    const now = clock();
+    // Late registration can re-add an older owner after newer requests. Examine
+    // only live owners; admission/settlement never scans or sorts the collection.
+    let oldest = null;
+    for (const owner of owners) if (oldest === null || owner.started < oldest) oldest = owner.started;
+    const age = started => started === null ? null : Math.max(0, now - started);
+    // Operations enter in monotonic start order and are removed at settlement.
+    const pendingAge = pending => age(pending.values().next().value?.started ?? null);
+    return Object.freeze({ ...totals, ownedRequests: owners.size, oldestOwnedRequestAgeMs: age(oldest),
+      effects: Object.freeze({ ...effects, oldestPendingAgeMs: pendingAge(pendingEffects) }),
+      cleanup: Object.freeze({ ...cleanup, oldestPendingAgeMs: pendingAge(pendingCleanup) }) });
+  }
   function emit(value) {
     if (!options.onObservation) return;
     if (observerBusy || notifying) { totals.observationsDropped++; return; }
@@ -38,7 +50,7 @@ function createLauncherObservation(options) {
     const ownEffects = counts(), ownCleanup = counts();
     const phases = { admissionMs: 0, executionMs: 0, responseMs: 0 };
     let phase = 'admissionMs', phaseStart = start, finished = false, cancellation, observed = 0;
-    const owner = {};
+    const owner = { started: start };
     owners.add(owner); totals.requestsStarted++;
     totals.peakOwnedRequests = Math.max(totals.peakOwnedRequests, owners.size);
     const identity = { requestId, generation, target: options.target };
@@ -55,13 +67,17 @@ function createLauncherObservation(options) {
     function track(type, kind, work) {
       const local = type === 'effect' ? ownEffects : ownCleanup;
       const global = type === 'effect' ? effects : cleanup;
+      const pending = type === 'effect' ? pendingEffects : pendingCleanup;
       owners.add(owner);
       const started = clock(), operationId = ++local.started;
+      const operation = { started };
+      pending.add(operation);
       global.started++; local.pending++; global.pending++;
       local.peak = Math.max(local.peak, local.pending); global.peak = Math.max(global.peak, global.pending);
       detail({ type: type + '-started', kind, operationId });
       function settle(failed) {
         const durationMs = Math.max(0, clock() - started);
+        pending.delete(operation);
         local.pending--; global.pending--; local.settled++; global.settled++;
         local.durationMs += durationMs; global.durationMs += durationMs;
         if (failed) { local.failed++; global.failed++; }

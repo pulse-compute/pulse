@@ -60,12 +60,18 @@ export interface NodeLauncherObservationStatus {
   readonly unknownWrites: number;
   readonly forcedDrains: number;
   readonly ownedRequests: number;
+  /** Monotonic milliseconds since admission of the oldest still-owned request, across generations; null when none. */
+  readonly oldestOwnedRequestAgeMs: number | null;
   readonly peakOwnedRequests: number;
   readonly lateSettlements: number;
   readonly observationsDropped: number;
   readonly observerErrors: number;
-  readonly effects: Readonly<NodeWorkCounters>;
-  readonly cleanup: Readonly<NodeWorkCounters>;
+  readonly effects: Readonly<NodePendingWorkStatus>;
+  readonly cleanup: Readonly<NodePendingWorkStatus>;
+}
+interface NodePendingWorkStatus extends NodeWorkCounters {
+  /** Monotonic milliseconds since the oldest unsettled operation started; null when none. */
+  readonly oldestPendingAgeMs: number | null;
 }
 export type NodeLauncherObservation = Readonly<{
   version: 'pulse.node-observation.v1';
