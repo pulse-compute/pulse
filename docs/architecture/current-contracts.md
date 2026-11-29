@@ -2987,6 +2987,12 @@ remains with the existing runtime budget and provider adapters. Shutdown revokes
 request authority and destroys sockets at the configured deadline; it does not
 promise CPU preemption or rollback. It installs no process handlers and exits no
 process. Deployment owners wire signals and retain supervisor/release authority.
+Production observation status includes the oldest still-owned request age from
+original admission and oldest unsettled effect/cleanup ages from their starts.
+These monotonic millisecond snapshots return null for empty categories and
+preserve outstanding work across generations. Age tracking retains only live
+ownership timestamps, independently of observer delivery, and changes no
+admission, cancellation, settlement or recovery policy.
 Reference KV resets for each host generation and is not durable production KV.
 The core finite-response contract is separate from stream/blob launcher extensions.
 See [Node build and execution](../guides/deploying-node.md) for defaults and limits.
