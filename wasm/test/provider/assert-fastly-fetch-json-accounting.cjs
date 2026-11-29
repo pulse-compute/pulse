@@ -63,7 +63,7 @@ function main(){
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
   assert.deepEqual(typed.manifest.resourceAccounting.required,p.required);
   const body='{"name":"é雪😀","count":3}';
-  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{fixtures:{[url]:{body,headers:[['content-type','application/json']],...fixture}},
+  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,fixtures:{[url]:{body,headers:[['content-type','application/json']],...fixture}},
     traceBodyIo:true,allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cases=[],check=(name,fn)=>{try{fn();cases.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};
