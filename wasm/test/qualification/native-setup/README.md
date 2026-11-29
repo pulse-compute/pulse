@@ -46,7 +46,10 @@ Instrumentation counts successful calls and elapsed wall time; it is not an
 allocation profiler, CPU stack sample or exclusive CPU attribution. Child CPU
 comes from `process.cpuUsage`; snapshot deltas include end-of-trial collection.
 
-`baseline` leaves the Native host source untouched. `reuse` inserts only the
+Production now uses constructor-first validation. To preserve the comparison,
+the harness reconstructs the historical explicit-validation setup under exact
+source guards, in the child process only. `baseline` uses that historical setup;
+it is not the current production implementation. `reuse` inserts only the
 experimental build-object cache, with no per-request timing or identity probes.
 `constructor` keeps fresh modules and uses their constructor's validation instead
 of a separate `WebAssembly.validate` pass, mapping CompileError to the existing
@@ -88,6 +91,11 @@ regression check of the stable build path, not qualification of arbitrary host
 API callers or a production cache contract.
 
 `preload-constructor.cjs` applies the constructor-only control to the same public
-fixture. `assert-constructor.cjs` checks malformed and subsequently mutated bytes,
+fixture. `assert-constructor.cjs` now exercises unmodified production code and
+shares its acceptance cases with the regular `canonical-native-wasm` regression.
+It checks malformed and subsequently mutated bytes,
 raw-buffer callers, missing ABI, mismatched plans, fresh modules/instances/memory
-and propagation of non-CompileError failures. These are prototype checks.
+and propagation of non-CompileError failures. It also rejects a redundant
+explicit validation call and verifies the existing invalid-Wasm error fields
+before provider preparation. No new throughput or retention claim follows from
+these functional checks; the dated findings remain the original measurements.

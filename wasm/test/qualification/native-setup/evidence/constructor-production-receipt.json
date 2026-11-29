@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "pulse.native-constructor-production.evidence.v1",
+  "status": "passed-local",
+  "node": "24.18.0",
+  "remoteBase": "4768db6bbf4260f1ea6ad9e372b8c20b86607a1f",
+  "source": {
+    "commit": "b5c0b8c25bd651c19ea7ebaac33f2362cd705681",
+    "tree": "e155d7d53e8bed479826e984a243f252be33f16d",
+    "sources": {
+      "wasm/packages/host-runtime/src/runtime/canonical-native-host.js": "28b37c62d85e1a78ec874c0688eaa5c90e7299984ca4241a9f8d1c05e6dcb568",
+      "wasm/test/compiled/assert-canonical-native-wasm.cjs": "e7e5bf1dcb952f159e251ade2750f21e551e4fa255dfa46be4b4f60cf2222aa9",
+      "wasm/test/qualification/native-setup/README.md": "51c5c543367ddb7b3b0484b56bee2502012b492d2deb768e9168a16554b39073",
+      "wasm/test/qualification/native-setup/assert-constructor.cjs": "0af1fa7781d00f211f7ef32283e51742b0ff4d12e341a5eda3c1da0d685da81b",
+      "wasm/test/qualification/native-setup/instrument.cjs": "e717947d836732f5880f4264ad7b66afffd3a7b7aeef46f0d67d5c12a3bf840e",
+      "wasm/test/qualification/native-setup/run.cjs": "3afde44d7a89075d089a1f9f0801d73925e5662e9936326a31e11ee0e2723204",
+      "wasm/test/runtime/native-constructor-validation.cjs": "e0780739a48edf25e79bbeb09afc0cfc449caaac57366ca8a8e76b7baae481a5"
+    }
+  },
+  "workingTreeAtSuiteStart": "clean",
+  "checks": [
+    {
+      "command": "node wasm/test/qualification/native-setup/assert-constructor.cjs",
+      "exitCode": 0,
+      "note": "Standalone check preceded the README-only edit and implementation commit; runtime/test bytes match recorded source."
+    },
+    {
+      "command": "node wasm/scripts/run-wasm-tests.cjs --task canonical-native-wasm --task node-launcher --task continuation-registry --task node-native-setup-smoke --no-report",
+      "exitCode": 0,
+      "tasks": {
+        "canonical-native-wasm": {
+          "status": "passed",
+          "seconds": 85.48
+        },
+        "node-launcher": {
+          "status": "passed",
+          "seconds": 22.09
+        },
+        "continuation-registry": {
+          "status": "passed",
+          "seconds": 0.14
+        },
+        "node-native-setup-smoke": {
+          "status": "passed",
+          "seconds": 18.61
+        }
+      }
+    },
+    {
+      "command": "npm run maintainer:check",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/documentation-release.cjs",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/maintainer-scope.cjs --base 7d63f233 --head HEAD --declaration-file ../constructor-pr-body.md --check",
+      "status": "pass",
+      "exitCode": 0,
+      "priorAttempt": "Initial declaration used an unknown boundary ID. Corrected to continuation-runtime and effect-capability-model; initial failure log retained."
+    }
+  ],
+  "logs": {
+    "negative-01": "constructor-production-negative-01.log.gz",
+    "runtime-01": "constructor-production-runtime-01.log.gz",
+    "maintainer": "constructor-production-maintainer.log.gz",
+    "docs": "constructor-production-docs.log.gz",
+    "doc-release": "constructor-production-doc-release.log.gz",
+    "build": "constructor-production-build.log.gz",
+    "scope-attempt-01": "constructor-production-scope-attempt-01.log.gz",
+    "scope-final": "constructor-production-scope-final.log.gz"
+  },
+  "limits": [
+    "Functional and smoke qualification; no new throughput/p95 improvement claim",
+    "Historical explicit-validation baseline is reconstructed only by the experimental child hook",
+    "Residual heap/RSS retention remains unresolved; no retention-fix claim",
+    "Broad CI checkpoints and hosted qualification are separate; see PR handoff"
+  ]
+}

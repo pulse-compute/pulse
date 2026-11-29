@@ -394,8 +394,14 @@ function instantiateCanonicalNativeModule(compiled, options = {}) {
   const plan = options.plan || compiled && compiled.plan;
   const wasm = Buffer.isBuffer(compiled) ? compiled : compiled && compiled.wasm;
   if (!Buffer.isBuffer(wasm)) throw new TypeError('instantiateCanonicalNativeModule requires compiled Wasm bytes.');
-  if (!WebAssembly.validate(wasm)) throw new CanonicalNativeHostError('Canonical native Wasm validation failed.', 'PULSE_CANONICAL_NATIVE_WASM_INVALID');
-  const module = new WebAssembly.Module(wasm);
+  // Module construction validates these invocation-owned bytes. Do not repeat
+  // that pass or cache mutable caller input across invocations.
+  let module;
+  try { module = new WebAssembly.Module(wasm); }
+  catch (error) {
+    if (!(error instanceof WebAssembly.CompileError)) throw error;
+    throw new CanonicalNativeHostError('Canonical native Wasm validation failed.', 'PULSE_CANONICAL_NATIVE_WASM_INVALID');
+  }
   const moduleShape = validateNativeModule(module, plan);
   const adapter = normalizeProviderAdapter(options.providerAdapter || options.provider);
   const executionPlane = options.executionPlane === 'event' ? 'event' : 'http';

@@ -18,7 +18,7 @@ const report = { version: 'pulse.native-setup-profile.v1', status: 'running', no
   workingDiffSha256: hash(execFileSync('git', ['diff', 'HEAD'], { cwd: root })),
   harness: Object.fromEntries(['run.cjs', 'child.cjs', 'instrument.cjs'].map(p => [p, hash(fs.readFileSync(path.join(__dirname, p)))])),
   runtimeSha256: hash(fs.readFileSync(path.join(root, 'wasm/packages/host-runtime/src/runtime/canonical-native-host.js'))),
-  method: 'Source-workspace Node production HTTP launcher; one exact composed build per run; source-guarded child-only module reuse experiment; no product patch', trials: [], retentionLanes: {} };
+  method: 'Source-workspace Node production HTTP launcher; one exact composed build per run; source-guarded child-only historical explicit-validation baseline versus constructor-first and module reuse', trials: [], retentionLanes: {} };
 const save = () => fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms)), children = new Set();
 function child(mode) {
