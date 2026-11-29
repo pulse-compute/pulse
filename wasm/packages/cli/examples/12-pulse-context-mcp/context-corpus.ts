@@ -12,7 +12,7 @@ export const contextCorpus = freeze({
     "commands": "pulse.cli-command-spec.v5",
     "diagnostics": "pulse.cli-diagnostics.v1"
   },
-  "corpusHash": "e92df07f5d33488ed758d929c8b1b0cfe1c0ce2bb8ddf782a15f1a5ea249a1da",
+  "corpusHash": "a4321b198aaac6945e27d434d022ef9a8637ebc644c8ff2477cd0c3d45656290",
   "limits": {
     "maxContentBytes": 24576,
     "maxRecords": 512,
@@ -10372,9 +10372,9 @@ export const contextCorpus = freeze({
         "endLine": 45,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Configure the Node provider",
-        "sha256": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+        "sha256": "3623e42f8352353bb6047ee0378b398fafb4ad812760a16133a2ab8165746a59",
         "startLine": 8,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/ed24db53cb9d0c06ff76eba2c872d1984cd7158d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b91fbaa8ec080474778664f7caae47477fc919fc"
       },
       "status": "candidate",
       "tags": [
@@ -10399,9 +10399,9 @@ export const contextCorpus = freeze({
         "endLine": 108,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Node JavaScript candidate",
-        "sha256": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+        "sha256": "3623e42f8352353bb6047ee0378b398fafb4ad812760a16133a2ab8165746a59",
         "startLine": 85,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/ed24db53cb9d0c06ff76eba2c872d1984cd7158d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b91fbaa8ec080474778664f7caae47477fc919fc"
       },
       "status": "candidate",
       "tags": [
@@ -10426,9 +10426,9 @@ export const contextCorpus = freeze({
         "endLine": 84,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Node Native candidate",
-        "sha256": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+        "sha256": "3623e42f8352353bb6047ee0378b398fafb4ad812760a16133a2ab8165746a59",
         "startLine": 61,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/ed24db53cb9d0c06ff76eba2c872d1984cd7158d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b91fbaa8ec080474778664f7caae47477fc919fc"
       },
       "status": "candidate",
       "tags": [
@@ -10449,17 +10449,17 @@ export const contextCorpus = freeze({
         }
       ],
       "category": "guide",
-      "content": "## Production launcher (NODE-01)\n\nInstall the exact matching `@pulse-compute/provider-node` version alongside the\nbuild and its dependencies. Launch using only the public integration export:\n\n```js\n// server.cjs — host integration, outside the Pulse application graph\nconst { createNodeLauncher } = require('@pulse-compute/provider-node/server');\nconst launcher = createNodeLauncher({\n  target: 'native', // or 'javascript', matching pulse build\n  buildDir: require('node:path').resolve(__dirname, 'dist'),\n  host: '0.0.0.0', port: 8080,\n  maxDurationMs: 10000, shutdownTimeoutMs: 10000,\n  config: { environment: 'production' },\n  secrets: { apiToken: process.env.APP_API_TOKEN || '' },\n  networkFetch: true,\n});\nasync function main() {\n  await launcher.start();\n  for (const signal of ['SIGTERM', 'SIGINT']) {\n    process.once(signal, async () => {\n      const result = await launcher.close();\n      if (result.forced) process.exitCode = 1;\n    });\n  }\n}\nmain().catch(() => { console.error('Node launcher startup failed'); process.exitCode = 1; });\n```\n\n`node server.cjs` is the production entry. It does not compile, watch source,\nload `.pulse/config.ts`, or copy `dev` credentials. Pass production bindings and\nbudgets explicitly. Unknown options and invalid bounds fail before listening.\nThere are no hidden environment defaults, installed signal handlers, or calls\nto `process.exit` in the launcher.\n\n| Option | Default | Bounds / meaning |\n| --- | --- | --- |\n| `target`, `buildDir` | Required | Exact `native` or `javascript` build directory |\n| `host`, `port` | `127.0.0.1`, `8787` | Explicit bind address; port 0–65535 (0 is ephemeral) |\n| `readinessPath` | `/_pulse/ready` | Reserved GET/HEAD path, outside application routing |\n| `maxDurationMs` | 10000 | 1–30000 ms across body admission, effects, continuations and response completion |\n| `shutdownTimeoutMs` | 10000 | 1–30000 ms drain deadline |\n| `headersTimeoutMs`, `keepAliveTimeoutMs` | 10000, 5000 | 1–30000 ms, Node HTTP admission / idle connection timers |\n| `maxRequestBodyBytes`, `maxFetchBodyBytes` | 65536 each | 1–2097152 bytes, structured ingress / structured fetch |\n| `maxEffects` | 128 | 1–65536 request-owned effects |\n| `maxConcurrentRequests`, `maxConnections` | 128, 512 | 1–65536 per process; overload receives 503 or connection rejection |\n| `networkFetch` | false | Explicit outbound HTTP effect authorization |\n| `strict` | true | Strict structured JSON policy; profile values are not loaded |\n| `config`, `secrets` | Empty | Host-owned string records; never derived from request headers |\n| `kv` | Empty | Process-local reference KV seed; reset on restart, not durable storage |\n\n`createNodeLauncher` validates and snapshots the trusted build. `start()` resolves\nonly after listening; `status()` reports lifecycle, address, build identity and\nactive request count without credentials. The readiness endpoint returns 200\nonly while ready, and bypasses the application concurrency limit. Bind failure\nrejects startup without claiming readiness. Readiness proves local initialization,\nnot availability of downstream services.\n\n`close()` immediately withdraws readiness and stops new connections. It drains\nadmitted requests, then aborts remaining request authority and destroys sockets\nat the shutdown deadline. Its result distinguishes graceful from forced close.\nRepeated start/close calls are idempotent in their respective states; start while\ndraining rejects. After close resolves, `start()` opens a fresh host generation\nfor the same build and resets reference KV. This is not hot reload: use a new\nprocess for a new build, credentials or application module state. A process\nsupervisor owns crash restart, activation and rollback.\n\nBudgets and drain revoke Pulse-owned asynchronous work; they cannot preempt\nsynchronous JavaScript/Wasm, stop arbitrary JavaScript dependency side effects,\nor prove rollback of an already dispatched write. Use process-level resource\nlimits and a supervisor kill deadline as well. The launcher sends generic HTTP\nerrors and never returns exception messages or secrets to the client.\n\nNODE-01 qualifies finite HTTP applications. Generated output, incoming body\nforwarding/transforms, S3 body bindings, and blob-specific production qualification\nremain separate launcher extensions. Unsupported launcher options fail closed.\nThe HTTP host preserves existing opaque responses without implicit text decoding.\nNo event transport, TLS termination, automatic environment loading, hot reload,\nor durable KV backend is added by this launcher.\n",
-      "contentSha256": "3aeed04f5845790515dd503dc7898c3d702dd214d2f795d6b49d053552e15930",
+      "content": "## Production launcher (NODE-01)\n\nInstall the exact matching `@pulse-compute/provider-node` version alongside the\nbuild and its dependencies. Launch using only the public integration export:\n\n```js\n// server.cjs — host integration, outside the Pulse application graph\nconst { createNodeLauncher } = require('@pulse-compute/provider-node/server');\nconst launcher = createNodeLauncher({\n  target: 'native', // or 'javascript', matching pulse build\n  buildDir: require('node:path').resolve(__dirname, 'dist'),\n  host: '0.0.0.0', port: 8080,\n  maxDurationMs: 10000, shutdownTimeoutMs: 10000,\n  config: { environment: 'production' },\n  secrets: { apiToken: process.env.APP_API_TOKEN || '' },\n  networkFetch: true,\n});\nasync function main() {\n  await launcher.start();\n  for (const signal of ['SIGTERM', 'SIGINT']) {\n    process.once(signal, async () => {\n      const result = await launcher.close();\n      if (result.forced) process.exitCode = 1;\n    });\n  }\n}\nmain().catch(() => { console.error('Node launcher startup failed'); process.exitCode = 1; });\n```\n\n`node server.cjs` is the production entry. It does not compile, watch source,\nload `.pulse/config.ts`, or copy `dev` credentials. Pass production bindings and\nbudgets explicitly. Unknown options and invalid bounds fail before listening.\nThere are no hidden environment defaults, installed signal handlers, or calls\nto `process.exit` in the launcher.\n\n| Option | Default | Bounds / meaning |\n| --- | --- | --- |\n| `target`, `buildDir` | Required | Exact `native` or `javascript` build directory |\n| `host`, `port` | `127.0.0.1`, `8787` | Explicit bind address; port 0–65535 (0 is ephemeral) |\n| `readinessPath` | `/_pulse/ready` | Reserved GET/HEAD path, outside application routing |\n| `maxDurationMs` | 10000 | 1–30000 ms across body admission, effects, continuations and response completion |\n| `shutdownTimeoutMs` | 10000 | 1–30000 ms drain deadline |\n| `headersTimeoutMs`, `keepAliveTimeoutMs` | 10000, 5000 | 1–30000 ms, Node HTTP admission / idle connection timers |\n| `maxRequestBodyBytes`, `maxFetchBodyBytes` | 65536 each | 1–2097152 bytes, structured ingress / structured fetch |\n| `maxEffects` | 128 | 1–65536 request-owned effects |\n| `maxConcurrentRequests`, `maxConnections` | 128, 512 | 1–65536 per process; overload receives 503 or connection rejection |\n| `networkFetch` | false | Explicit outbound HTTP effect authorization |\n| `strict` | true | Strict structured JSON policy; profile values are not loaded |\n| `config`, `secrets` | Empty | Host-owned string records; never derived from request headers |\n| `kv` | Empty | Process-local reference KV seed; reset on restart, not durable storage |\n\n`createNodeLauncher` validates and snapshots the trusted build. `start()` resolves\nonly after listening; `status()` reports lifecycle, address, build identity and\nactive request count without credentials. The readiness endpoint returns 200\nonly while ready, and bypasses the application concurrency limit. Bind failure\nrejects startup without claiming readiness. Readiness proves local initialization,\nnot availability of downstream services.\n\n`close()` immediately withdraws readiness and stops new connections. It drains\nadmitted requests, then aborts remaining request authority and destroys sockets\nat the shutdown deadline. Its result distinguishes graceful from forced close.\nRepeated start/close calls are idempotent in their respective states; start while\ndraining rejects. After close resolves, `start()` opens a fresh host generation\nfor the same build and resets reference KV. This is not hot reload: use a new\nprocess for a new build, credentials or application module state. A process\nsupervisor owns crash restart, activation and rollback.\n\nBudgets and drain revoke Pulse-owned asynchronous work; they cannot preempt\nsynchronous JavaScript/Wasm, stop arbitrary JavaScript dependency side effects,\nor prove rollback of an already dispatched write. Use process-level resource\nlimits and a supervisor kill deadline as well. The launcher sends generic HTTP\nerrors and never returns exception messages or secrets to the client.\n\nNODE-01 qualifies finite HTTP applications. Generated output, incoming body\nforwarding/transforms, S3 body bindings, and blob-specific production qualification\nremain separate launcher extensions. Unsupported launcher options fail closed.\nThe HTTP host preserves existing opaque responses without implicit text decoding.\nNo event transport, TLS termination, automatic environment loading, hot reload,\nor durable KV backend is added by this launcher.\n\nObservation effect names use a fixed allowlist, including `crypto.verifyMacText`\nand `kv.getVersioned`; unknown names remain `other`. Request phase durations\nstart after admission ownership begins. They exclude time waiting before Node's\nHTTP callback runs, including transport and event-loop scheduling. Compare\nclient latency with host event-loop diagnostics when investigating burst tails;\na low owned-request count alone does not demonstrate an idle host.\n",
+      "contentSha256": "cd3bf5bd02a686004d6ef599f925ca6e1b86a2e0fe36f55853cbfffb30846eb4",
       "id": "node/production",
       "pulseVersion": "1.0.0-beta.11",
       "source": {
-        "endLine": 204,
+        "endLine": 211,
         "path": "docs/guides/deploying-node.md",
         "selection": "heading:Production launcher (NODE-01)",
-        "sha256": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+        "sha256": "3623e42f8352353bb6047ee0378b398fafb4ad812760a16133a2ab8165746a59",
         "startLine": 125,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/ed24db53cb9d0c06ff76eba2c872d1984cd7158d"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b91fbaa8ec080474778664f7caae47477fc919fc"
       },
       "status": "candidate",
       "tags": [
@@ -11432,8 +11432,8 @@ export const contextCorpus = freeze({
     },
     {
       "path": "docs/guides/deploying-node.md",
-      "sha256": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/ed24db53cb9d0c06ff76eba2c872d1984cd7158d"
+      "sha256": "3623e42f8352353bb6047ee0378b398fafb4ad812760a16133a2ab8165746a59",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b91fbaa8ec080474778664f7caae47477fc919fc"
     },
     {
       "path": "docs/guides/json-schemas.md",

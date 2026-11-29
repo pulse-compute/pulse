@@ -3,7 +3,7 @@
 // Host-owned accounting. No request/provider values enter observations. Retain
 // only live owners, never an event history or a queue of observer deliveries.
 const kinds = new Set(['fetch', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.read', 'kv.list',
-  'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.delete', 'time.now', 'package.invoke', 'event.emit',
+  'kv.getVersioned', 'crypto.verifyMacText', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.delete', 'time.now', 'package.invoke', 'event.emit',
   'assets.lookup', 'grip.broadcast', 'jwt.verify']);
 const clock = () => performance.now();
 const counts = () => ({ started: 0, settled: 0, failed: 0, pending: 0, peak: 0, durationMs: 0 });

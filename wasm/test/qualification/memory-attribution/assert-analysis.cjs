@@ -32,3 +32,5 @@ try{
 require('../memory-soak/assert-contract.cjs');
 
 require('../idle-latency/assert-contract.cjs');
+
+require('../scheduling-visibility/assert-contract.cjs');

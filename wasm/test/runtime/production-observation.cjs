@@ -50,6 +50,25 @@ module.exports = async function productionObservation() {
       assert.ok(events.some(e=>e.type==='cleanup-settled' && e.late));
       assert.ok(!JSON.stringify(events).includes('private'));
     }
+    // Canonical names remain useful while arbitrary kind strings stay private.
+    {
+      const events=[], monitor=create({onObservation:e=>events.push(e)}), scope=monitor.begin(1);
+      const canonical=require('../../packages/contracts/src/provider/canonical-provider').CANONICAL_PROVIDER_CAPABILITIES;
+      for (const kind of ['crypto.verifyMacText','kv.getVersioned']) {
+        assert.ok(canonical.includes(kind));
+        assert.equal(scope.effect(kind,()=>42),42);
+        await assert.rejects(scope.effect(kind,()=>Promise.reject(new Error('hidden provider failure'))));
+      }
+      scope.effect('private arbitrary kind',()=> 'hidden value');
+      scope.finish({failed:false,status:200});
+      assert.deepEqual(events.filter(e=>e.type==='effect-settled').map(e=>[e.kind,e.outcome]),[
+        ['crypto.verifyMacText','completed'],['crypto.verifyMacText','failed'],
+        ['kv.getVersioned','completed'],['kv.getVersioned','failed'],['other','completed']]);
+      assert.ok(!/private|hidden/.test(JSON.stringify(events)));
+      assert.equal(monitor.snapshot().effects.settled,5);
+      assert.equal(monitor.snapshot().effects.failed,2);
+      assert.equal(monitor.snapshot().ownedRequests,0);
+    }
     // Primary execution failure survives both synchronous and asynchronous
     // disposal failures; observing cleanup must never replace it.
     for (const asynchronous of [false,true]) {

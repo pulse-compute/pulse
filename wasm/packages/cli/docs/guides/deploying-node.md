@@ -202,6 +202,13 @@ The HTTP host preserves existing opaque responses without implicit text decoding
 No event transport, TLS termination, automatic environment loading, hot reload,
 or durable KV backend is added by this launcher.
 
+Observation effect names use a fixed allowlist, including `crypto.verifyMacText`
+and `kv.getVersioned`; unknown names remain `other`. Request phase durations
+start after admission ownership begins. They exclude time waiting before Node's
+HTTP callback runs, including transport and event-loop scheduling. Compare
+client latency with host event-loop diagnostics when investigating burst tails;
+a low owned-request count alone does not demonstrate an idle host.
+
 ## Fixed admission partitions
 
 Both Node targets accept optional host-owned admission partitions. Reserve
