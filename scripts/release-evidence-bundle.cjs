@@ -83,6 +83,10 @@ const SHARD_DEFINITIONS = Object.freeze([
       'time-consumer',
       'clean-machine-acceptance', // installed request-deadline and HTTP-input corpora
       'node-launcher',
+      'memory-attribution-analysis',
+      'stab04-evidence-contract',
+      'node-native-setup-smoke',
+      'node-saturation-smoke',
       'application-errors',
       'application-error-boundaries',
       'entities-javascript-runtime',
