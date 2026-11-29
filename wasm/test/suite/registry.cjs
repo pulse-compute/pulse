@@ -235,6 +235,10 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
   }),
+  's3-public-upload': nodeTask('test/s3/put-body/assert-public-upload.cjs', {
+    evidence: 'native', timeoutMs: 180000,
+    description: 'Public binary upload admission, exclusive ownership, exact bytes and bounded acknowledgement on three targets'
+  }),
   's3-body-read': nodeTask('test/s3/assert-body-read.cjs', {
     timeoutMs: 60000,
     description: 'AST-02A/C Node and Fastly Native bounded binary S3 response ownership and HTTP subset'
@@ -1633,6 +1637,7 @@ const profiles = Object.freeze({
     'kv-native-abi-feasibility',
     's3-native-read',
     's3-body-read',
+    's3-public-upload',
     's3-node-transport',
     'canonical-api-lowering',
     'canonical-native-plan',

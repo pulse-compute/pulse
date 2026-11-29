@@ -35,8 +35,9 @@ function buildS3LoweringPlan(input = {}) {
       && ts.isIdentifier(node.expression.expression) && namespaces.has(node.expression.expression.text)) {
       const method = node.expression.name.text;
       const op = S3_OPERATIONS[method];
-      if (!op) { error(node, 'OPERATION_UNSUPPORTED', 'S3 supports head, getText, getBody, putText, list and delete.'); return; }
-      const put = method === 'putText';
+      if (!op) { error(node, 'OPERATION_UNSUPPORTED', 'S3 supports head, getText, getBody, putText, putBody, list and delete.'); return; }
+      const upload = method === 'putBody';
+      const put = method === 'putText' || upload;
       const list = method === 'list';
       const body = method === 'getBody';
       let fn = node.parent;
@@ -45,6 +46,16 @@ function buildS3LoweringPlan(input = {}) {
       if (!(list ? [2, 3].includes(node.arguments.length) : put ? [4, 5].includes(node.arguments.length) : body ? [3, 4].includes(node.arguments.length) : node.arguments.length === 3) || !ctx || !ts.isIdentifier(ctx)
         || !ts.isIdentifier(node.arguments[0]) || node.arguments[0].text !== ctx.text) {
         error(node, 'ARGUMENTS_UNSUPPORTED', 'S3 requires current handler context and literal binding; LIST takes optional runtime options, other operations take a key and documented operation arguments.'); return;
+      }
+      if (upload) {
+        const marker = node.arguments[3];
+        if (!ts.isCallExpression(marker) || marker.arguments.length || marker.questionDotToken
+          || !ts.isPropertyAccessExpression(marker.expression) || marker.expression.questionDotToken || marker.expression.name.text !== 'body'
+          || !ts.isPropertyAccessExpression(marker.expression.expression) || marker.expression.expression.questionDotToken
+          || marker.expression.expression.name.text !== 'req' || !ts.isIdentifier(marker.expression.expression.expression)
+          || marker.expression.expression.expression.text !== ctx.text || !ts.isAwaitExpression(node.parent)) {
+          error(node, 'BODY_UNSUPPORTED', 'Await putBody directly with the inline current request body.'); return;
+        }
       }
       const binding = node.arguments[1];
       if (!ts.isStringLiteralLike(binding) || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(binding.text)) {
@@ -62,7 +73,7 @@ function buildS3LoweringPlan(input = {}) {
               options.contentType = property.initializer.text;
             }
           }
-          options = normalizePutOptions(options);
+          options = normalizePutOptions(options, upload ? 'application/octet-stream' : undefined);
         } catch { error(nodeOptions || node, 'OPTIONS_UNSUPPORTED', 'PUT options must be a literal object containing only a valid literal contentType.'); return; }
       }
       if (body) {
@@ -95,7 +106,7 @@ function buildS3LoweringPlan(input = {}) {
         ...op, providerKind: 's3', operation: method, placement,
         range: { start: node.getStart(source), end: node.getEnd() },
         resource: { binding: binding.text }, payload: { binding: binding.text, ...(list && node.arguments.length === 2 ? { options: {} } : {}), ...options },
-        runtimeInputs: list ? (node.arguments.length === 2 ? [] : [{ name: 'options', argumentIndex: 2, source: 'package-call-argument' }]) : [{ name: 'key', argumentIndex: 2, source: 'package-call-argument' }, ...(put ? [{ name: 'text', argumentIndex: 3, source: 'package-call-argument' }] : [])],
+        runtimeInputs: list ? (node.arguments.length === 2 ? [] : [{ name: 'options', argumentIndex: 2, source: 'package-call-argument' }]) : [{ name: 'key', argumentIndex: 2, source: 'package-call-argument' }, ...(put && !upload ? [{ name: 'text', argumentIndex: 3, source: 'package-call-argument' }] : [])],
         providerRequirements: [op.kind, 'secret.get', 'time.wall-clock'], schemaReferences: [],
         redaction: list ? ['options', 'entries', 'nextContinuationToken'] : ['key', 'text', 'sha256', 'etag', 'contentType'], loc: sourceLoc(source, node)
       });

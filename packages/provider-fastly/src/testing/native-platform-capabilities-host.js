@@ -512,6 +512,12 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
         if (monotonicMs < item.readyAt) { writeU32(done, 0); return FASTLY_STATUS_OK; }
         writeU32(done, 1); return imports.fastly_http_req.pending_req_wait(handle, responseOut, bodyOut);
       },
+      framing_headers_mode_set(handle, mode) {
+        const request = requests.get(Number(handle));
+        if (!request || mode !== 1) return FASTLY_STATUS_BADF;
+        request.manualFraming = true;
+        return options.framingStatus || FASTLY_STATUS_OK;
+      },
       send_async_streaming(handle, bodyHandle, backendPointer, backendLength, pendingOut) {
         const request = requests.get(Number(handle)), body = bodies.get(Number(bodyHandle));
         if (!request || !body) return FASTLY_STATUS_BADF;

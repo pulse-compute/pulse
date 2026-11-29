@@ -11,7 +11,7 @@ const defaults = Object.freeze({
 
 function normalizeOptions(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Node launcher options are required.');
-  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings', 'onObservation', 'admission']);
+  const allowed = new Set([...Object.keys(defaults), 'target', 'buildDir', 'config', 'secrets', 'kv', 'packageBindings', 's3', 'onObservation', 'admission']);
   for (const key of Reflect.ownKeys(input)) {
     if (!allowed.has(key)) throw new TypeError('Unknown Node launcher option.');
     if (!Object.hasOwn(Object.getOwnPropertyDescriptor(input, key), 'value')) throw new TypeError('Node launcher options must be data properties.');
@@ -44,6 +44,10 @@ function normalizeOptions(input) {
       entries.push([name, descriptor.value]);
     }
     options[key] = Object.freeze(Object.fromEntries(entries));
+  }
+  options.s3 = require('../config/s3.js').normalizeNodeS3(input.s3);
+  if (Object.keys(input.packageBindings || {}).length && Object.values(options.s3).some(b => b.maxUploadBytes)) {
+    throw new TypeError('Package snapshot and upload require exclusive input.');
   }
   options.packageBindings = require('../runtime/package-operations.js').normalizePackageBindings(input.packageBindings);
   // JSON seed data is process-local reference KV, never a durable store.
