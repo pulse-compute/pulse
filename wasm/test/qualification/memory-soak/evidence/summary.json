@@ -1,0 +1,478 @@
+{
+  "version": "pulse.normal-gc-soak-summary.v1",
+  "baseline": {
+    "branch": "latest",
+    "commit": "7e6a94a2f0c4b3912b29d76e07b56f9a212b9e2e",
+    "tree": "6dca9a06b919fe87bf8451bb33469d2c924dc01c"
+  },
+  "testedSource": {
+    "commit": "e50c57cc636b5b635fdba0643ccd99988668f4c4",
+    "tree": "c88a9005f52d05c124ef6ee653d03a268135f2ef",
+    "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness": {
+      "run.cjs": "394a439577bf29bdc90e67a68b69187ead71d38b2fb110366f2120721a5c0020",
+      "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+      "contract.cjs": "6e8b2236ae8db69b7703b9180f65be09417b2835eafaa5e312c24db5b3aa2b0b",
+      "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+    }
+  },
+  "budgetMiB": 512,
+  "budgetAuthority": "User selected 512 MiB during the ongoing unchanged run; experimental observation threshold, not an OS allocation cap",
+  "environment": {
+    "node": "v24.18.0",
+    "platform": "Linux x86_64",
+    "kernel": "6.18.57",
+    "logicalCPUs": 9,
+    "hostMemTotalKiB": 10206468,
+    "swapTotalKiB": 0,
+    "cgroupLimit": "not exposed to this workspace; no cap imposed by harness"
+  },
+  "build": {
+    "manifestSha256": "9642b46b7581f3ef813b31577784c56467621f2da9fb37e3e8820fb3e2181098",
+    "wasmSha256": "b9a343dd60af1ef6499f1b5179a09fe94429c914c4e83b1bb80edd257ae19cb5",
+    "wasmBytes": 109906,
+    "applicationSha256": "c71ee873814d9303059f82a368047dc850dca2b56de4252a23d93427dc22f905"
+  },
+  "lanes": {
+    "sustained": {
+      "status": "passed",
+      "requests": 92160,
+      "warmup": 256,
+      "durationSeconds": 1804.588109286,
+      "rssMiB": {
+        "baseline": 125.2734375,
+        "kernelPeak": 235.7109375,
+        "headroom": 276.2890625,
+        "endWork": 221.87890625,
+        "afterIdle": 221.75390625,
+        "afterClose": 222.2421875
+      },
+      "medianBatchP95Ms": 51.76764400000684,
+      "maxBatchP95Ms": 247.67201300000306,
+      "maxRequestMs": 358.39372800000274,
+      "maxBatchMs": 8149.256896999999,
+      "overrunRounds": 0,
+      "resourceSettlementRetries": 0,
+      "sampleCount": 2046,
+      "maxSampleGapMs": 1063.2406109999865,
+      "gcEvents": {
+        "count": 10850,
+        "durationMs": 16544.28143981099,
+        "maxDurationMs": 69.38432800024748,
+        "byKind": {
+          "1": 128,
+          "4": 5361,
+          "8": 5361
+        }
+      },
+      "close": {
+        "forced": false,
+        "abortedRequests": 0,
+        "pendingEffects": 0,
+        "pendingCleanup": 0
+      },
+      "phases": [
+        {
+          "phase": 0,
+          "active": true,
+          "startRssMiB": 125.2734375,
+          "endRssMiB": 198.2578125,
+          "minBoundaryRssMiB": 181.12109375,
+          "maxBoundaryRssMiB": 209.640625,
+          "gcEventDelta": 1861
+        },
+        {
+          "phase": 1,
+          "active": true,
+          "startRssMiB": 198.2578125,
+          "endRssMiB": 212.29296875,
+          "minBoundaryRssMiB": 192.265625,
+          "maxBoundaryRssMiB": 216.4765625,
+          "gcEventDelta": 1796
+        },
+        {
+          "phase": 2,
+          "active": true,
+          "startRssMiB": 212.29296875,
+          "endRssMiB": 206.4921875,
+          "minBoundaryRssMiB": 205.36328125,
+          "maxBoundaryRssMiB": 212.90234375,
+          "gcEventDelta": 1810
+        },
+        {
+          "phase": 3,
+          "active": true,
+          "startRssMiB": 206.4921875,
+          "endRssMiB": 220.02734375,
+          "minBoundaryRssMiB": 205.1796875,
+          "maxBoundaryRssMiB": 230.3046875,
+          "gcEventDelta": 1855
+        },
+        {
+          "phase": 4,
+          "active": true,
+          "startRssMiB": 220.02734375,
+          "endRssMiB": 218.8828125,
+          "minBoundaryRssMiB": 218.31640625,
+          "maxBoundaryRssMiB": 224.92578125,
+          "gcEventDelta": 1715
+        },
+        {
+          "phase": 5,
+          "active": true,
+          "startRssMiB": 218.8828125,
+          "endRssMiB": 221.87890625,
+          "minBoundaryRssMiB": 217.0703125,
+          "maxBoundaryRssMiB": 229.36328125,
+          "gcEventDelta": 1758
+        }
+      ]
+    },
+    "alternating": {
+      "status": "passed",
+      "requests": 46080,
+      "warmup": 256,
+      "durationSeconds": 1804.723676217,
+      "rssMiB": {
+        "baseline": 141.42578125,
+        "kernelPeak": 212.41796875,
+        "headroom": 299.58203125,
+        "endWork": 142.05859375,
+        "afterIdle": 142.05859375,
+        "afterClose": 142.47265625
+      },
+      "medianBatchP95Ms": 54.4852274999721,
+      "maxBatchP95Ms": 239.6627589999989,
+      "maxRequestMs": 369.66010000000097,
+      "maxBatchMs": 8180.303099000004,
+      "overrunRounds": 0,
+      "resourceSettlementRetries": 0,
+      "sampleCount": 2046,
+      "maxSampleGapMs": 1046.7532770000398,
+      "gcEvents": {
+        "count": 10717,
+        "durationMs": 17366.905115135014,
+        "maxDurationMs": 39.16549899429083,
+        "byKind": {
+          "1": 59,
+          "4": 5329,
+          "8": 5329
+        }
+      },
+      "close": {
+        "forced": false,
+        "abortedRequests": 0,
+        "pendingEffects": 0,
+        "pendingCleanup": 0
+      },
+      "phases": [
+        {
+          "phase": 0,
+          "active": true,
+          "startRssMiB": 141.42578125,
+          "endRssMiB": 190.57421875,
+          "minBoundaryRssMiB": 187.8203125,
+          "maxBoundaryRssMiB": 202.9609375,
+          "gcEventDelta": 1722
+        },
+        {
+          "phase": 1,
+          "active": false,
+          "startRssMiB": 190.57421875,
+          "endRssMiB": 81.1328125,
+          "minBoundaryRssMiB": 81.0078125,
+          "maxBoundaryRssMiB": 190.57421875,
+          "gcEventDelta": 4
+        },
+        {
+          "phase": 2,
+          "active": true,
+          "startRssMiB": 81.1328125,
+          "endRssMiB": 136.41796875,
+          "minBoundaryRssMiB": 124.88671875,
+          "maxBoundaryRssMiB": 137.51953125,
+          "gcEventDelta": 4442
+        },
+        {
+          "phase": 3,
+          "active": false,
+          "startRssMiB": 136.41796875,
+          "endRssMiB": 129.16796875,
+          "minBoundaryRssMiB": 129.16796875,
+          "maxBoundaryRssMiB": 136.41796875,
+          "gcEventDelta": 0
+        },
+        {
+          "phase": 4,
+          "active": true,
+          "startRssMiB": 129.16796875,
+          "endRssMiB": 142.68359375,
+          "minBoundaryRssMiB": 133.21875,
+          "maxBoundaryRssMiB": 146.984375,
+          "gcEventDelta": 4497
+        },
+        {
+          "phase": 5,
+          "active": false,
+          "startRssMiB": 142.68359375,
+          "endRssMiB": 142.05859375,
+          "minBoundaryRssMiB": 142.05859375,
+          "maxBoundaryRssMiB": 142.68359375,
+          "gcEventDelta": 0
+        }
+      ]
+    }
+  },
+  "attempts": [
+    {
+      "name": "normal-gc-smoke-01",
+      "status": "passed",
+      "sourceRevision": "d4896d0b322a553d724014200e566155884a331f",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "47d7ad0e42c9efe3527dbaf8f1babc4bbe823918c0305cd34246ffc66b4c81b0",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "0790dec2225dcb091f5250dffa4f2989082e2c3f1a4f052ac2b72643a26285eb",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 96,
+        "alternating": 48
+      },
+      "interpretation": "smoke only"
+    },
+    {
+      "name": "normal-gc-smoke-02",
+      "status": "passed",
+      "sourceRevision": "d4896d0b322a553d724014200e566155884a331f",
+      "workingDiffSha256": "18c411582500205ef66886c80776868721eba8ecce08a37ec9b47475c5ad8de8",
+      "harness": {
+        "run.cjs": "47d7ad0e42c9efe3527dbaf8f1babc4bbe823918c0305cd34246ffc66b4c81b0",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "060d4b365b1d16903884b44ef089093e62b2d803a09372e78dc293f21d773be1",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 96,
+        "alternating": 48
+      },
+      "interpretation": "smoke only"
+    },
+    {
+      "name": "normal-gc-smoke-03",
+      "status": "passed",
+      "sourceRevision": "e50c57cc636b5b635fdba0643ccd99988668f4c4",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "394a439577bf29bdc90e67a68b69187ead71d38b2fb110366f2120721a5c0020",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "6e8b2236ae8db69b7703b9180f65be09417b2835eafaa5e312c24db5b3aa2b0b",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 96,
+        "alternating": 48
+      },
+      "interpretation": "smoke only"
+    },
+    {
+      "name": "normal-gc-full-01",
+      "status": "failed",
+      "sourceRevision": "4d04370cde2bd44542362212156fc7516cac2ad5",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "47d7ad0e42c9efe3527dbaf8f1babc4bbe823918c0305cd34246ffc66b4c81b0",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "060d4b365b1d16903884b44ef089093e62b2d803a09372e78dc293f21d773be1",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 51200,
+        "alternating": 30720
+      },
+      "interpretation": "incomplete resource-inventory failure; not a pass"
+    },
+    {
+      "name": "normal-gc-full-02",
+      "status": "passed",
+      "sourceRevision": "e50c57cc636b5b635fdba0643ccd99988668f4c4",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "394a439577bf29bdc90e67a68b69187ead71d38b2fb110366f2120721a5c0020",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "6e8b2236ae8db69b7703b9180f65be09417b2835eafaa5e312c24db5b3aa2b0b",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 92160,
+        "alternating": 46080
+      },
+      "interpretation": "completed 30-minute campaign"
+    },
+    {
+      "name": "normal-gc-budget-negative",
+      "status": "failed",
+      "sourceRevision": "e50c57cc636b5b635fdba0643ccd99988668f4c4",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "394a439577bf29bdc90e67a68b69187ead71d38b2fb110366f2120721a5c0020",
+        "child.cjs": "effa2518c23b30a57fd058ba6300992a3dfce7724bcdbfe6d67cdb26e0893b6d",
+        "contract.cjs": "6e8b2236ae8db69b7703b9180f65be09417b2835eafaa5e312c24db5b3aa2b0b",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "requestCounts": {
+        "sustained": 0,
+        "alternating": 0
+      },
+      "interpretation": "expected budget rejection"
+    }
+  ],
+  "checks": {
+    "maintainer": "passed after findings",
+    "docs": "passed after findings",
+    "documentationRelease": "passed after findings",
+    "scope": "passed including findings and evidence paths",
+    "focusedTasks": {
+      "status": "passed",
+      "tasks": [
+        "memory-attribution-analysis",
+        "suite-shape"
+      ],
+      "report": "soak-contract-final-02.json.gz"
+    },
+    "runnerInvocationFailure": "--report-file rejected before task execution; corrected to --report in preserved retry",
+    "negativeBudget": "exit 1 and terminal failed report with both child RSS breaches, as expected"
+  },
+  "artifacts": [
+    {
+      "file": "attempt-01-harness.tar.gz",
+      "bytes": 8270,
+      "sha256": "256fa8270ed372c9bfdaa81ba0870819e718459af8fbfb6bbf42165e8245c1e7"
+    },
+    {
+      "file": "normal-gc-budget-negative.log.gz",
+      "bytes": 249,
+      "sha256": "77367d918c997693b51ca1e26a0ec235766a504432b8c8727f419ff97848c317"
+    },
+    {
+      "file": "normal-gc-budget-negative.report.json.gz",
+      "bytes": 1252,
+      "sha256": "b16d184dd778d5b0d335a5c1775a5efe9f9ed7131846848f00f7da5919079730"
+    },
+    {
+      "file": "normal-gc-full-01.log.gz",
+      "bytes": 5209,
+      "sha256": "f164c5e343f9312a7a10065e8ee2881732af9b993bab6df90d0e71a550d61cb9"
+    },
+    {
+      "file": "normal-gc-full-01.report.json.gz",
+      "bytes": 45903,
+      "sha256": "60e1517b7c4229eaebc0727e252ea7e35e6f039256fd838aa505d706a152bdd1"
+    },
+    {
+      "file": "normal-gc-full-02.log.gz",
+      "bytes": 8126,
+      "sha256": "b7426fef5c6b67bfe2785b0d27cece351b25f61fbbe1bba47fc1e02140db1668"
+    },
+    {
+      "file": "normal-gc-full-02.report.json.gz",
+      "bytes": 76280,
+      "sha256": "24d6243f953183070d9bc5b0ae964b0c9e395725d060b471d8133dc13fc42fab"
+    },
+    {
+      "file": "normal-gc-smoke-01.log.gz",
+      "bytes": 497,
+      "sha256": "48c493383957c7345ba1bcd4b8fabe44c0c884619790de47152c6b4d0362aa8c"
+    },
+    {
+      "file": "normal-gc-smoke-01.report.json.gz",
+      "bytes": 5642,
+      "sha256": "ad7877609246996cc7b4b1dc7d4ae377ef1e2cbfb86fb77fa611d7eaca777f27"
+    },
+    {
+      "file": "normal-gc-smoke-02.log.gz",
+      "bytes": 508,
+      "sha256": "6d00b6a1ba719c322149523bc95283e0316cf02b665de9c6bc53a2ed7ed3b570"
+    },
+    {
+      "file": "normal-gc-smoke-02.report.json.gz",
+      "bytes": 5712,
+      "sha256": "c96455c127f4083b7b5b75c0dd283ac9af214749edd42a420055e6709e7a74cc"
+    },
+    {
+      "file": "normal-gc-smoke-03.log.gz",
+      "bytes": 503,
+      "sha256": "9a997d486744a1154f8ca6453ebb3d65dacfc1e662731c3cf49f4b05605c515e"
+    },
+    {
+      "file": "normal-gc-smoke-03.report.json.gz",
+      "bytes": 5725,
+      "sha256": "b7f223036253cc08a4ef6124ac4215f1e899b112f9a4bb8e29b8e1d59a5f9a6f"
+    },
+    {
+      "file": "soak-contract-final-02.json.gz",
+      "bytes": 816,
+      "sha256": "8cfd828ab59a5a38df62438c95c96984b0100f267e2e383a935feb2089f40294"
+    },
+    {
+      "file": "soak-contract-final-02.log.gz",
+      "bytes": 550,
+      "sha256": "a8f6a5a923f9ba4330cc1f917e73a7a487f57d1ac69946f33026e241ef42fda4"
+    },
+    {
+      "file": "soak-contract-final.log.gz",
+      "bytes": 3042,
+      "sha256": "c76790faccac458ba22cffb7444a94d381dabbf41a8578becb1226b39842d9d5"
+    },
+    {
+      "file": "soak-contract-retry.log.gz",
+      "bytes": 441,
+      "sha256": "bfbef9d9c5a0c67d0fd05fa10cbac575ac561275ed0d9cebce4c4f8140e0b6fe"
+    },
+    {
+      "file": "soak-doc-release-final.log.gz",
+      "bytes": 11759,
+      "sha256": "d14effebd34bca74967fd5a58e5d1514c5cbbbb6574402727daa8ac3a664b721"
+    },
+    {
+      "file": "soak-doc-release.log.gz",
+      "bytes": 11754,
+      "sha256": "db86cf05835022b214f3096cdb4e21d2fb9879d145c380bd05092ab1d2d27194"
+    },
+    {
+      "file": "soak-docs-final.log.gz",
+      "bytes": 12551,
+      "sha256": "06c8830c0d758ea6399c87853bbdd8ffa7dbc506eeaf2d7e480116eb4c5fff8c"
+    },
+    {
+      "file": "soak-docs.log.gz",
+      "bytes": 12540,
+      "sha256": "b3bfc74ee1bb563cd56d7ddf5f1d8119f86b977879741cfbc9407b8f31278529"
+    },
+    {
+      "file": "soak-maintainer-final.log.gz",
+      "bytes": 285,
+      "sha256": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311"
+    },
+    {
+      "file": "soak-maintainer.log.gz",
+      "bytes": 285,
+      "sha256": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311"
+    },
+    {
+      "file": "soak-scope-final.log.gz",
+      "bytes": 696,
+      "sha256": "dd7cfb510b01a179fcc2bc03b96336cfcd35adb020f5cb3fbf8ca27bda8700d7"
+    },
+    {
+      "file": "soak-scope-initial.log.gz",
+      "bytes": 694,
+      "sha256": "ada17253b8d0e694cc4eee5ac91108e3c15dac4dc87e409a9bee1f0c76c05530"
+    },
+    {
+      "file": "timeline.svg",
+      "bytes": 93283,
+      "sha256": "7ec551dc33946b60829ef1117560ca20fdad4c9fc35268d9b171be7cb075d88c"
+    }
+  ]
+}

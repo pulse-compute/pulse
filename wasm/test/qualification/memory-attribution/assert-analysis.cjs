@@ -29,3 +29,4 @@ try{
   const weak=compare(before,after);assert.equal(weak.unreachableNewBytes,88);
   console.log('ok - heap identities, shallow deltas, weak-edge exclusion, root paths and payload-free aggregation');
 }finally{fs.rmSync(directory,{recursive:true,force:true});}
+require('../memory-soak/assert-contract.cjs');
