@@ -1,0 +1,3045 @@
+{
+  "version": "pulse.idle-latency-analysis.v1",
+  "sourceRevision": "03f22f5775fe6374a443cb286005b3478a25de4d",
+  "build": {
+    "manifestSha256": "eb9a226d32d0a438dc431c7b78d445765ce2905004c6d96e9ae8afbea3a5a320",
+    "wasmSha256": "085403c8cd2f9132e9ab6f7ffc61d520f03b3ada0ed788f65bcaf6a5512b1940",
+    "wasmBytes": 109906,
+    "applicationSha256": "8fbbd4de9d518712dd2e220429640826dc1dd1c6807165642823a42283df4b77"
+  },
+  "quick": false,
+  "trials": [
+    {
+      "mode": "plain",
+      "concurrency": 1,
+      "requests": 320,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.000556999999389518,
+              "client": {
+                "p50": 4.911849000000075,
+                "p95": 4.911849000000075,
+                "max": 4.911849000000075,
+                "meanMs": 4.911849000000075,
+                "individualMs": [
+                  4.911849000000075
+                ]
+              },
+              "rssBeforeMiB": 198.1640625,
+              "rssAfterMiB": 198.4140625,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 10.138,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0006140000004961621,
+              "client": {
+                "p50": 5.590921000002709,
+                "p95": 11.344193000000814,
+                "max": 11.344193000000814,
+                "meanMs": 6.526272428572286
+              },
+              "rssBeforeMiB": 198.4140625,
+              "rssAfterMiB": 195.07421875,
+              "idleSamples": [],
+              "gcEvents": 2,
+              "windowCpuMs": 93.115,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0008159999997587875,
+              "client": {
+                "p50": 5.028358999999909,
+                "p95": 12.227722000003268,
+                "max": 13.819353000002593,
+                "meanMs": 5.9847558928568105
+              },
+              "rssBeforeMiB": 195.07421875,
+              "rssAfterMiB": 196.71875,
+              "idleSamples": [],
+              "gcEvents": 6,
+              "windowCpuMs": 532.971,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.0006500000017695129,
+              "client": {
+                "p50": 5.0793310000008205,
+                "p95": 5.0793310000008205,
+                "max": 5.0793310000008205,
+                "meanMs": 5.0793310000008205,
+                "individualMs": [
+                  5.0793310000008205
+                ]
+              },
+              "rssBeforeMiB": 196.71875,
+              "rssAfterMiB": 196.96875,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 9.794,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0004960000005667098,
+              "client": {
+                "p50": 5.466608999999153,
+                "p95": 12.96721400000024,
+                "max": 12.96721400000024,
+                "meanMs": 6.682926857142904
+              },
+              "rssBeforeMiB": 196.96875,
+              "rssAfterMiB": 195.9609375,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 90.602,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0005100000016682316,
+              "client": {
+                "p50": 5.297193000002153,
+                "p95": 19.954656000001705,
+                "max": 47.657647,
+                "meanMs": 7.113581607143
+              },
+              "rssBeforeMiB": 195.9609375,
+              "rssAfterMiB": 199.609375,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 710.592,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.0006099999991420191,
+              "client": {
+                "p50": 5.4066879999991215,
+                "p95": 5.4066879999991215,
+                "max": 5.4066879999991215,
+                "meanMs": 5.4066879999991215,
+                "individualMs": [
+                  5.4066879999991215
+                ]
+              },
+              "rssBeforeMiB": 199.609375,
+              "rssAfterMiB": 199.859375,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 8.374,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0006629999988945201,
+              "client": {
+                "p50": 4.502025000001595,
+                "p95": 6.24374700000044,
+                "max": 6.24374700000044,
+                "meanMs": 4.9708619999998644
+              },
+              "rssBeforeMiB": 199.859375,
+              "rssAfterMiB": 201.109375,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 40.996,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.00051299999904586,
+              "client": {
+                "p50": 5.123994000001403,
+                "p95": 11.027184999999008,
+                "max": 12.176348000000871,
+                "meanMs": 5.446366285714378
+              },
+              "rssBeforeMiB": 201.109375,
+              "rssAfterMiB": 198.66796875,
+              "idleSamples": [],
+              "gcEvents": 4,
+              "windowCpuMs": 471.449,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 5007.935437999997,
+              "client": {
+                "p50": 28.493188000000373,
+                "p95": 28.493188000000373,
+                "max": 28.493188000000373,
+                "meanMs": 28.493188000000373,
+                "individualMs": [
+                  28.493188000000373
+                ]
+              },
+              "rssBeforeMiB": 198.66796875,
+              "rssAfterMiB": 196.375,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 72.875,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0006320000029518269,
+              "client": {
+                "p50": 5.725745000003371,
+                "p95": 8.50278299999627,
+                "max": 8.50278299999627,
+                "meanMs": 6.193053999998873
+              },
+              "rssBeforeMiB": 196.375,
+              "rssAfterMiB": 197.625,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 90.412,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0005339999988791533,
+              "client": {
+                "p50": 5.201785000004747,
+                "p95": 14.55467199999839,
+                "max": 46.73073999999906,
+                "meanMs": 6.6201491249997035
+              },
+              "rssBeforeMiB": 197.625,
+              "rssAfterMiB": 196.7109375,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 570.533,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 180006.179615,
+              "client": {
+                "p50": 24.46127999998862,
+                "p95": 24.46127999998862,
+                "max": 24.46127999998862,
+                "meanMs": 24.46127999998862,
+                "individualMs": [
+                  24.46127999998862
+                ]
+              },
+              "rssBeforeMiB": 196.7109375,
+              "rssAfterMiB": 115.17578125,
+              "idleSamples": [
+                {
+                  "atMs": 20342.44563,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6077097
+                },
+                {
+                  "atMs": 30355.8163,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 40365.729929,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 50369.403508,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 60368.664556,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 70371.816625,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 80380.794322,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 90380.792342,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 100383.726915,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 110388.276667,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 120388.947831,
+                  "rssMiB": 196.7109375,
+                  "gcCount": 276,
+                  "codeBytes": 6084929
+                },
+                {
+                  "atMs": 130398.653075,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 140401.750406,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 150401.701603,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 160406.752969,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 170414.110245,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 180414.254736,
+                  "rssMiB": 115.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                },
+                {
+                  "atMs": 190418.135735,
+                  "rssMiB": 112.921875,
+                  "gcCount": 278,
+                  "codeBytes": 6001341
+                }
+              ],
+              "gcEvents": 3,
+              "windowCpuMs": 364.798,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0005419999943114817,
+              "client": {
+                "p50": 9.71595400001388,
+                "p95": 12.853670000011334,
+                "max": 12.853670000011334,
+                "meanMs": 9.941797000006773
+              },
+              "rssBeforeMiB": 115.30078125,
+              "rssAfterMiB": 119.15625,
+              "idleSamples": [],
+              "gcEvents": 9,
+              "windowCpuMs": 140.679,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0007000000041443855,
+              "client": {
+                "p50": 7.8900549999962095,
+                "p95": 16.77189800000633,
+                "max": 22.64774300000863,
+                "meanMs": 9.128250892860317
+              },
+              "rssBeforeMiB": 118.3203125,
+              "rssAfterMiB": 130.8828125,
+              "idleSamples": [],
+              "gcEvents": 25,
+              "windowCpuMs": 742.23,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "profile",
+      "concurrency": 1,
+      "requests": 320,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.0005400000081863254,
+              "client": {
+                "p50": 5.54508199999691,
+                "p95": 5.54508199999691,
+                "max": 5.54508199999691,
+                "meanMs": 5.54508199999691,
+                "individualMs": [
+                  5.54508199999691
+                ]
+              },
+              "rssBeforeMiB": 206.75,
+              "rssAfterMiB": 206.875,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 10.626,
+              "setupPerRequestMs": {
+                "module": 0.07361900000069,
+                "abi": 0.05802599999879021,
+                "instance": 0.31868000000031316,
+                "hash": 0.0905430000002525
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.6348089999992226,
+                  "maxEffectMs": 0.6090779999994993
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.01592299999902025,
+                  "maxEffectMs": 0.01592299999902025
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.3390360000012151,
+                  "maxEffectMs": 1.3390360000012151
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.03323100000125123,
+                  "maxEffectMs": 0.03323100000125123
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.013994999999340507,
+                  "maxEffectMs": 0.013994999999340507
+                }
+              },
+              "serverMeanMs": 5.165124999999534,
+              "phasesMeanMs": {
+                "admissionMs": 0.1210190000001603,
+                "executionMs": 4.666932000000088,
+                "responseMs": 0.37629699999888544
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12481.046707000001,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.000985999999102205,
+              "client": {
+                "p50": 5.223354000016116,
+                "p95": 6.020286000013584,
+                "max": 6.020286000013584,
+                "meanMs": 5.368227714290177
+              },
+              "rssBeforeMiB": 206.875,
+              "rssAfterMiB": 208.25,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 39.208,
+              "setupPerRequestMs": {
+                "module": 0.08051542857148368,
+                "abi": 0.06093428571434093,
+                "instance": 0.2884789999996948,
+                "hash": 0.09581428571410859
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.40215342857144215,
+                  "maxEffectMs": 0.6967189999995753
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.14381157142841922,
+                  "maxEffectMs": 0.9157780000005005
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 0.9174174285711031,
+                  "maxEffectMs": 1.1405500000000757
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.06443428571401455,
+                  "maxEffectMs": 0.2557749999996304
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.015019285714255861,
+                  "maxEffectMs": 0.02086599999893224
+                }
+              },
+              "serverMeanMs": 4.716297285714193,
+              "phasesMeanMs": {
+                "admissionMs": 0.10287499999997506,
+                "executionMs": 4.286282999999977,
+                "responseMs": 0.32628857142844936
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12497.852364,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0004729999927803874,
+              "client": {
+                "p50": 5.356629000016255,
+                "p95": 10.789764999994077,
+                "max": 13.785040000017034,
+                "meanMs": 5.9246526071448375
+              },
+              "rssBeforeMiB": 208.25,
+              "rssAfterMiB": 201.25390625,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 531.329,
+              "setupPerRequestMs": {
+                "module": 0.10801169642838561,
+                "abi": 0.07190141071435262,
+                "instance": 0.3012371428570272,
+                "hash": 0.11037560714284414
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.3805594821428388,
+                  "maxEffectMs": 1.3255389999994804
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.016694196428618722,
+                  "maxEffectMs": 0.10347200000069279
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.0763126607140683,
+                  "maxEffectMs": 3.255676000000676
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.04123321428577193,
+                  "maxEffectMs": 0.1430660000005446
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.019942071428496484,
+                  "maxEffectMs": 0.13368199999968056
+                }
+              },
+              "serverMeanMs": 5.016922214285679,
+              "phasesMeanMs": {
+                "admissionMs": 0.11060166071430493,
+                "executionMs": 4.519711892857198,
+                "responseMs": 0.3856809642855166
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12551.613452,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.00043799998820759356,
+              "client": {
+                "p50": 4.191495000006398,
+                "p95": 4.191495000006398,
+                "max": 4.191495000006398,
+                "meanMs": 4.191495000006398,
+                "individualMs": [
+                  4.191495000006398
+                ]
+              },
+              "rssBeforeMiB": 201.25390625,
+              "rssAfterMiB": 201.50390625,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 8.954,
+              "setupPerRequestMs": {
+                "module": 0.07454900000084308,
+                "abi": 0.055395000001226435,
+                "instance": 0.14075099999899976,
+                "hash": 0.08868599999914295
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.24270900000010442,
+                  "maxEffectMs": 0.21664700000110315
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.013913000000684406,
+                  "maxEffectMs": 0.013913000000684406
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 0.8462879999988218,
+                  "maxEffectMs": 0.8462879999988218
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.03032100000018545,
+                  "maxEffectMs": 0.03032100000018545
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01010599999972328,
+                  "maxEffectMs": 0.01010599999972328
+                }
+              },
+              "serverMeanMs": 3.76990399999886,
+              "phasesMeanMs": {
+                "admissionMs": 0.09517699999923934,
+                "executionMs": 3.399923000000854,
+                "responseMs": 0.27411099999881117
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12896.256052,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0004769999941345304,
+              "client": {
+                "p50": 5.456099000002723,
+                "p95": 6.763429000013275,
+                "max": 6.763429000013275,
+                "meanMs": 5.427904142860955
+              },
+              "rssBeforeMiB": 201.50390625,
+              "rssAfterMiB": 201.66015625,
+              "idleSamples": [],
+              "gcEvents": 2,
+              "windowCpuMs": 81.107,
+              "setupPerRequestMs": {
+                "module": 0.08139014285734447,
+                "abi": 0.08839057142800552,
+                "instance": 0.1962207142857681,
+                "hash": 0.08972142857107558
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.4980134285711496,
+                  "maxEffectMs": 1.1901010000001406
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.015030857143106655,
+                  "maxEffectMs": 0.01949600000079954
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.12705757142846,
+                  "maxEffectMs": 1.9473500000003696
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.035686857142926395,
+                  "maxEffectMs": 0.051102999999784515
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.012185857142217824,
+                  "maxEffectMs": 0.015833999999813386
+                }
+              },
+              "serverMeanMs": 4.912473428571632,
+              "phasesMeanMs": {
+                "admissionMs": 0.15264871428605278,
+                "executionMs": 4.405369571428829,
+                "responseMs": 0.35344599999994636
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12910.178753999999,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0004360000020824373,
+              "client": {
+                "p50": 5.700221999984933,
+                "p95": 10.903679000010015,
+                "max": 11.396398999990197,
+                "meanMs": 6.027583178570369
+              },
+              "rssBeforeMiB": 200.55859375,
+              "rssAfterMiB": 204.3359375,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 561.248,
+              "setupPerRequestMs": {
+                "module": 0.10587060714296317,
+                "abi": 0.07903687500009125,
+                "instance": 0.2627720892859478,
+                "hash": 0.09806785714288578
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.3225322142859568,
+                  "maxEffectMs": 0.7493360000007669
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.014530749999916484,
+                  "maxEffectMs": 0.024900000000343425
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.1083280892857406,
+                  "maxEffectMs": 4.808850999999777
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.07575083928574193,
+                  "maxEffectMs": 2.235222999999678
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01532976785727312,
+                  "maxEffectMs": 0.09910700000000361
+                }
+              },
+              "serverMeanMs": 5.01185894642848,
+              "phasesMeanMs": {
+                "admissionMs": 0.10316767857141583,
+                "executionMs": 4.527070321428482,
+                "responseMs": 0.3806542500001017
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 12962.127634,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 0.00045399999362416565,
+              "client": {
+                "p50": 4.350323999999091,
+                "p95": 4.350323999999091,
+                "max": 4.350323999999091,
+                "meanMs": 4.350323999999091,
+                "individualMs": [
+                  4.350323999999091
+                ]
+              },
+              "rssBeforeMiB": 204.5859375,
+              "rssAfterMiB": 205.5859375,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 19.409,
+              "setupPerRequestMs": {
+                "module": 0.07343700000092213,
+                "abi": 0.056626999999934924,
+                "instance": 0.20143199999984063,
+                "hash": 0.08889199999975972
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.30002299999978277,
+                  "maxEffectMs": 0.2620279999991908
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.012880000000222935,
+                  "maxEffectMs": 0.012880000000222935
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 0.8358530000004976,
+                  "maxEffectMs": 0.8358530000004976
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.02770799999962037,
+                  "maxEffectMs": 0.02770799999962037
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.011300000000119326,
+                  "maxEffectMs": 0.011300000000119326
+                }
+              },
+              "serverMeanMs": 3.9802229999986594,
+              "phasesMeanMs": {
+                "admissionMs": 0.12485999999989872,
+                "executionMs": 3.4716389999994135,
+                "responseMs": 0.3828690000009374
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13316.068023000002,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0003989999822806567,
+              "client": {
+                "p50": 4.87572499999078,
+                "p95": 6.499658000015188,
+                "max": 6.499658000015188,
+                "meanMs": 5.067198285716586
+              },
+              "rssBeforeMiB": 205.7109375,
+              "rssAfterMiB": 201.55078125,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 48.624,
+              "setupPerRequestMs": {
+                "module": 0.07970328571432869,
+                "abi": 0.05918657142865413,
+                "instance": 0.24845842857160147,
+                "hash": 0.11649857142843498
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.42908914285726496,
+                  "maxEffectMs": 1.1601389999996172
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.014842714285675487,
+                  "maxEffectMs": 0.018407999999908498
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 0.902217714285663,
+                  "maxEffectMs": 1.1932510000006005
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.04575928571362705,
+                  "maxEffectMs": 0.08551400000033027
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.011858142857818166,
+                  "maxEffectMs": 0.01676200000110839
+                }
+              },
+              "serverMeanMs": 4.541972857143004,
+              "phasesMeanMs": {
+                "admissionMs": 0.09506071428586438,
+                "executionMs": 4.064689857142834,
+                "responseMs": 0.3813825714286005
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13331.474554,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0004220000118948519,
+              "client": {
+                "p50": 5.533056999993278,
+                "p95": 10.831208999996306,
+                "max": 19.992211000004318,
+                "meanMs": 6.3393842678565955
+              },
+              "rssBeforeMiB": 200.44921875,
+              "rssAfterMiB": 202.03515625,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 584.3,
+              "setupPerRequestMs": {
+                "module": 0.1179944464286109,
+                "abi": 0.06297799999993003,
+                "instance": 0.29460137499972916,
+                "hash": 0.12303039285702003
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.4491553392856206,
+                  "maxEffectMs": 2.54646799999864
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.01907196428568828,
+                  "maxEffectMs": 0.08699399999932211
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.1001874464284032,
+                  "maxEffectMs": 2.5814940000000206
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.04472119642845688,
+                  "maxEffectMs": 0.21006499999930384
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.02213328571428974,
+                  "maxEffectMs": 0.3019170000006852
+                }
+              },
+              "serverMeanMs": 5.4735559464286,
+              "phasesMeanMs": {
+                "admissionMs": 0.12439824999998043,
+                "executionMs": 4.9231664464285325,
+                "responseMs": 0.4237433750000556
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13388.348931999999,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 5006.557219999988,
+              "client": {
+                "p50": 9.79747000001953,
+                "p95": 9.79747000001953,
+                "max": 9.79747000001953,
+                "meanMs": 9.79747000001953,
+                "individualMs": [
+                  9.79747000001953
+                ]
+              },
+              "rssBeforeMiB": 202.03515625,
+              "rssAfterMiB": 202.16015625,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 13.998,
+              "setupPerRequestMs": {
+                "module": 0.20123700000112876,
+                "abi": 0.11580600000161212,
+                "instance": 0.2626989999989746,
+                "hash": 0.17193300000144518
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.5281490000015765,
+                  "maxEffectMs": 0.49750800000038
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.026527999998506857,
+                  "maxEffectMs": 0.026527999998506857
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.122986000002129,
+                  "maxEffectMs": 1.122986000002129
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.047058000000106404,
+                  "maxEffectMs": 0.047058000000106404
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.017323000000033062,
+                  "maxEffectMs": 0.017323000000033062
+                }
+              },
+              "serverMeanMs": 7.357701000000816,
+              "phasesMeanMs": {
+                "admissionMs": 0.39878000000317115,
+                "executionMs": 6.00489099999686,
+                "responseMs": 0.9505080000017188
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 18773.150396,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.000526999996509403,
+              "client": {
+                "p50": 6.306578999996418,
+                "p95": 9.726897000015015,
+                "max": 9.726897000015015,
+                "meanMs": 6.781588857145315
+              },
+              "rssBeforeMiB": 202.16015625,
+              "rssAfterMiB": 203.41015625,
+              "idleSamples": [],
+              "gcEvents": 2,
+              "windowCpuMs": 102.679,
+              "setupPerRequestMs": {
+                "module": 0.12761828571404163,
+                "abi": 0.06197128571459741,
+                "instance": 0.16725000000068185,
+                "hash": 0.17290628571468655
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.3845538571430162,
+                  "maxEffectMs": 0.5044630000011239
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.026624285714206053,
+                  "maxEffectMs": 0.06924700000308803
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.0584090000006003,
+                  "maxEffectMs": 1.329120000002149
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.048425571428067214,
+                  "maxEffectMs": 0.08216800000082003
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01721071428619325,
+                  "maxEffectMs": 0.023919999999634456
+                }
+              },
+              "serverMeanMs": 5.425063428572424,
+              "phasesMeanMs": {
+                "admissionMs": 0.1201611428576663,
+                "executionMs": 4.853278285714623,
+                "responseMs": 0.44832328571387087
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 18804.463410999997,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.0004349999944679439,
+              "client": {
+                "p50": 5.4031070000201,
+                "p95": 10.161990000022342,
+                "max": 15.372406000009505,
+                "meanMs": 6.145189660715134
+              },
+              "rssBeforeMiB": 203.41015625,
+              "rssAfterMiB": 200.9609375,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 561.242,
+              "setupPerRequestMs": {
+                "module": 0.10963373214294084,
+                "abi": 0.07704785714278321,
+                "instance": 0.2915458571428644,
+                "hash": 0.11087512499976324
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.38045557142829367,
+                  "maxEffectMs": 0.610196999998152
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.021971714285622772,
+                  "maxEffectMs": 0.1714090000023134
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.0580196428570292,
+                  "maxEffectMs": 2.5613610000000335
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.042820571428754714,
+                  "maxEffectMs": 0.22456700000111596
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01860767857137294,
+                  "maxEffectMs": 0.10934799999813549
+                }
+              },
+              "serverMeanMs": 5.210158214285847,
+              "phasesMeanMs": {
+                "admissionMs": 0.14396458928539296,
+                "executionMs": 4.632801053571582,
+                "responseMs": 0.4301553571429914
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 18872.03753,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 1,
+              "idleMs": 180089.710179,
+              "client": {
+                "p50": 29.41983299999265,
+                "p95": 29.41983299999265,
+                "max": 29.41983299999265,
+                "meanMs": 29.41983299999265,
+                "individualMs": [
+                  29.41983299999265
+                ]
+              },
+              "rssBeforeMiB": 200.9609375,
+              "rssAfterMiB": 112.046875,
+              "idleSamples": [
+                {
+                  "atMs": 20208.713703,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6108884
+                },
+                {
+                  "atMs": 30209.146968,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6108884
+                },
+                {
+                  "atMs": 40220.556108,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 50223.718135,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 60223.730667,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 70229.031761,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 80238.240359,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 90238.240629,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 100241.623657,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 110246.921491,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 120247.31053,
+                  "rssMiB": 200.9609375,
+                  "gcCount": 271,
+                  "codeBytes": 6117730
+                },
+                {
+                  "atMs": 130257.240778,
+                  "rssMiB": 119.140625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 140261.504979,
+                  "rssMiB": 119.140625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 150261.816059,
+                  "rssMiB": 111.265625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 160268.242401,
+                  "rssMiB": 111.265625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 170278.907447,
+                  "rssMiB": 110.890625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 180278.448298,
+                  "rssMiB": 110.890625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                },
+                {
+                  "atMs": 190281.468342,
+                  "rssMiB": 110.890625,
+                  "gcCount": 273,
+                  "codeBytes": 6029806
+                }
+              ],
+              "gcEvents": 3,
+              "windowCpuMs": 427.411,
+              "setupPerRequestMs": {
+                "module": 0.7829320000018924,
+                "abi": 0.11432700001751073,
+                "instance": 0.28662500000791624,
+                "hash": 1.890449999977136
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 1.6469519999809563,
+                  "maxEffectMs": 1.4603099999949336
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.04521300000487827,
+                  "maxEffectMs": 0.04521300000487827
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 3.4584179999947082,
+                  "maxEffectMs": 3.4584179999947082
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.12129300000378862,
+                  "maxEffectMs": 0.12129300000378862
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.05686699997750111,
+                  "maxEffectMs": 0.05686699997750111
+                }
+              },
+              "serverMeanMs": 26.93728199999896,
+              "phasesMeanMs": {
+                "admissionMs": 0.7311029999982566,
+                "executionMs": 24.126287000020966,
+                "responseMs": 2.071208999986993
+              },
+              "gcOverlapMeanMs": 1.2702130004763603,
+              "requestsOverlappingGC": 1,
+              "firstServerStartMs": 199331.646739,
+              "gcEventsBeforeFirstRequest": 2
+            },
+            {
+              "label": "next-seven",
+              "count": 7,
+              "idleMs": 0.0004939999780617654,
+              "client": {
+                "p50": 11.531620999972802,
+                "p95": 15.153629999957047,
+                "max": 15.153629999957047,
+                "meanMs": 12.092673142856386
+              },
+              "rssBeforeMiB": 112.046875,
+              "rssAfterMiB": 115.71484375,
+              "idleSamples": [],
+              "gcEvents": 9,
+              "windowCpuMs": 161.196,
+              "setupPerRequestMs": {
+                "module": 0.12013385714297849,
+                "abi": 0.1132307142875756,
+                "instance": 0.3464801428615049,
+                "hash": 0.09983942857278245
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.7315208571505666,
+                  "maxEffectMs": 0.9536999999836553
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.028964857138427242,
+                  "maxEffectMs": 0.04215799999656156
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 2.006433000002289,
+                  "maxEffectMs": 3.1065989999915473
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.07234700000013358,
+                  "maxEffectMs": 0.08535599999595433
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.02405785714342658,
+                  "maxEffectMs": 0.0386620000062976
+                }
+              },
+              "serverMeanMs": 9.800461571422472,
+              "phasesMeanMs": {
+                "admissionMs": 0.21007814285362006,
+                "executionMs": 8.770728285711291,
+                "responseMs": 0.8170900000009819
+              },
+              "gcOverlapMeanMs": 0.6122350011553083,
+              "requestsOverlappingGC": 5,
+              "firstServerStartMs": 199383.44666500002,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 56,
+              "idleMs": 0.00031400000443682075,
+              "client": {
+                "p50": 8.661911999981385,
+                "p95": 17.15537900000345,
+                "max": 19.314360999967903,
+                "meanMs": 9.619553696431726
+              },
+              "rssBeforeMiB": 115.71484375,
+              "rssAfterMiB": 128.91015625,
+              "idleSamples": [],
+              "gcEvents": 24,
+              "windowCpuMs": 809.682,
+              "setupPerRequestMs": {
+                "module": 0.1162573035684805,
+                "abi": 0.08283848214185648,
+                "instance": 0.5034611607152328,
+                "hash": 0.1281339642846433
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.8746108750004039,
+                  "maxEffectMs": 2.6112840000132564
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.02918762500173346,
+                  "maxEffectMs": 0.09468400001060218
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.7675225892864026,
+                  "maxEffectMs": 5.237343000015244
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.05829285714311742,
+                  "maxEffectMs": 0.36474200000520796
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.0259972500009878,
+                  "maxEffectMs": 0.18261099999654107
+                }
+              },
+              "serverMeanMs": 8.445819178572751,
+              "phasesMeanMs": {
+                "admissionMs": 0.2622926607151125,
+                "executionMs": 7.5296193214271625,
+                "responseMs": 0.6516757499999325
+              },
+              "gcOverlapMeanMs": 0.23018333927861281,
+              "requestsOverlappingGC": 9,
+              "firstServerStartMs": 199484.610994,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "profile",
+      "concurrency": 8,
+      "requests": 2560,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.00042100000428035855,
+              "client": {
+                "p50": 29.778728000004776,
+                "p95": 47.938670000003185,
+                "max": 47.938670000003185,
+                "meanMs": 27.928698125004303,
+                "individualMs": [
+                  8.57645799999591,
+                  13.474487000028603,
+                  18.447500000009313,
+                  25.0217549999943,
+                  29.778728000004776,
+                  35.08658100001048,
+                  45.10540599998785,
+                  47.938670000003185
+                ]
+              },
+              "rssBeforeMiB": 202.83984375,
+              "rssAfterMiB": 204.21484375,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 52.147,
+              "setupPerRequestMs": {
+                "module": 0.088345999999774,
+                "abi": 0.07623574999956872,
+                "instance": 0.2988912500004517,
+                "hash": 0.11172649999980422
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.9745335000000068,
+                  "maxEffectMs": 2.2270189999999275
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.01669574999982615,
+                  "maxEffectMs": 0.021130999999513733
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.4572713749998911,
+                  "maxEffectMs": 3.26639299999988
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.0349354999998468,
+                  "maxEffectMs": 0.05458100000032573
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.012807000000066182,
+                  "maxEffectMs": 0.020249999999577994
+                }
+              },
+              "serverMeanMs": 5.8023042499999065,
+              "phasesMeanMs": {
+                "admissionMs": 0.08687800000006973,
+                "executionMs": 5.286464374999923,
+                "responseMs": 0.4280643750000763
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13312.153932,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0004419999895617366,
+              "client": {
+                "p50": 48.72917400003644,
+                "p95": 80.42951799998991,
+                "max": 80.67167900002096,
+                "meanMs": 49.83616414286059
+              },
+              "rssBeforeMiB": 204.21484375,
+              "rssAfterMiB": 205.61328125,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 613.025,
+              "setupPerRequestMs": {
+                "module": 0.12456525000012723,
+                "abi": 0.11858160714278451,
+                "instance": 0.5139649821430469,
+                "hash": 0.11058394642886274
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.537423321428735,
+                  "maxEffectMs": 1.864714000001186
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.028701767857130887,
+                  "maxEffectMs": 0.7488549999998213
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.2810201785715825,
+                  "maxEffectMs": 4.24365299999954
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.03906101785706336,
+                  "maxEffectMs": 0.11516100000153529
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01448007142854684,
+                  "maxEffectMs": 0.05598000000100001
+                }
+              },
+              "serverMeanMs": 5.94123741071436,
+              "phasesMeanMs": {
+                "admissionMs": 0.12320157142871072,
+                "executionMs": 5.449363910714153,
+                "responseMs": 0.3676859642857835
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13375.853373000002,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.0003530000103637576,
+              "client": {
+                "p50": 44.90912700002082,
+                "p95": 57.532247000024654,
+                "max": 66.86022099998081,
+                "meanMs": 44.91970894642834
+              },
+              "rssBeforeMiB": 205.61328125,
+              "rssAfterMiB": 206.375,
+              "idleSamples": [],
+              "gcEvents": 51,
+              "windowCpuMs": 3836.74,
+              "setupPerRequestMs": {
+                "module": 0.11435309375000154,
+                "abi": 0.08636269419640387,
+                "instance": 0.279469821428486,
+                "hash": 0.11979532142858927
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.3843554665178398,
+                  "maxEffectMs": 2.21791100000155
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.01970838616066674,
+                  "maxEffectMs": 0.43501800000012736
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.1652198035714119,
+                  "maxEffectMs": 5.240913000001456
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.04641603571430356,
+                  "maxEffectMs": 1.7279309999994439
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.0203612187500052,
+                  "maxEffectMs": 1.7364439999983006
+                }
+              },
+              "serverMeanMs": 5.215798854910681,
+              "phasesMeanMs": {
+                "admissionMs": 0.10978447321424564,
+                "executionMs": 4.743800247767865,
+                "responseMs": 0.36121697321428314
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 13771.047997000001,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.000341000035405159,
+              "client": {
+                "p50": 38.24873099999968,
+                "p95": 53.08603599999333,
+                "max": 53.08603599999333,
+                "meanMs": 33.932020500004,
+                "individualMs": [
+                  10.23876699997345,
+                  19.477361000026576,
+                  25.882400000002235,
+                  33.299319999990985,
+                  38.24873099999968,
+                  42.483966000028886,
+                  48.739583000016864,
+                  53.08603599999333
+                ]
+              },
+              "rssBeforeMiB": 204.0859375,
+              "rssAfterMiB": 205.7109375,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 77.207,
+              "setupPerRequestMs": {
+                "module": 0.1633409999997184,
+                "abi": 0.07807137500049066,
+                "instance": 0.16283962499937843,
+                "hash": 0.09866699999906814
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.3984061250002924,
+                  "maxEffectMs": 0.6093610000007175
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.02204362499924173,
+                  "maxEffectMs": 0.0675390000014886
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.3131776250002076,
+                  "maxEffectMs": 2.583343000000241
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.041765124999301406,
+                  "maxEffectMs": 0.06213199999911012
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01655237499994655,
+                  "maxEffectMs": 0.030468999999357038
+                }
+              },
+              "serverMeanMs": 6.485411875000182,
+              "phasesMeanMs": {
+                "admissionMs": 0.10270300000070165,
+                "executionMs": 6.027597999999671,
+                "responseMs": 0.3525891249998949
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 16352.260814,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0004230000195093453,
+              "client": {
+                "p50": 51.01559299998917,
+                "p95": 56.61761600000318,
+                "max": 62.57995699997991,
+                "meanMs": 47.653388071431046
+              },
+              "rssBeforeMiB": 203.421875,
+              "rssAfterMiB": 206.2421875,
+              "idleSamples": [],
+              "gcEvents": 10,
+              "windowCpuMs": 598.355,
+              "setupPerRequestMs": {
+                "module": 0.11561262500000728,
+                "abi": 0.09331050000037067,
+                "instance": 0.18399750000019463,
+                "hash": 0.1056721428574617
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.37461592857211407,
+                  "maxEffectMs": 1.1928369999986899
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.01769110714290686,
+                  "maxEffectMs": 0.057264999999461
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.2349534464289198,
+                  "maxEffectMs": 3.7064140000002226
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.09759655357142297,
+                  "maxEffectMs": 1.85815900000307
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.016127910714138643,
+                  "maxEffectMs": 0.03178999999727239
+                }
+              },
+              "serverMeanMs": 5.721979160714194,
+              "phasesMeanMs": {
+                "admissionMs": 0.11491687500003016,
+                "executionMs": 5.172434267856976,
+                "responseMs": 0.43215328571445105
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 16429.166728,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.0003939999733120203,
+              "client": {
+                "p50": 46.258024999988265,
+                "p95": 69.65157200000249,
+                "max": 98.66742200002773,
+                "meanMs": 48.569029176339555
+              },
+              "rssBeforeMiB": 206.2421875,
+              "rssAfterMiB": 205.984375,
+              "idleSamples": [],
+              "gcEvents": 50,
+              "windowCpuMs": 4136.348,
+              "setupPerRequestMs": {
+                "module": 0.10353300446425757,
+                "abi": 0.08391766741071446,
+                "instance": 0.3123510825893244,
+                "hash": 0.13893042857134624
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.4885459598214977,
+                  "maxEffectMs": 15.615797999998904
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.025094825892876673,
+                  "maxEffectMs": 0.9478339999986929
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.1887207834821456,
+                  "maxEffectMs": 5.157363999998779
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.05745945535718582,
+                  "maxEffectMs": 2.569620999998733
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.02219872991069646,
+                  "maxEffectMs": 1.7076019999985874
+                }
+              },
+              "serverMeanMs": 5.694972008928557,
+              "phasesMeanMs": {
+                "admissionMs": 0.11513939732145673,
+                "executionMs": 5.1596568459822265,
+                "responseMs": 0.41747083482137476
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 16800.579810000003,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.0005569999921135604,
+              "client": {
+                "p50": 23.60912500001723,
+                "p95": 34.29506400000537,
+                "max": 34.29506400000537,
+                "meanMs": 21.121970874999533,
+                "individualMs": [
+                  6.331799999985378,
+                  11.420320999983232,
+                  15.549499000015203,
+                  19.758993999974336,
+                  23.60912500001723,
+                  27.179340000031516,
+                  30.831623999984004,
+                  34.29506400000537
+                ]
+              },
+              "rssBeforeMiB": 206.359375,
+              "rssAfterMiB": 207.859375,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 42.307,
+              "setupPerRequestMs": {
+                "module": 0.0781064999996488,
+                "abi": 0.06175337499962552,
+                "instance": 0.155340625000008,
+                "hash": 0.11151712499986388
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.28265600000122504,
+                  "maxEffectMs": 0.43552400000044145
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.013636125000175525,
+                  "maxEffectMs": 0.017388000000210013
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 0.970980750000308,
+                  "maxEffectMs": 1.5706290000016452
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.03043087500054753,
+                  "maxEffectMs": 0.03475600000092527
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01220187499984604,
+                  "maxEffectMs": 0.02177500000107102
+                }
+              },
+              "serverMeanMs": 4.0786657499998,
+              "phasesMeanMs": {
+                "admissionMs": 0.07834124999999403,
+                "executionMs": 3.681635625001036,
+                "responseMs": 0.31614074999924924
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 19586.045052999998,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0004140000091865659,
+              "client": {
+                "p50": 44.146108000015374,
+                "p95": 56.5803709999891,
+                "max": 57.517869999981485,
+                "meanMs": 42.56936380357053
+              },
+              "rssBeforeMiB": 205.51171875,
+              "rssAfterMiB": 206.71875,
+              "idleSamples": [],
+              "gcEvents": 10,
+              "windowCpuMs": 583.872,
+              "setupPerRequestMs": {
+                "module": 0.10750264285739572,
+                "abi": 0.0824027142856981,
+                "instance": 0.2511979464284195,
+                "hash": 0.1162676071428775
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.4005121964289304,
+                  "maxEffectMs": 1.5178059999998368
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.0227310357143194,
+                  "maxEffectMs": 0.16857900000104564
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.134954375000104,
+                  "maxEffectMs": 4.126007999999274
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.046226999999946984,
+                  "maxEffectMs": 0.2529340000000957
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.01933082142854151,
+                  "maxEffectMs": 0.11852899999939837
+                }
+              },
+              "serverMeanMs": 5.236351839286011,
+              "phasesMeanMs": {
+                "admissionMs": 0.11667050000024963,
+                "executionMs": 4.777427374999986,
+                "responseMs": 0.3397962142856678
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 19643.392213,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.0004319999716244638,
+              "client": {
+                "p50": 40.21550200000638,
+                "p95": 49.98368099995423,
+                "max": 62.81553799996618,
+                "meanMs": 40.202367975445796
+              },
+              "rssBeforeMiB": 205.80078125,
+              "rssAfterMiB": 206.59375,
+              "idleSamples": [
+                {
+                  "atMs": 20253.408706,
+                  "rssMiB": 206,
+                  "gcCount": 422,
+                  "codeBytes": 6100890
+                }
+              ],
+              "gcEvents": 56,
+              "windowCpuMs": 3547.993,
+              "setupPerRequestMs": {
+                "module": 0.09712579017856829,
+                "abi": 0.07065404687506316,
+                "instance": 0.2747559665177895,
+                "hash": 0.10657298660709102
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.39165674330351,
+                  "maxEffectMs": 2.146993999998813
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.020273165178537056,
+                  "maxEffectMs": 0.37201099999947473
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.025075015624923,
+                  "maxEffectMs": 3.0696640000023763
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.041135895089220345,
+                  "maxEffectMs": 0.6198870000007446
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.015494566964329286,
+                  "maxEffectMs": 0.18661799999972573
+                }
+              },
+              "serverMeanMs": 4.725799600446408,
+              "phasesMeanMs": {
+                "admissionMs": 0.09769342410718147,
+                "executionMs": 4.290089542410702,
+                "responseMs": 0.33560801339280844
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 20001.260693000004,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 5010.142170999956,
+              "client": {
+                "p50": 58.20199999999022,
+                "p95": 82.49295499996515,
+                "max": 82.49295499996515,
+                "meanMs": 54.97589375000098,
+                "individualMs": [
+                  28.70716699998593,
+                  34.0130380000337,
+                  40.70767600002,
+                  51.48738200002117,
+                  58.20199999999022,
+                  68.94118099997286,
+                  75.25575100001879,
+                  82.49295499996515
+                ]
+              },
+              "rssBeforeMiB": 206.96875,
+              "rssAfterMiB": 208.46875,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 91.045,
+              "setupPerRequestMs": {
+                "module": 0.13191199999982928,
+                "abi": 0.0728831250003168,
+                "instance": 0.217530500000521,
+                "hash": 0.10121224999920742
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.8892977499999688,
+                  "maxEffectMs": 3.596039000000019
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.3052846249997856,
+                  "maxEffectMs": 2.286768000001757
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.853783999999905,
+                  "maxEffectMs": 3.779687999998714
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.03745699999990393,
+                  "maxEffectMs": 0.07042200000068988
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.021456499999203515,
+                  "maxEffectMs": 0.06501500000013039
+                }
+              },
+              "serverMeanMs": 9.284786999999142,
+              "phasesMeanMs": {
+                "admissionMs": 0.24423412499936603,
+                "executionMs": 7.503127625000616,
+                "responseMs": 1.5352166249999755
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 27402.800799,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.00046499999007210135,
+              "client": {
+                "p50": 95.11814499995671,
+                "p95": 145.97195799998008,
+                "max": 148.05011800001375,
+                "meanMs": 93.39308580356737
+              },
+              "rssBeforeMiB": 208.46875,
+              "rssAfterMiB": 207.10546875,
+              "idleSamples": [],
+              "gcEvents": 12,
+              "windowCpuMs": 952.648,
+              "setupPerRequestMs": {
+                "module": 0.2701896607142901,
+                "abi": 0.1591986428571285,
+                "instance": 0.6212494642858734,
+                "hash": 0.19390241071407996
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.6991223392849731,
+                  "maxEffectMs": 6.97202599999946
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.05283724999994125,
+                  "maxEffectMs": 1.8862569999982952
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 2.1452094642857964,
+                  "maxEffectMs": 8.68938800000251
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.0806039107146067,
+                  "maxEffectMs": 2.2530380000025616
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.04133642857115254,
+                  "maxEffectMs": 0.9377389999972365
+                }
+              },
+              "serverMeanMs": 10.9113328035717,
+              "phasesMeanMs": {
+                "admissionMs": 0.28205378571452194,
+                "executionMs": 9.929326410714177,
+                "responseMs": 0.6979009999999367
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 27541.432981,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.0004419999895617366,
+              "client": {
+                "p50": 49.00438200001372,
+                "p95": 100.29693300003419,
+                "max": 140.5201320000342,
+                "meanMs": 58.914521685266536
+              },
+              "rssBeforeMiB": 207.10546875,
+              "rssAfterMiB": 208.6484375,
+              "idleSamples": [
+                {
+                  "atMs": 30253.836684,
+                  "rssMiB": 210.39453125,
+                  "gcCount": 510,
+                  "codeBytes": 6258384
+                }
+              ],
+              "gcEvents": 58,
+              "windowCpuMs": 4581.046,
+              "setupPerRequestMs": {
+                "module": 0.1611740781249458,
+                "abi": 0.11271369419655132,
+                "instance": 0.41518036383921036,
+                "hash": 0.16445771428582898
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.49988440848208676,
+                  "maxEffectMs": 3.8406820000018342
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.03416728794635609,
+                  "maxEffectMs": 3.9608729999999923
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.459237926339264,
+                  "maxEffectMs": 6.059855999999854
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.11301145758924187,
+                  "maxEffectMs": 17.56866599999921
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.03451675446423711,
+                  "maxEffectMs": 2.9128380000001926
+                }
+              },
+              "serverMeanMs": 6.775887464285696,
+              "phasesMeanMs": {
+                "admissionMs": 0.12777723660712223,
+                "executionMs": 6.2213183459821675,
+                "responseMs": 0.4235953593749855
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 28277.917957,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 180122.81294000003,
+              "client": {
+                "p50": 63.923050999990664,
+                "p95": 94.70423100003973,
+                "max": 94.70423100003973,
+                "meanMs": 63.275897374987835,
+                "individualMs": [
+                  40.980005999910645,
+                  37.92875299998559,
+                  47.6069519999437,
+                  55.50519300007727,
+                  63.923050999990664,
+                  76.58712899999227,
+                  88.9718639999628,
+                  94.70423100003973
+                ]
+              },
+              "rssBeforeMiB": 209.0234375,
+              "rssAfterMiB": 122.37890625,
+              "idleSamples": [
+                {
+                  "atMs": 40262.206922,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6266094
+                },
+                {
+                  "atMs": 50268.581699,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6266094
+                },
+                {
+                  "atMs": 60268.531606,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6266094
+                },
+                {
+                  "atMs": 70275.853588,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6271351
+                },
+                {
+                  "atMs": 80283.374711,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6271351
+                },
+                {
+                  "atMs": 90283.121826,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6271351
+                },
+                {
+                  "atMs": 100285.47751,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6271351
+                },
+                {
+                  "atMs": 110291.418951,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6276426
+                },
+                {
+                  "atMs": 120291.912459,
+                  "rssMiB": 209.0234375,
+                  "gcCount": 540,
+                  "codeBytes": 6276426
+                },
+                {
+                  "atMs": 130293.554653,
+                  "rssMiB": 208.7734375,
+                  "gcCount": 540,
+                  "codeBytes": 6276426
+                },
+                {
+                  "atMs": 140303.098087,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 150303.435851,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 160310.401676,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 170321.676771,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 180321.514784,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 190325.085004,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 200330.025817,
+                  "rssMiB": 117.63671875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                },
+                {
+                  "atMs": 210330.045542,
+                  "rssMiB": 116.51171875,
+                  "gcCount": 542,
+                  "codeBytes": 6095309
+                }
+              ],
+              "gcEvents": 9,
+              "windowCpuMs": 538.474,
+              "setupPerRequestMs": {
+                "module": 0.4164649999984249,
+                "abi": 0.09705312499863794,
+                "instance": 0.3658240000004298,
+                "hash": 0.1184773749919259
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.8102048749933601,
+                  "maxEffectMs": 1.8951169999781996
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.036453750002692686,
+                  "maxEffectMs": 0.06453699999838136
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.5646402499987744,
+                  "maxEffectMs": 2.3692359999986365
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.10575750000134576,
+                  "maxEffectMs": 0.485026000009384
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.020545875002426328,
+                  "maxEffectMs": 0.02959799999371171
+                }
+              },
+              "serverMeanMs": 10.397335500001645,
+              "phasesMeanMs": {
+                "admissionMs": 0.4075061250005092,
+                "executionMs": 8.858612999993056,
+                "responseMs": 1.1283745000073395
+              },
+              "gcOverlapMeanMs": 0.38440674915909767,
+              "requestsOverlappingGC": 5,
+              "firstServerStartMs": 211867.97118,
+              "gcEventsBeforeFirstRequest": 2
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0005520000122487545,
+              "client": {
+                "p50": 69.31147900002543,
+                "p95": 98.39013800001703,
+                "max": 99.62099199998192,
+                "meanMs": 70.78503210713929
+              },
+              "rssBeforeMiB": 122.37890625,
+              "rssAfterMiB": 134.515625,
+              "idleSamples": [],
+              "gcEvents": 20,
+              "windowCpuMs": 763.326,
+              "setupPerRequestMs": {
+                "module": 0.11888887499818727,
+                "abi": 0.07889923214159873,
+                "instance": 0.4356800357158396,
+                "hash": 0.12320448214346211
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.8516644464289129,
+                  "maxEffectMs": 4.487397999997484
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.03671455357055363,
+                  "maxEffectMs": 0.5603769999870565
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.9077972857157874,
+                  "maxEffectMs": 5.465881000010995
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.056758642858767416,
+                  "maxEffectMs": 0.16976099999737926
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.023934750000210312,
+                  "maxEffectMs": 0.0741940000152681
+                }
+              },
+              "serverMeanMs": 8.817101660713629,
+              "phasesMeanMs": {
+                "admissionMs": 0.2383647321434442,
+                "executionMs": 7.788192874999887,
+                "responseMs": 0.7883599107148517
+              },
+              "gcOverlapMeanMs": 0.19510448218456336,
+              "requestsOverlappingGC": 7,
+              "firstServerStartMs": 212084.73851599998,
+              "gcEventsBeforeFirstRequest": 0
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.00035900005605071783,
+              "client": {
+                "p50": 50.15929199999664,
+                "p95": 72.95933399989735,
+                "max": 98.64345400000457,
+                "meanMs": 52.358184582588365
+              },
+              "rssBeforeMiB": 134.515625,
+              "rssAfterMiB": 171.75390625,
+              "idleSamples": [],
+              "gcEvents": 75,
+              "windowCpuMs": 4166.007,
+              "setupPerRequestMs": {
+                "module": 0.12246727009005554,
+                "abi": 0.07395144419641449,
+                "instance": 0.35976986607082445,
+                "hash": 0.11030101339396683
+              },
+              "effectsPerRequest": {
+                "other": {
+                  "count": 2,
+                  "elapsedMs": 0.5383251138390993,
+                  "maxEffectMs": 2.6900279999827035
+                },
+                "time.now": {
+                  "count": 1,
+                  "elapsedMs": 0.02391640401661529,
+                  "maxEffectMs": 0.43822799998451956
+                },
+                "jwt.verify": {
+                  "count": 1,
+                  "elapsedMs": 1.2733261741068418,
+                  "maxEffectMs": 5.07600800000364
+                },
+                "kv.insertIfAbsent": {
+                  "count": 1,
+                  "elapsedMs": 0.0521177633924838,
+                  "maxEffectMs": 0.9228850000072271
+                },
+                "kv.delete": {
+                  "count": 1,
+                  "elapsedMs": 0.023937720981848543,
+                  "maxEffectMs": 0.5286539999942761
+                }
+              },
+              "serverMeanMs": 6.085577046874927,
+              "phasesMeanMs": {
+                "admissionMs": 0.1487116919649582,
+                "executionMs": 5.405551901785462,
+                "responseMs": 0.5286424866068435
+              },
+              "gcOverlapMeanMs": 0,
+              "requestsOverlappingGC": 0,
+              "firstServerStartMs": 212665.377999,
+              "gcEventsBeforeFirstRequest": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "plain",
+      "concurrency": 8,
+      "requests": 2560,
+      "phases": [
+        {
+          "name": "baseline-1",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.0004379999591037631,
+              "client": {
+                "p50": 36.04130899999291,
+                "p95": 51.478644000017084,
+                "max": 51.478644000017084,
+                "meanMs": 29.66308600002958,
+                "individualMs": [
+                  7.065582000068389,
+                  12.263903000042774,
+                  16.955498000024818,
+                  25.979198000044562,
+                  36.04130899999291,
+                  41.2510150000453,
+                  46.269539000000805,
+                  51.478644000017084
+                ]
+              },
+              "rssBeforeMiB": 195.4375,
+              "rssAfterMiB": 193.6328125,
+              "idleSamples": [],
+              "gcEvents": 2,
+              "windowCpuMs": 104.098,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0003189999843016267,
+              "client": {
+                "p50": 46.79116200003773,
+                "p95": 52.39643399999477,
+                "max": 53.50725899997633,
+                "meanMs": 42.77295051785768
+              },
+              "rssBeforeMiB": 193.6328125,
+              "rssAfterMiB": 195.44140625,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 506.754,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.00033599999733269215,
+              "client": {
+                "p50": 44.018762000021525,
+                "p95": 54.36245500005316,
+                "max": 77.07508500001859,
+                "meanMs": 43.96429910713804
+              },
+              "rssBeforeMiB": 195.44140625,
+              "rssAfterMiB": 194.47265625,
+              "idleSamples": [],
+              "gcEvents": 52,
+              "windowCpuMs": 3703.355,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "baseline-2",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.0004490000428631902,
+              "client": {
+                "p50": 23.37216500006616,
+                "p95": 39.30875199998263,
+                "max": 39.30875199998263,
+                "meanMs": 22.147365875003743,
+                "individualMs": [
+                  5.246747000026517,
+                  9.165000000037253,
+                  15.36058899993077,
+                  19.63997399993241,
+                  23.37216500006616,
+                  29.86772600002587,
+                  35.217974000028335,
+                  39.30875199998263
+                ]
+              },
+              "rssBeforeMiB": 194.47265625,
+              "rssAfterMiB": 195.97265625,
+              "idleSamples": [],
+              "gcEvents": 0,
+              "windowCpuMs": 45.839,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.00029800005722790956,
+              "client": {
+                "p50": 51.82718499994371,
+                "p95": 68.32877899997402,
+                "max": 68.92819600005168,
+                "meanMs": 48.09765562499732
+              },
+              "rssBeforeMiB": 195.97265625,
+              "rssAfterMiB": 195.7578125,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 525.338,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.000328000052832067,
+              "client": {
+                "p50": 50.21930499991868,
+                "p95": 106.83276799996383,
+                "max": 131.31499500002246,
+                "meanMs": 54.02443040624946
+              },
+              "rssBeforeMiB": 195.7578125,
+              "rssAfterMiB": 193.76953125,
+              "idleSamples": [],
+              "gcEvents": 63,
+              "windowCpuMs": 4558.809,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "baseline-3",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 0.0002960000419989228,
+              "client": {
+                "p50": 85.70503999991342,
+                "p95": 139.88988799997605,
+                "max": 139.88988799997605,
+                "meanMs": 81.53588524997758,
+                "individualMs": [
+                  23.16885400004685,
+                  43.849485000013374,
+                  54.92762999993283,
+                  73.847649000003,
+                  85.70503999991342,
+                  105.60193299991079,
+                  125.29660300002433,
+                  139.88988799997605
+                ]
+              },
+              "rssBeforeMiB": 192.453125,
+              "rssAfterMiB": 193.0390625,
+              "idleSamples": [],
+              "gcEvents": 2,
+              "windowCpuMs": 202.296,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.000291000003926456,
+              "client": {
+                "p50": 86.65305700001772,
+                "p95": 125.09262199990917,
+                "max": 137.02194900007453,
+                "meanMs": 85.09183239285734
+              },
+              "rssBeforeMiB": 193.0390625,
+              "rssAfterMiB": 195.89453125,
+              "idleSamples": [],
+              "gcEvents": 8,
+              "windowCpuMs": 810.865,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.00031399994622915983,
+              "client": {
+                "p50": 48.511103999917395,
+                "p95": 106.01283100002911,
+                "max": 143.25024299998768,
+                "meanMs": 54.20828500893341
+              },
+              "rssBeforeMiB": 195.89453125,
+              "rssAfterMiB": 195,
+              "idleSamples": [
+                {
+                  "atMs": 20284.248466,
+                  "rssMiB": 192.875,
+                  "gcCount": 394,
+                  "codeBytes": 6038992
+                }
+              ],
+              "gcEvents": 64,
+              "windowCpuMs": 4470.546,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "short-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 5007.803696000017,
+              "client": {
+                "p50": 35.6880929999752,
+                "p95": 56.047095000045374,
+                "max": 56.047095000045374,
+                "meanMs": 35.198434249992715,
+                "individualMs": [
+                  21.019112000009045,
+                  18.82951499999035,
+                  25.686063000001013,
+                  31.884442999958992,
+                  35.6880929999752,
+                  43.00243200000841,
+                  49.43072099995334,
+                  56.047095000045374
+                ]
+              },
+              "rssBeforeMiB": 195,
+              "rssAfterMiB": 196.5,
+              "idleSamples": [],
+              "gcEvents": 1,
+              "windowCpuMs": 65.061,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0004099999787285924,
+              "client": {
+                "p50": 50.185072000022046,
+                "p95": 62.99679499992635,
+                "max": 68.99148399999831,
+                "meanMs": 49.98403341070558
+              },
+              "rssBeforeMiB": 193.66015625,
+              "rssAfterMiB": 198.81640625,
+              "idleSamples": [],
+              "gcEvents": 10,
+              "windowCpuMs": 638.497,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.00041199999395757914,
+              "client": {
+                "p50": 48.49599700002,
+                "p95": 59.47904399991967,
+                "max": 72.40208699996583,
+                "meanMs": 47.94349819642879
+              },
+              "rssBeforeMiB": 198.81640625,
+              "rssAfterMiB": 194.5,
+              "idleSamples": [
+                {
+                  "atMs": 30286.910371,
+                  "rssMiB": 195.26953125,
+                  "gcCount": 492,
+                  "codeBytes": 6167855
+                }
+              ],
+              "gcEvents": 60,
+              "windowCpuMs": 3918.958,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        },
+        {
+          "name": "long-idle",
+          "windows": [
+            {
+              "label": "first-wave",
+              "count": 8,
+              "idleMs": 180100.92732200003,
+              "client": {
+                "p50": 155.81349199998658,
+                "p95": 221.42669400002342,
+                "max": 221.42669400002342,
+                "meanMs": 139.1060688749858,
+                "individualMs": [
+                  43.199336000019684,
+                  75.74806799995713,
+                  99.82520199997816,
+                  127.11503999994602,
+                  155.81349199998658,
+                  186.00741399999242,
+                  203.71330499998294,
+                  221.42669400002342
+                ]
+              },
+              "rssBeforeMiB": 194.5,
+              "rssAfterMiB": 105.33984375,
+              "idleSamples": [
+                {
+                  "atMs": 40299.725079,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6179073
+                },
+                {
+                  "atMs": 50300.030288,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6179073
+                },
+                {
+                  "atMs": 60299.599555,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6179073
+                },
+                {
+                  "atMs": 70304.451751,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6184330
+                },
+                {
+                  "atMs": 80314.423973,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6184330
+                },
+                {
+                  "atMs": 90313.038387,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6184330
+                },
+                {
+                  "atMs": 100318.367664,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6184330
+                },
+                {
+                  "atMs": 110323.761905,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6189405
+                },
+                {
+                  "atMs": 120324.087009,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6189405
+                },
+                {
+                  "atMs": 130323.784295,
+                  "rssMiB": 194.5,
+                  "gcCount": 528,
+                  "codeBytes": 6189405
+                },
+                {
+                  "atMs": 140329.130691,
+                  "rssMiB": 106.2265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 150328.559207,
+                  "rssMiB": 106.2265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 160336.266655,
+                  "rssMiB": 106.2265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 170348.064842,
+                  "rssMiB": 106.2265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 180348.719992,
+                  "rssMiB": 100.7265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 190351.854662,
+                  "rssMiB": 100.7265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 200357.613799,
+                  "rssMiB": 100.7265625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                },
+                {
+                  "atMs": 210357.944131,
+                  "rssMiB": 100.1015625,
+                  "gcCount": 530,
+                  "codeBytes": 6065860
+                }
+              ],
+              "gcEvents": 9,
+              "windowCpuMs": 747.428,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "next-seven",
+              "count": 56,
+              "idleMs": 0.0002859999658539891,
+              "client": {
+                "p50": 130.45851099991705,
+                "p95": 176.5127489999868,
+                "max": 188.42115800001193,
+                "meanMs": 128.87097385713423
+              },
+              "rssBeforeMiB": 105.33984375,
+              "rssAfterMiB": 117.8046875,
+              "idleSamples": [],
+              "gcEvents": 22,
+              "windowCpuMs": 1209.561,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            },
+            {
+              "label": "tail",
+              "count": 448,
+              "idleMs": 0.00033199996687471867,
+              "client": {
+                "p50": 59.84970300004352,
+                "p95": 117.6455090000527,
+                "max": 162.34037500002887,
+                "meanMs": 65.44318424107198
+              },
+              "rssBeforeMiB": 117.8046875,
+              "rssAfterMiB": 156.40625,
+              "idleSamples": [],
+              "gcEvents": 83,
+              "windowCpuMs": 5253.844,
+              "setupPerRequestMs": {},
+              "effectsPerRequest": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

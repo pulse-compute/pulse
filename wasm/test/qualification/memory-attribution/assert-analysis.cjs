@@ -30,3 +30,5 @@ try{
   console.log('ok - heap identities, shallow deltas, weak-edge exclusion, root paths and payload-free aggregation');
 }finally{fs.rmSync(directory,{recursive:true,force:true});}
 require('../memory-soak/assert-contract.cjs');
+
+require('../idle-latency/assert-contract.cjs');
