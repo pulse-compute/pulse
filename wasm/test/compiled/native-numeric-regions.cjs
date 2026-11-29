@@ -116,7 +116,11 @@ async function main() {
     const built = tc.compileNativeProjectInMemory(project, options);
     assert(built.native.guestUnits.length > 0); assert(built.native.guestLink);
     assert.equal(built.native.manifest.numericRegions, undefined, 'Linked guests are not opted into the host policy');
-    assert.equal(built.native.source, generate(built.plan).source);
+    // Linked-primary layout/runtime witnesses are mandatory independently of
+    // numeric lowering. Compare against the boxed source with those same
+    // canonical witnesses, rather than a pre-link source from before JWT-02.
+    const { prepareLinkedPrimary } = require('../../packages/runtime-core-as/src/compiler/linked-runtime');
+    assert.equal(built.native.source, prepareLinkedPrimary(generate(built.plan)).source);
   } finally { fs.rmSync(linkedRoot, { recursive: true, force: true }); }
   console.log('ok - Node numeric regions: entry/helper/stage parity, aliases, collections, IEEE, effects, cancellation, fallbacks and project selection');
 }

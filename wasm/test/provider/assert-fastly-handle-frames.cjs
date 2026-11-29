@@ -63,7 +63,7 @@ function request(route='/frames', n=1, extra={}) {
     allowHandledFetchDeadlineError:true,allowHandledTransportError:true,...extra};
 }
 function semantics(r) { return {response:r.response,trace:r.trace,outboundRequests:r.outboundRequests,
-  transportResources:r.transportResources,monotonicMs:r.monotonicMs}; }
+  transportResources:r.transportResources,forwardingResources:r.forwardingResources,monotonicMs:r.monotonicMs}; }
 function admission(plan) {
   const portable=generateCanonicalNativeAssemblyScript(plan,{handleOwnership:'fastly-handle-tracing-v1'});
   assert.equal(portable.manifest.handleOwnership.enabled,true,JSON.stringify(portable.manifest.handleOwnership));
@@ -85,6 +85,10 @@ function admission(plan) {
     {...plan,stages:plan.stages.map(s=>({...s,body:[{kind:'unknown-owner'}]}))},
     {...plan,effects:[...plan.effects,{kind:'unknown-effect'}]}
   ]) assert.equal(prepareHandleOwnership({...base,plan:p}).enabled,false);
+  const unknownCapability = prepareHandleOwnership({...base, plan: {...plan,
+    capabilities: [...plan.capabilities, 'time.wall-clock', 'time.future-clock']}});
+  assert.equal(unknownCapability.enabled, false);
+  assert.equal(unknownCapability.manifest([]).reason, 'unaudited-capability');
   const pure=portable.source.split('function __pulse_pure_helper_')[1].split('\nfunction ')[0];
   assert(!pure.includes('__pulse_handle_checkpoint'), 'pure helper cannot collect across caller operands');
   return portable.manifest.handleOwnership.roots.length;
@@ -136,12 +140,16 @@ export default app;`);
     assert.equal(traced.manifest.handleOwnership.enabled,true,JSON.stringify(traced.manifest.handleOwnership));
     for(const root of ownership.providerRoots(plan)) assert.throws(()=>ownership.providerSource(plan,true,
       ownership.providerRoots(plan).filter(x=>x!==root)),/provider root descriptor/);
-    for(const fault of [{},{delayMs:3000},{bodyDelayMs:3000},{bodyReadStatus:1}]) {
+    for(const fault of [{delayMs:3000},{bodyDelayMs:3000},{bodyReadStatus:1},{}]) {
       const opts={request:{method:'POST',path:'/',body},secrets:{KEY:'fixture-key',SECRET:'fixture-secret'},secretStore:'app_secrets',
         clockUnixSeconds:1369353600,allowAbortedResponse:true,fixtures:{
           [kind==='forward'?origin+'/upload':origin+'/body-fixture/image']:{status:200,headers:[['content-length','6']],body,chunkBytes:2,...fault}}};
       const a=execute(traced,opts),b=execute(control,opts);assert.deepEqual(semantics(a),semantics(b));
-      assert(a.instance.exports.mem9_sweeps()>0);if(Object.keys(fault).length===0)assert.deepEqual(a.response.bodyBytes,body);cases++;
+      assert(a.instance.exports.mem9_sweeps()>0);if(Object.keys(fault).length===0) {
+        assert.deepEqual(a.response.bodyBytes,body);
+        assert.deepEqual(a.transportResources,{pendingRequests:0,outboundRequests:0});
+      }
+      cases++;
       if(kind==='s3'&&Object.keys(fault).length===0) {
         opts.request.path='/discard';opts.fixtures[origin+'/body-fixture/image'].bodyDelayMs=3000;
         const r=execute(traced,opts);assert.deepEqual(semantics(r),semantics(execute(control,opts)));assert.equal(r.response.body,'discarded');

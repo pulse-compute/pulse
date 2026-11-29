@@ -1,4 +1,5 @@
 'use strict';
+const { uploadConfigured } = require('./incoming-body.js');
 
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
@@ -103,10 +104,10 @@ async function nodeRequestToWebRequest(request, options = {}) {
   const init = { method, headers };
   const packageBindings = options.packageBindings || options.bindings?.packages;
   const capturePackages = packageBindings && Object.keys(packageBindings).length > 0;
-  if (capturePackages && (options.bodyForwarding || options.bodyTransform)) throw new TypeError('Package snapshots cannot consume opaque bodies.');
+  if (capturePackages && (options.bodyForwarding || options.bodyTransform || uploadConfigured(options))) throw new TypeError('Package snapshots cannot consume opaque bodies.');
   let capturedBody = new Uint8Array();
   if (bodyAllowed(method) || capturePackages) {
-    if (options.bodyForwarding || options.bodyTransform) {
+    if (options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) {
       init.body = require('./incoming-body.js').nodeIncomingStream(request);
       init.duplex = 'half';
     } else {
@@ -182,7 +183,12 @@ async function writeWebResponseToNode(response, nodeResponse, options = {}) {
     nodeResponse.end(body);
     return response;
   } catch (error) {
-    if (response.body && !response.body.locked) void response.body.cancel(error).catch(() => {});
+    if (response.body && !response.body.locked) {
+      try {
+        const cancel = () => response.body.cancel(error);
+        Promise.resolve(options.executionObserver ? options.executionObserver.cleanup('body', cancel) : cancel()).catch(() => {});
+      } catch (_) { /* preserve response failure */ }
+    }
     // Preserve the deadline diagnostic instead of pipeline's generic AbortError.
     check();
     throw error;
@@ -212,20 +218,23 @@ function createNodeJavascriptHandler(application, options = {}) {
         maxKvValueDepth: options.maxKvValueDepth,
         maxKvValueEntries: options.maxKvValueEntries
       });
-  return async function pulseNodeJavascriptHandler(request, response, requestSignal) {
+  return async function pulseNodeJavascriptHandler(request, response, requestSignal, executionObserver = options.executionObserver) {
     const connection = new AbortController();
     const aborted = () => connection.abort(new Error('Node request disconnected.'));
     const closed = () => { if (!response.writableFinished) aborted(); };
     request.once('aborted', aborted); response.once?.('close', closed);
     const signal = AbortSignal.any([options.signal, requestSignal, connection.signal].filter(Boolean));
     const budget = runtimeHost.createRequestBudget({ ...options, signal });
+    const cancelled = () => executionObserver?.cancel(budget.signal.reason?.code === 'PULSE_REQUEST_DEADLINE_EXCEEDED' ? 'deadline' : 'cancelled');
+    budget.signal.addEventListener('abort', cancelled, { once: true });
+    if (budget.signal.aborted) cancelled();
     let incomingBody, adapted, outputExecution;
     try {
       budget.check();
       adapted = await budget.race(nodeRequestToWebRequest(request, { ...options, signal: budget.signal }));
-      if ((options.bodyForwarding || options.bodyTransform) && bodyAllowed(adapted.method)) response.setHeader('connection', 'close');
+      if ((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && bodyAllowed(adapted.method)) response.setHeader('connection', 'close');
       incomingBody = require('./incoming-body.js').createIncomingBody(adapted.request, {
-        ...options, signal: budget.signal, responseWriterOwnsCompletion: true
+        ...options, requestHeaders: adapted.headerPairs, signal: budget.signal, responseWriterOwnsCompletion: true
       });
       const requestContext = Object.freeze({
         request,
@@ -260,8 +269,9 @@ function createNodeJavascriptHandler(application, options = {}) {
         ? runtimeHost.normalizeApplication(options.getApplication())
         : normalizedApplication;
       outputExecution = require('../runtime/generated-output.js').createGeneratedOutput(response, { ...options, requestBudget: budget, requestMethod: adapted.method });
+      executionObserver?.phase('executionMs');
       const webResponse = await executeNodeJavascriptApplication(activeApplication, adapted.request, {
-        outputExecution,
+        outputExecution, executionObserver,
         packageBindings: options.packageBindings || options.bindings?.packages,
         packageArtifacts: await resolve(options.packageArtifacts),
         packageHttp: adapted.packageCapture?.options.packageHttp,
@@ -279,6 +289,7 @@ function createNodeJavascriptHandler(application, options = {}) {
         fetchImplementation: options.fetchImplementation,
         s3: options.s3 || options.bindings && options.bindings.s3,
         s3FetchImplementation: options.s3FetchImplementation,
+        liveFetch: options.liveFetch,
         assetsLookup: options.assetsLookup,
         gripBroadcast: options.gripBroadcast,
         jwtCaptureWallClock: options.jwtCaptureWallClock,
@@ -304,12 +315,13 @@ function createNodeJavascriptHandler(application, options = {}) {
         onEffectObservation: options.onEffectObservation,
         onEffectSummary: options.onEffectSummary
       });
+      executionObserver?.phase('responseMs');
       if (incomingBody?.failure) throw incomingBody.failure;
       if (outputExecution?.started) await outputExecution.finish();
       else await writeWebResponseToNode(webResponse, response, {
-        requestMethod: adapted.method,
+        requestMethod: adapted.method, executionObserver,
         signal: incomingBody?.responseSignal || budget.signal, requestBudget: budget,
-        closeConnection: Boolean((options.bodyForwarding || options.bodyTransform) && bodyAllowed(adapted.method))
+        closeConnection: Boolean((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && bodyAllowed(adapted.method))
       });
       if (typeof options.onRequest === 'function') {
         options.onRequest(Object.freeze({
@@ -322,10 +334,14 @@ function createNodeJavascriptHandler(application, options = {}) {
       }
       return webResponse;
     } finally {
-      adapted?.packageCapture?.close();
+      budget.signal.removeEventListener('abort', cancelled);
+      if (adapted?.packageCapture) {
+        if (executionObserver) executionObserver.cleanup('capture', () => adapted.packageCapture.close());
+        else adapted.packageCapture.close();
+      }
       outputExecution?.dispose();
-      await incomingBody?.close();
-      if ((options.bodyForwarding || options.bodyTransform) && !incomingBody && adapted?.request.body && !adapted.request.body.locked) {
+      if (incomingBody) await (executionObserver ? executionObserver.cleanup('body', () => incomingBody.close()) : incomingBody.close());
+      if ((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && !incomingBody && adapted?.request.body && !adapted.request.body.locked) {
         void adapted.request.body.cancel().catch(() => {});
       }
       request.removeListener('aborted', aborted); response.removeListener?.('close', closed);

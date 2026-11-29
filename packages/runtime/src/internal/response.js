@@ -181,9 +181,9 @@ function claimFetchResponse(data, mode) {
   data.ownershipMode = mode;
 }
 
-function retainFetchResponseForBudget(response, budget, onRelease) {
+function retainFetchResponseForBudget(response, budget, onRelease, executionObserver) {
   if (!(response instanceof Response) || !response.body) return;
-  const remove = budget?.onAbort(() => cancelResponseBody(response, budget.signal.reason));
+  const remove = budget?.onAbort(() => cancelResponseBody(response, budget.signal.reason, executionObserver));
   let registrations = FETCH_RESPONSE_CANCELLATIONS.get(response);
   if (!registrations) {
     registrations = new Set();
@@ -211,6 +211,7 @@ function readerForFetchData(data, options = {}) {
     maxBytes: options.maxBodyBytes === undefined ? data.maxBodyBytes : options.maxBodyBytes,
     forceStructured: true,
     signal: options.signal || data.signal,
+    executionObserver: options.executionObserver || data.executionObserver,
     onTransportEnd: options.onTransportEnd,
     onTransportFailure: options.onTransportFailure,
     onReadSettled: () => {
@@ -258,6 +259,7 @@ function wrapStructuredResponse(response, options = {}) {
     bodyReader: undefined,
     maxBodyBytes: options.maxBodyBytes === undefined ? DEFAULT_STRUCTURED_BODY_BYTES : options.maxBodyBytes,
     signal: options.signal,
+    executionObserver: options.executionObserver,
     ownershipMode: undefined,
     schemaProjectionCache: new Map()
   };
@@ -291,7 +293,7 @@ function wrapStructuredResponse(response, options = {}) {
   }, data);
 }
 
-function createOpaqueFetchResponse({ status, headers, bodyHandle, response, maxBodyBytes, signal } = {}) {
+function createOpaqueFetchResponse({ status, headers, bodyHandle, response, maxBodyBytes, signal, executionObserver } = {}) {
   const actualStatus = status === undefined
     ? (response instanceof Response ? response.status : 200)
     : status;
@@ -304,7 +306,7 @@ function createOpaqueFetchResponse({ status, headers, bodyHandle, response, maxB
     bodyHandle: handle,
     bodyReader: undefined,
     maxBodyBytes: maxBodyBytes === undefined ? DEFAULT_STRUCTURED_BODY_BYTES : maxBodyBytes,
-    signal,
+    signal, executionObserver,
     statusOverride: status !== undefined,
     ownershipMode: undefined,
     schemaProjectionCache: new Map()
@@ -338,7 +340,8 @@ function normalizeFetchResponse(value, options = {}) {
   return createOpaqueFetchResponse({
     response: value,
     maxBodyBytes: options.maxBodyBytes,
-    signal: options.signal
+    signal: options.signal,
+    executionObserver: options.executionObserver
   });
 }
 
@@ -379,11 +382,14 @@ function projectFetchResponse(value, projection, schemaId, options = {}) {
   );
 }
 
-function cancelResponseBody(response, reason) {
+function cancelResponseBody(response, reason, executionObserver) {
   if (!(response instanceof Response) || !response.body || response.body.locked) return;
   // A provider's cancellation callback may reject or never settle. Cleanup must
   // observe rejection without delaying request completion or decoding the body.
-  try { void response.body.cancel(reason).catch(() => {}); } catch (_) { /* best effort */ }
+  try {
+    const cancel = () => response.body.cancel(reason);
+    Promise.resolve(executionObserver ? executionObserver.cleanup('body', cancel) : cancel()).catch(() => {});
+  } catch (_) { /* best effort; an installed observer records failure */ }
 }
 
 async function fetchResponseToResponse(value, requestMethod = 'GET') {
@@ -397,7 +403,7 @@ async function fetchResponseToResponse(value, requestMethod = 'GET') {
     if (bodyAllowed && !statusChanged) {
       return rememberResponseMetadata(data.response, headers, value.bodyClass);
     }
-    if (!bodyAllowed) cancelResponseBody(data.response);
+    if (!bodyAllowed) cancelResponseBody(data.response, undefined, data.executionObserver);
     return rememberResponseMetadata(
       new Response(bodyAllowed ? data.response.body : null, {
         status: value.status,

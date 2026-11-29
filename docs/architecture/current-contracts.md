@@ -812,6 +812,31 @@ Production qualification remains open. Applications must handle a continuing
 chain at the cap as incomplete rather than conclude that the searched value is
 absent.
 
+### Managed-host production observation and cleanup
+
+The Node production launcher owns a bounded metadata-only observation sink and
+fixed-size lifetime accounting, exposed through its existing `/server` export.
+Native invocation and JavaScript effect execution accept an internal trusted
+`executionObserver` seam: `effect(kind, work)`, `cleanup(kind, work)` and
+`kvOutcome(observation)`. It is host state, never a guest callback or an effect
+capability. Conditional KV accounts for the actual prepared operation's lifetime,
+including work outliving its timeout/cancellation race. Observations do not claim
+rollback or confirmed remote acceptance after an uncertain write.
+
+Response completion and cleanup settlement are distinct. HTTP Native disposal and
+body cancellation remain asynchronous, with failures observed and the original
+execution outcome preserved. Existing event and JavaScript disposal semantics
+remain unchanged. The Node launcher retains admission ownership while observed
+provider work or cleanup is pending, including across forced close and restart;
+it releases ownership only after handler completion and settlement. Shutdown has
+a finite drain deadline and reports unresolved counts rather than erasing them.
+A stuck provider may reduce availability until process recovery; it cannot reopen
+invalidated guest delivery authority. Observer errors cannot alter request results,
+and one pending observer promise causes drops rather than a delivery backlog.
+See [Node production observation](../guides/deploying-node.md#production-observation-and-cleanup-ownership)
+for the supported records, timing interpretation, bounds and generated-Fastly
+boundary. Existing internal execution traces retain their own semantics.
+
 ### Shared lifecycle planning and driver sites (P02/P03/P09A)
 
 The contracts package owns internal `executionLifecycle`, optional `httpLifecycle`
@@ -2662,7 +2687,7 @@ paths; the host copies the result before release. Native also checks guest memor
 No target probes or falls back to a different realization.
 
 The supported-extension `@pulse-compute/s3` package owns `head`, `getText`, `getBody`,
-`putText`, `list` and `delete`, literal binding authority, runtime key/text/list-option
+`putText`, `putBody`, `list` and `delete`, literal binding authority, runtime key/text/list-option
 lowering, literal PUT/body options, SigV4 composition
 and bounded results. Node and Fastly own fixed endpoint/bucket/region mappings,
 credential lookup, deadlines and transport. Fastly requires a static backend.
@@ -2670,7 +2695,11 @@ Reads and writes bypass cache, disable decompression and redirects, preserve
 exact bytes and do not retry. PUT distinguishes pre-dispatch failure and
 complete rejection (`not-stored`) from unconfirmed dispatched writes (`unknown`).
 Only a complete 200 acknowledgement with a bounded empty body yields `stored`;
-its digest describes sent bytes, not durability. Request cancellation retains
+`putText` includes the sent-byte digest. Current-source `putBody` exclusively
+claims the inline incoming body, requires binding opt-in via `maxUploadBytes`,
+and signs one length-framed PUT with `UNSIGNED-PAYLOAD`. Success carries the
+measured length and optional opaque ETag. Installed and hosted upload
+qualification remain release gates. Request cancellation retains
 existing lifecycle behavior and does not fabricate a typed S3 outcome. Fastly
 pending requests lack a cancel ABI; invocation termination owns their release.
 
@@ -2948,16 +2977,38 @@ Fastly JavaScript remains blocked by raw-header limitations.
 `createNodeLauncher` admits only an explicitly selected Node Native or JavaScript
 `pulse build` directory and bounded, host-owned configuration. Native startup
 checks plan/Wasm/package identity and ABI, then executes exact Wasm per request.
+Schema preflight codecs are generated once from the admitted Native plan and
+owned by that launcher across requests and restarts. Separate launchers do not
+share a codec cache. Guest instances, memory, Native codec bridges and request
+state remain invocation-owned.
 JavaScript loads the packaged application and codecs; neither target recompiles
 or reads development configuration at startup. Builds are trusted executable
 inputs, not a sandbox or an authenticity signature.
 
 The launcher owns readiness, connection/concurrency admission, request budgets,
-bounded drain and restart of the same immutable build. Request cancellation
+bounded drain and restart of the same immutable build. Optional host-owned
+admission partitions reserve fixed request-owner limits whose sum equals the
+global concurrency limit. Bounded static method/path-prefix rules select a
+partition using the request adapter's canonical pathname before body admission
+or application work. Longest segment prefix wins, then method specificity;
+unmatched requests use the configured default. There is no borrowing or queue.
+Capacity exhaustion returns 503, and readiness remains outside application
+admission. The default remains one shared pool. Outstanding effects and cleanup
+retain their original partition across completion, cancellation and restart;
+late registration restores that attribution. Status exposes per-partition
+capacity, rejection counts and outstanding-work ages; request observations
+carry only the configured partition name. Connections and CPU remain shared,
+and route assignment grants no authorization. Request cancellation
 remains with the existing runtime budget and provider adapters. Shutdown revokes
 request authority and destroys sockets at the configured deadline; it does not
 promise CPU preemption or rollback. It installs no process handlers and exits no
 process. Deployment owners wire signals and retain supervisor/release authority.
+Production observation status includes the oldest still-owned request age from
+original admission and oldest unsettled effect/cleanup ages from their starts.
+These monotonic millisecond snapshots return null for empty categories and
+preserve outstanding work across generations. Age tracking retains only live
+ownership timestamps, independently of observer delivery, and changes no
+admission, cancellation, settlement or recovery policy.
 Reference KV resets for each host generation and is not durable production KV.
 The core finite-response contract is separate from stream/blob launcher extensions.
 See [Node build and execution](../guides/deploying-node.md) for defaults and limits.

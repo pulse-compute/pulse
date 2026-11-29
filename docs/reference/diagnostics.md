@@ -273,7 +273,7 @@ A discriminated event test case is missing or violates the canonical bounded eve
 | [`PULSE_PACKAGE_BINDING_OWNERSHIP_AMBIGUOUS`](#pulse-package-binding-ownership-ambiguous) | A project binding or re-export resolves to more than one package-owned symbol. | `3` |
 | [`PULSE_PACKAGE_CONTRACT_NOT_RECOGNIZED`](#pulse-package-contract-not-recognized) | The graph selected a trusted package contract that the package recognizer did not recover from its owning source module. | `3` |
 | [`PULSE_REQUEST_FORWARDING_UNAVAILABLE`](#pulse-request-forwarding-unavailable) | Incoming forwarding is not enabled on this target. | `3` |
-| [`PULSE_REQUEST_FORWARDING_FORM_UNSUPPORTED`](#pulse-request-forwarding-form-unsupported) | The incoming body marker appears outside its supported inline POST position. | `3` |
+| [`PULSE_REQUEST_FORWARDING_FORM_UNSUPPORTED`](#pulse-request-forwarding-form-unsupported) | The incoming body marker appears outside an admitted upload or forwarding call. | `3` |
 
 <a id="pulse-host-extension-invalid"></a>
 ### `PULSE_HOST_EXTENSION_INVALID` — Host Extension Invalid
@@ -1021,7 +1021,7 @@ Incoming forwarding is not enabled on this target.
 <a id="pulse-request-forwarding-form-unsupported"></a>
 ### `PULSE_REQUEST_FORWARDING_FORM_UNSUPPORTED` — Request Forwarding Form Unsupported
 
-The incoming body marker appears outside its supported inline POST position.
+The incoming body marker appears outside an admitted upload or forwarding call.
 
 - **Category:** `compile`
 - **CLI exit class:** `3`
@@ -1031,7 +1031,7 @@ The incoming body marker appears outside its supported inline POST position.
 
 **Remediation**
 
-1. Use body: ctx.req.body() directly in a literal outbound POST fetch.
+1. Use ctx.req.body() inline in a directly awaited s3.putBody call or as the body of a literal outbound POST fetch.
 
 ## Runtime diagnostics
 

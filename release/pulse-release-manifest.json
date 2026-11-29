@@ -336,7 +336,7 @@
       "entryPoints": [
         "@pulse-compute/s3"
       ],
-      "stability": "The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list and single-key delete; these additions are not in the published beta.11 artifacts. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate."
+      "stability": "The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list, single-key delete and incoming binary putBody on these three targets. Upload requires maxUploadBytes. Installed acceptance and hosted upload limits remain RC gates. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate."
     },
     {
       "dir": "wasm/packages/build-support",

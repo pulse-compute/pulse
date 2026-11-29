@@ -24,6 +24,15 @@ function createIncomingBodyOwnership(transport) {
       if (state !== 'available' && state !== 'structured') throw owner.fail(conflict());
       state = 'structured';
     },
+    claimUpload(value) {
+      if (owners.get(value) !== owner || state !== 'available' || !transport.uploadInput) throw owner.fail(conflict());
+      state = 'upload-reserved';
+    },
+    takeUpload() {
+      if (state !== 'upload-reserved') throw owner.fail(conflict());
+      state = 'uploading';
+      return transport.uploadInput();
+    },
     claim(value, init) {
       if (owners.get(value) !== owner || state !== 'available') throw owner.fail(conflict());
       transport.validate(init);

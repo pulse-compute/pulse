@@ -6,6 +6,10 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## 1.0.0-rc.1 — Release Candidate (2026-11-26)
 
+- Add public incoming binary uploads through `s3.putBody` on Node JavaScript,
+  Node Native and Fastly Native. Each upload requires a binding byte cap.
+  A missing acknowledgement after dispatch leaves the write outcome unknown.
+- Repair Fastly Native host handle ownership and add resource-lifetime checks.
 - Add bounded secret-backed HMAC text verification and repair Native guest
   composition for JWT with HMAC, digest, S3 and independently registered schemas.
 - Close Fastly host-backed asset bodies after reads and preserve Native asset

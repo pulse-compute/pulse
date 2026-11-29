@@ -16,9 +16,9 @@ function normalizeBodyForwarding(value, maxDurationMs) {
 }
 
 // One retained host chunk, one pending read, no whole-body accumulation. The
-// host chunk contract is checked before retaining it; slices are copied so a
-// small outgoing chunk cannot keep an oversized backing allocation alive.
-function boundedBody(source, maxBytes, signal, observe, onClose) {
+// Forwarding checks the host chunk bound. Upload can borrow an existing Web
+// Request chunk. Both paths copy only a bounded slice into the outgoing queue.
+function boundedBody(source, maxBytes, signal, observe, onClose, allowBorrowedChunks = false) {
   let reader, controller, pending, failure, offset = 0, ended = false, stopped = false;
   const metrics = { bytes: 0, maxSourceChunkBytes: 0, maxChunkBytes: 0, maxQueuedBytes: 0 };
   const release = () => { try { reader?.releaseLock(); } catch (_) {} };
@@ -45,8 +45,8 @@ function boundedBody(source, maxBytes, signal, observe, onClose) {
           if (stopped) return;
           signal?.throwIfAborted();
           if (next.done) { ended = true; value.close(); release(); signal?.removeEventListener('abort', abort); onClose?.(); return; }
-          if (!(next.value instanceof Uint8Array) || next.value.byteLength > QUEUE_BYTES
-            || next.value.buffer.byteLength > QUEUE_BYTES) {
+          if (!(next.value instanceof Uint8Array) || (!allowBorrowedChunks &&
+            (next.value.byteLength > QUEUE_BYTES || next.value.buffer.byteLength > QUEUE_BYTES))) {
             throw error('PULSE_REQUEST_FORWARDING_CHUNK_INVALID', 'Provider body chunks and their backing allocations must not exceed 65536 bytes.');
           }
           metrics.bytes += next.value.byteLength;
@@ -70,10 +70,15 @@ function boundedBody(source, maxBytes, signal, observe, onClose) {
   return { stream, stop, metrics, get failure() { return failure; } };
 }
 
+function uploadConfigured(options) {
+  return Object.values(options.s3 || options.bindings?.s3 || {}).some(binding => binding.maxUploadBytes !== undefined);
+}
+
 function createIncomingBody(request, options) {
   if (options.bodyTransform !== undefined) return require('../runtime/body-transform.js').createTransformInput(request, options);
   const policy = normalizeBodyForwarding(options.bodyForwarding, options.maxDurationMs);
-  if (!policy) return undefined;
+  const uploadEnabled = uploadConfigured(options);
+  if (!policy && !uploadEnabled) return undefined;
   let upload, timeoutMs, timer, responseSignal, responseTransferred = false;
   const clearTimer = () => { if (timer !== undefined) clearTimeout(timer); timer = undefined; };
   function validate() {
@@ -83,10 +88,12 @@ function createIncomingBody(request, options) {
     }
     if (length !== null && Number(length) > policy.maxBytes) throw error('PULSE_REQUEST_BODY_TOO_LARGE', 'Incoming body exceeds the configured transfer limit.');
   }
-  validate();
+  if (policy && !uploadEnabled) validate();
   return host.createIncomingBodyOwnership({
     get responseSignal() { return responseSignal; },
+    ...(uploadEnabled ? { uploadInput: () => ({ body: request.body, headers: options.requestHeaders || [...request.headers] }) } : {}),
     validate(init) {
+      if (!policy) throw error('PULSE_REQUEST_FORWARDING_UNAVAILABLE', 'No forwarding policy configured.');
       validate();
       if (init.method !== 'POST') throw error('PULSE_FETCH_BODY_METHOD_UNSUPPORTED', 'Incoming forwarding requires an outbound POST.');
       for (const [name] of init.headers) if (/^(host|content-length|transfer-encoding|connection|keep-alive|te|trailer|upgrade|proxy-connection)$/i.test(name)) {
@@ -160,4 +167,4 @@ function nodeIncomingStream(request) {
   }, { highWaterMark: 0 });
 }
 
-module.exports = { normalizeBodyForwarding, boundedBody, createIncomingBody, nodeIncomingStream };
+module.exports = { uploadConfigured, normalizeBodyForwarding, boundedBody, createIncomingBody, nodeIncomingStream };

@@ -1,0 +1,45 @@
+
+[pulsewasm:unit] node-launcher
+[pulsewasm] NODE-01 public Node launcher, budgets, readiness, drain and restart (timeout 180.00s)
+ok - production observation: delayed/rejected disposal, body ownership, primary failure, conditional uncertainty, bounded observer delivery
+Error: Command failed: /tmp/pulse-proof-tools/node_modules/node/bin/node /tmp/pulse-suite-task-node-launcher-nGokQ5/pulse-node01-local-4dMWfI/node_modules/@pulse-compute/cli/bin/pulse.js build --profile native --json
+{
+  "status": "error",
+  "version": "1.0.0-beta.11",
+  "error": {
+    "name": "CanonicalNativeCompileError",
+    "code": "PULSE_CANONICAL_NATIVE_COMPILE_FAILED",
+    "title": "Canonical Native Compile Failed",
+    "summary": "The provider-neutral native plan could not be compiled into Pulse-owned WebAssembly.",
+    "category": "toolchain",
+    "message": "The lockfile-pinned json-as transform was not found for Native schema codec compilation.",
+    "remediation": [
+      "Restore the lockfile-pinned AssemblyScript dependency and rerun `pulse doctor`.",
+      "Retain the generated diagnostic detail if AssemblyScript rejects valid Pulse output."
+    ],
+    "stability": "preview-stable",
+    "scope": "public",
+    "docs": "https://pulsecompute.io/v1.0.0-beta.11/reference/diagnostics/#pulse-canonical-native-compile-failed",
+    "detail": {
+      "cwd": "/tmp/pulse-suite-task-node-launcher-nGokQ5/pulse-node01-local-4dMWfI",
+      "package": "json-as",
+      "version": "1.5.0",
+      "cause": "Cannot find module 'json-as'\nRequire stack:\n- /workspace/scratch/355e6994d484/pulse-saturation/wasm/packages/compiler/src/canonical-native-compiler.js\n- /workspace/scratch/355e6994d484/pulse-saturation/wasm/packages/cli/src/project-execution.js\n- /workspace/scratch/355e6994d484/pulse-saturation/wasm/packages/cli/src/internal/command-executor.js\n- /workspace/scratch/355e6994d484/pulse-saturation/wasm/packages/cli/src/workflow.js\n- /workspace/scratch/355e6994d484/pulse-saturation/wasm/packages/cli/bin/pulse.js"
+    }
+  }
+}
+
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at ChildProcess.exithandler (node:child_process:417:12)
+    at ChildProcess.emit (node:events:509:28)
+    at maybeClose (node:internal/child_process:1124:16)
+    at ChildProcess._handle.onexit (node:internal/child_process:306:5)
+Error: NODE-01 fixture failed: 1
+    at main (/workspace/scratch/355e6994d484/pulse-saturation/wasm/test/runtime/assert-node-launcher.cjs:29:30)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[pulsewasm] node-launcher: failed in 4.70s
+
+[pulsewasm] test summary
+  failed         4.70s  node-launcher
+  total        4.72s

@@ -5,7 +5,7 @@
 > **Audience:** Applications using bounded S3 reads, writes, single-key deletion and paginated listing through Pulse effects.<br>
 > **Install directly:** Yes, when an application uses S3 object operations.<br>
 > **Supported entry points:** `@pulse-compute/s3`<br>
-> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list and single-key delete; these additions are not in the published beta.11 artifacts. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
+> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list, single-key delete and incoming binary putBody on these three targets. Upload requires maxUploadBytes. Installed acceptance and hosted upload limits remain RC gates. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
 > **npm:** [`@pulse-compute/s3`](https://www.npmjs.com/package/@pulse-compute/s3)<br>
 > **Canonical documentation:** [Package guide](https://pulsecompute.io/v1.0.0-rc.1/packages/s3/)
 >
@@ -22,6 +22,30 @@ DELETE distinguishes acknowledged deletion, definite rejection and unknown
 outcomes. These two additions are unreleased source changes, not beta.11 npm
 features; see the package guide for bounds and versioning semantics.
 
+## Incoming binary upload
+
+After authorizing the caller for the key, directly await the inline body marker.
+
+```ts
+const result = await s3.putBody(ctx, 'objects', key, ctx.req.body())
+```
+
+The binding selects one HTTPS origin and an explicit byte cap. A single SigV4
+PUT uses `UNSIGNED-PAYLOAD`, a signed Content-Length and a signed content type
+(default `application/octet-stream`). Supply one decimal Content-Length. The
+provider checks the cap before reading, meters the stream through EOF and waits
+for an empty 200 acknowledgement. A successful `S3PutBodyResult` carries
+`status: 'stored'`, the measured byte length and an optional opaque ETag.
+A definite rejection returns `not-stored`. After `unknown`, or after losing the
+response, reconcile the exact key and expected object identity before deciding
+whether to submit fresh input. The provider makes one attempt.
+
+Node JavaScript, Node Native and Fastly Native implement the source operation.
+Native upload applications use the existing exclusive-body execution mode. Build
+structured request-body readers and other opaque input transports separately. Installed
+acceptance and hosted size/concurrency qualification remain separate RC gates.
+The 32 MiB configuration ceiling is the upper bound for qualification.
+
 Providers own fixed HTTPS origin, bucket, region, named credential references,
 deadline and transport. Fastly additionally requires a named static backend.
 Crypto selection must include `SHA-256` and `HMAC-SHA256`. Crypto owns the
@@ -36,6 +60,7 @@ Put mappings under `<profile>.node.bindings.s3` or
 | `bucket`, `region` | Explicit bucket and signing region |
 | `accessKeyIdSecret`, `secretAccessKeySecret` | Named provider secret references |
 | `sessionTokenSecret` | Optional named session-token reference |
+| `maxUploadBytes` | Optional integer from 1 to 33554432. Omission disables incoming upload. |
 | `maxTextBytes` | 1–2097152; default 32768 |
 | `timeoutMs` | 1–30000; default 10000 |
 | `backend` | Fastly-only named static backend |

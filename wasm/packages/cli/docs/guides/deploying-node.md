@@ -75,9 +75,12 @@ records the Node Native target, compiler identity, imports/exports,
 optimization profile, provider requirements, and artifact hashes.
 
 The production launcher loads the build manifest, verifies the plan, Wasm and
-package artifact hashes, and validates the Native ABI before readiness. Each
-request executes the built Wasm; it never loads `canonical-handler.cjs` or
-falls back to JavaScript.
+package artifact hashes, and validates the Native ABI before readiness. It generates
+schema preflight codecs once per loaded build and reuses them across requests and
+launcher restarts. Codec ownership stays with that launcher; separate builds do
+not share a global cache. Each request still owns a fresh Wasm instance, memory,
+Native codec bridge and effect lifecycle. It never loads `canonical-handler.cjs`
+or falls back to JavaScript.
 
 ## Node JavaScript candidate
 
@@ -198,6 +201,167 @@ remain separate launcher extensions. Unsupported launcher options fail closed.
 The HTTP host preserves existing opaque responses without implicit text decoding.
 No event transport, TLS termination, automatic environment loading, hot reload,
 or durable KV backend is added by this launcher.
+
+## Fixed admission partitions
+
+Both Node targets accept optional host-owned admission partitions. Reserve
+capacity for foreground and worker routes without changing the application:
+
+```js
+const launcher = createNodeLauncher({
+  target: 'native', buildDir: '/srv/app/dist',
+  maxConcurrentRequests: 8,
+  admission: {
+    partitions: { foreground: 6, worker: 2 },
+    defaultPartition: 'foreground',
+    routes: [{ partition: 'worker', pathPrefix: '/worker' }],
+  },
+});
+```
+
+Each partition reserves a fixed number of request owners. Limits must sum to
+`maxConcurrentRequests`; the global ceiling still applies. There is no borrowing
+or admission queue. A full partition returns 503 before reading the request body
+or invoking application/provider work, even when another partition has room.
+Without `admission`, the existing shared pool and observation shape remain.
+
+Rules match the canonical URL pathname used by the request adapter, excluding
+the query string. A prefix matches itself and descendants at a slash boundary:
+`/worker` matches `/worker/jobs`, but not `/workers`. The longest matching prefix
+wins. An optional `method` restricts a rule to that exact uppercase method and
+wins a tie against a rule for all methods. Unmatched requests use
+`defaultPartition`. Headers and query parameters do not select a partition.
+The reserved GET/HEAD readiness endpoint bypasses application admission and
+still reports initialization, not free capacity. Invalid request URLs return 400.
+
+Configuration is copied and frozen at launcher creation. It accepts 1–32 named
+partitions, each with a positive integer limit, and at most 128 rules. Names
+match `[a-z][a-z0-9-]{0,31}`. Prefixes are canonical absolute URL paths of at most
+256 characters, with no query, fragment or trailing slash except `/`. Explicit
+methods contain 1–32 uppercase letters. Unknown partitions, duplicate
+method/prefix rules, accessor properties and sparse rule arrays fail validation.
+
+Outstanding effects and cleanup keep their original partition's slot after
+HTTP completion, cancellation, forced close and restart. Late registration
+reestablishes ownership in that same partition. Settlement releases the slot;
+restarting does not transfer or forgive retained work.
+
+`status().observation.partitions` exposes a frozen entry per configured name:
+`maxConcurrentRequests`, `ownedRequests`, `availableRequests`,
+`peakOwnedRequests`, `requestsStarted`, `admissionRejected`,
+`oldestOwnedRequestAgeMs`, and effect/cleanup counters with
+`oldestPendingAgeMs`. Available capacity accounts for the global ceiling and
+is a snapshot, not an admission reservation. Request observation records and
+capacity rejections carry the configured `partition` name; unclassified drain
+and invalid-request records do not. No request URL or payload enters these records.
+
+Partitions isolate request-owner capacity. Connections, socket queues, process
+memory and synchronous CPU remain shared. A connection flood or blocking handler
+can still delay every partition. Route assignment is not authorization; enforce
+worker access through the application's existing authentication and ingress
+policy. Tune `maxConnections` and process limits separately.
+
+## Production observation and cleanup ownership
+
+The launcher accepts an optional `onObservation(record)` host callback and
+`maxObservationsPerRequest` (0–4096, default 64). Records use
+`pulse.node-observation.v1`. A request-completed summary carries a launcher-local
+request ID, host generation, target, status (null when headers were never sent),
+terminal outcome, monotonic elapsed time, phase durations, and effect/cleanup
+counters. Request IDs and generations correlate late work without accepting an
+inbound identifier. Records omit URLs, headers, bodies, store keys, namespace and
+binding names, credentials, application values and exception text.
+
+```js
+const launcher = createNodeLauncher({
+  target: 'native', buildDir: '/srv/app/dist',
+  maxObservationsPerRequest: 0, // summaries only; accounting remains enabled
+  onObservation(record) {
+    if (record.type === 'request-completed') {
+      metrics.recordDuration(record.durationMs);
+      metrics.recordPendingCleanup(record.cleanup.pending);
+    }
+  },
+});
+```
+
+`metrics` above is the deployment owner's bounded, nonblocking metrics sink.
+Callbacks are trusted host code and must return quickly. Exceptions are isolated
+and counted. A returned promise is never awaited by request execution; while one
+observer promise is outstanding, subsequent records are dropped. There is no
+observer queue. The launcher cannot preempt blocking synchronous callback code.
+
+Effect/cleanup start and settlement records are capped per request; the cap
+includes late work. A zero cap selects summaries only. Summaries, admission
+rejections and drain results are outside that per-request cap but obey the same
+single-outstanding-observer rule. `status().observation.observationsDropped`
+counts suppressed records, and `observerErrors` counts callback failures. Status
+accounting works even when no observer is installed or delivery is dropped.
+
+`status().observation` contains fixed-size lifetime counters, active owner count,
+peak ownership, pending/settled/failed effects and cleanup, late settlements,
+request cancellation/deadlines, admission rejections, forced drains and uncertain
+writes. Counters persist across `start()` generations. A conditional mutation
+cancelled after dispatch increments `unknownWrites`; this means it may have
+committed, never that it rolled back. Cancellation does not count as provider
+settlement. A fulfilled conditional result can still represent a failed or
+unknown business operation; effect failure counters describe thrown/rejected
+provider work, not all business failures.
+
+Status also reports monotonic ages in milliseconds, sampled together when
+`status()` is called. `null` means that category has no outstanding work; zero
+is a valid age for newly started work.
+
+| Field under `status().observation` | Age starts at |
+| --- | --- |
+| `oldestOwnedRequestAgeMs` | Original admission of the oldest request still owning a capacity slot |
+| `effects.oldestPendingAgeMs` | Start of the oldest tracked effect that has not settled |
+| `cleanup.oldestPendingAgeMs` | Start of the oldest tracked cleanup operation that has not settled |
+
+Ages continue after cancellation, HTTP completion, forced drain and launcher
+restart until the corresponding ownership settles. Late cleanup can reestablish
+an older request's ownership; its request age still uses original admission,
+while its cleanup age starts when that cleanup begins. Settling the oldest work
+can decrease the reported age to that of the next pending operation. These are
+live point-in-time values, not accumulated durations, deadlines or a health
+verdict. They work without an observer and when observation records are dropped.
+
+Tracking retains one timestamp per live owner/operation, with no timers,
+completed-work history or request payloads. Admission and settlement perform
+constant work for age bookkeeping. A status snapshot examines live request owners
+and reads the earliest pending effect/cleanup; it does not scan completed work.
+Request-completed observation records keep their existing counter shape.
+
+Phase durations cover body admission, execution through response construction,
+and response delivery. Execution includes provider waits and cleanup performed
+on that path. Effect duration is the sum of observed provider-operation elapsed
+times, including overlapping operations and nested realization work; it is not
+exclusive CPU time or a value to subtract from total duration. These summaries
+do not export the runtime's existing detailed traces or change their retention.
+
+HTTP Native adapter disposal and abandoned-body cancellation remain asynchronous.
+Started cleanup is tracked through settlement, including failures and bodies
+arriving after cancellation. Native delivery tickets are still invalidated before
+cleanup. An execution failure retains priority over a cleanup failure. Existing
+JavaScript adapter disposal remains awaited; the observer does not alter that
+contract. Response completion is not a declaration that cleanup has finished.
+
+A request with outstanding provider work or cleanup continues to consume one
+`maxConcurrentRequests` slot after its HTTP handler ends. New application requests
+receive 503 when these owners exhaust global or selected-partition capacity. Readiness still reports host
+initialization, not capacity or dependency health. `close()` waits for handlers
+and tracked work until `shutdownTimeoutMs`; its result includes `pendingEffects`
+and `pendingCleanup` at that instant, and a `drain-completed` record additionally
+reports outstanding owners. Forced close revokes request authority and destroys
+sockets, but never reports unsettled work as completed. Late settlement updates
+live status under the original generation and releases its capacity slot.
+Restarting the launcher does not erase these owners. A permanently uncooperative
+provider requires the deployment owner's process recovery policy.
+
+The public integration covers Node Native and Node JavaScript. The observer seam
+in the managed host/runtime is internal; it grants no application capability or
+lifecycle callback authority. Fastly's generated Native driver has separate
+resource/lifecycle machinery and does not inherit this Node observation API.
 
 ## Deployment-owner boundary
 

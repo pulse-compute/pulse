@@ -83,6 +83,10 @@ const SHARD_DEFINITIONS = Object.freeze([
       'time-consumer',
       'clean-machine-acceptance', // installed request-deadline and HTTP-input corpora
       'node-launcher',
+      'memory-attribution-analysis',
+      'stab04-evidence-contract',
+      'node-native-setup-smoke',
+      'node-saturation-smoke',
       'application-errors',
       'application-error-boundaries',
       'entities-javascript-runtime',
@@ -223,6 +227,7 @@ const SHARD_DEFINITIONS = Object.freeze([
       's3-list-delete-contract',
       'clean-machine-acceptance', // installed S3 read/write corpora
       's3-body-read',
+      's3-public-upload',
       'jwt-signing',
       'jwt-es256-signing',
       'crypto-es256-signing',

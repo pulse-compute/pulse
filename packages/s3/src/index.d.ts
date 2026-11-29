@@ -1,5 +1,5 @@
 // Bounded S3 contract. Provider/target eligibility remains explicit.
-import type { PulseContext, PulseParallelEffect, PulsePackageResponse } from '@pulse-compute/runtime';
+import type { PulseContext, PulseEffect, PulseIncomingBody, PulseParallelEffect, PulsePackageResponse } from '@pulse-compute/runtime';
 
 export type S3ReadFailureReason =
   | 'invalid-key' | 'configuration' | 'credentials' | 'not-authorized'
@@ -36,6 +36,15 @@ export type S3PutTextResult =
       readonly httpStatus?: number }
   | { readonly status: 'unknown'; readonly reason: 'transport' | 'timeout' | 'unavailable' | 'protocol';
       readonly httpStatus?: number };
+
+export type S3PutBodyResult =
+  | { readonly status: 'stored'; readonly byteLength: number; readonly etag?: string }
+  | { readonly status: 'not-stored'; readonly reason:
+        'invalid-key' | 'invalid-length' | 'too-large' | 'configuration' |
+        'credentials' | 'not-authorized' | 'rejected' | 'throttled' |
+        'transport' | 'timeout'; readonly httpStatus?: number }
+  | { readonly status: 'unknown'; readonly reason:
+        'transport' | 'timeout' | 'unavailable' | 'protocol'; readonly httpStatus?: number };
 
 export interface S3PutTextOptions {
   readonly contentType?: string;
@@ -76,6 +85,8 @@ export declare const s3: {
   getBody(ctx: PulseContext, binding: string, key: string, options?: S3GetBodyOptions): PulseParallelEffect<PulsePackageResponse>;
   head(ctx: PulseContext, binding: string, key: string): PulseParallelEffect<S3HeadResult>;
   getText(ctx: PulseContext, binding: string, key: string): PulseParallelEffect<S3GetTextResult>;
+  putBody(ctx: PulseContext, binding: string, key: string, body: PulseIncomingBody,
+    options?: S3PutTextOptions): PulseEffect<S3PutBodyResult>;
   putText(ctx: PulseContext, binding: string, key: string, text: string,
     options?: S3PutTextOptions): PulseParallelEffect<S3PutTextResult>;
 };

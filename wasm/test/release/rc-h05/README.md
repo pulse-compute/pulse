@@ -6,14 +6,13 @@ support tiers, target eligibility and explicit `latest` npm dist-tag policy.
 The RC label does not promote experimental interfaces or promise stable 1.0
 compatibility. Publication, merge and tagging remain separate human actions.
 
-The refreshed development input is `190672552dcc74fac5559405bafdd3f5a9b5d395`
-(`latest` through #632). The original RC-H00–04 input was
-`3688fd96a5d90731a757a089ffc37011ec0bf1d1`; its passing qualification does not
-qualify the refreshed candidate. The owner requested “Finish 03” on November 28,
-2026, authorizing recovery of the interrupted merge and refresh of #616.
-The release PR targets `main`; its exact clean merge candidate owns full CI and
-`Release qualification`, including the aggregate seal and twelve separately
-required installed feature gates. That workflow retains original source, tree,
+The OR-05 development input is `c749d48189e0c99241bb2cf1f82c974252965e62`
+(`latest` through #647). The preceding RC candidate at
+`3e9b3e3e98f64a2b962917d920dd20f91ed641fb` is the preparation rollback point.
+The published fallback is `v1.0.0-beta.11`. November 29 release direction includes
+the public binary upload in RC scope. The release PR targets `main`. Its exact
+clean merge candidate owns full CI and Release qualification, including the
+aggregate seal and separately required installed feature gates. That workflow retains original source, tree,
 base/head identities and accepted package hashes. A failed, incomplete or
 untriggered gate remains a blocker. The PR is the live qualification ledger.
 
@@ -29,9 +28,14 @@ untriggered gate remains a blocker. The PR is the live qualification ledger.
   Native JWT/schema composition repairs, conditional-KV deadline hardening,
   package response declarations, compiler import-admission optimization and
   provider asset-body fixes. Preserve their existing target eligibility.
-- Keep the upload spike, OpenAPI export, new provider phase-timeout controls and
-  other deferred features outside this release scope. No experimental support
-  tier is promoted by this refresh.
+- Include the merged Native hardening, Fastly handle repair, suite ownership
+  correction and installed upload corpus. Qualify the public `s3.putBody`
+  operation on Node JavaScript, Node Native and Fastly Native. Hosted transfer
+  size, concurrency and post-timeout resource reclamation remain open.
+- Retain the package hashes from the single frozen pack for downstream installs,
+  hosted consumers and comparison with qualification output. A digest mismatch
+  requires a new candidate identity and review of affected evidence.
+- OpenAPI export and new provider phase-timeout controls remain deferred.
 
 ## Provider evidence boundary
 

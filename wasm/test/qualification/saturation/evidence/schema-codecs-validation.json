@@ -1,0 +1,76 @@
+{
+  "version": "pulse.node-build-schema-codecs-evidence.v1",
+  "status": "passed",
+  "node": "24.18.0",
+  "productionProbe": {
+    "sourceRevision": "0b38584d6f4ac2250593cf6110af7356ae4a7d84",
+    "sourceTree": "dd82b16591e3185952bedb6536bc1f955ff4318d",
+    "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "experimentalOverride": false,
+    "cycles": 18432
+  },
+  "finalCodeAndTestRevision": "c321eef6661bb66429597f962a015758d3c935fb",
+  "testedFiles": {
+    "packages/provider-node/src/server/build.js": "d8b73bce88f7a2cd161246551a5cee2dcaffaa525a25e7dc2b62331899af196a",
+    "wasm/test/qualification/saturation/run.cjs": "289a58a6fc51aafa321f603ab2064e7ee3bfb9248cdf80d6845e50e7e75e3001",
+    "wasm/test/qualification/saturation/server.cjs": "3f09de000ca7693d6faf60ba5decd0f352bf19505eaf5d47b5a80996e9e9a1d5",
+    "wasm/test/qualification/saturation/heaps.cjs": "51c89e0bc9a06a890e372db0ac9c25de82707c5a4ad2b67956467aae063991a6",
+    "wasm/test/qualification/stab03/fixture.cjs": "74b73471cc337969230ca5a87191a9650a71e502269aab3c5528417928eed563",
+    "wasm/test/runtime/node-build-schema-codecs.cjs": "517590b4e6a6da2c917ccf01e8244119574e2da717fac0f203cb9809d6021ec2",
+    "wasm/test/runtime/assert-node-launcher.cjs": "c6376e29e4b1715ca877a46c0c79dcf924532252c695bb8c987db1785b6a856c"
+  },
+  "checks": {
+    "node-launcher": {
+      "status": "passed",
+      "attempt": 5,
+      "codecBuilds": 3,
+      "preflights": 3,
+      "httpExecutions": 26,
+      "peakUpstreamRequests": 11
+    },
+    "schema-codecs": "passed",
+    "node-saturation-smoke": "passed",
+    "composed-production-retention": "passed",
+    "heap-census": "completed",
+    "typescript-workspace": "passed",
+    "docs:sync": "passed",
+    "context:build": "passed",
+    "maintainer:check": "passed on retry after context regeneration",
+    "docs:check": "passed on retry after context regeneration",
+    "documentation-release": "passed on retry after context regeneration",
+    "scope": "passed",
+    "diff-whitespace": "passed"
+  },
+  "attempts": {
+    "launcher-01": "failed: frozen export instrumentation",
+    "launcher-02": "failed: missing config scope parameter",
+    "launcher-03": "failed: fetch must initialize local",
+    "launcher-04": "failed: fixture expected 400; existing unhandled schema error policy is sanitized 500",
+    "launcher-05": "passed",
+    "initial-maintainer-and-doc-checks": "failed: stale generated context index",
+    "regenerated-maintainer-and-doc-checks": "passed"
+  },
+  "artifacts": {
+    "schema-codecs-production-report.json.gz": {
+      "sha256": "e1dc58ccf5a3f54e0bc99ee3c20492cb246ecdc94fa8d46e4767cb50006b0871",
+      "uncompressedSha256": "f599a05d7bd48bf46ff4e7cb53966ec3f2467dd468d6e45fa8db5c9624e2006d"
+    },
+    "schema-codecs-production-heap-census.json.gz": {
+      "sha256": "ec27469d11edbc11b46d8da46018ebc5cd5eb71102522f643206d83486aacd14",
+      "uncompressedSha256": "986a0b8aa5135e7334b151f851521ed091871e97dee9d76276ffb419b759eedf"
+    },
+    "schema-codecs-production-source.tar.gz": {
+      "sha256": "1fbe72aab11a24da83e3771874d4b49b4d05fb72d1160a95d43c1e0a3dd0886c"
+    },
+    "schema-codecs-validation-logs.tar.gz": {
+      "sha256": "555e2e1bde7a54e7223a10e473537b645a5b6802b0207c19134fda575df4b68e"
+    }
+  },
+  "limitations": [
+    "Source-workspace local execution; no installed/deployed claim",
+    "Historical comparison differs in generated RSA fixture, engine history and machine load",
+    "Other local validation overlapped part of the production probe",
+    "Residual heap and RSS growth remains; no leak-free or throughput claim",
+    "Broad CI checkpoints must be checked on the PR"
+  ]
+}

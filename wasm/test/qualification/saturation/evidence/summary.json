@@ -1,0 +1,606 @@
+{
+  "base": {
+    "repository": "pulse-compute/pulse",
+    "branch": "latest",
+    "commit": "35ec87eb8c3d556bb9186077c0125505d8f6a0cd",
+    "productTree": "a0b92159627143c91e2d2c3625b9d30b92040dd9"
+  },
+  "interpretation": "Completed local scenario evidence; retention findings remain descriptive, not a leak-free or deployment gate.",
+  "runs": {
+    "full": {
+      "status": "passed",
+      "sourceRevision": "b4fee11bffad5f77bdb9482e3d58d1ece94c2e13",
+      "sourceTree": "b62cb3563cb9452196b7e663df56c0a3bdeac7b8",
+      "harness": {
+        "run.cjs": "6b016b139d19a3da8900e5237dc1df7ada1dcbc549fcbc9ab8972f2eed7e7564",
+        "server.cjs": "e02ef9a17d6bad4f614028194d5b3c98fd072f46e820b023c6b6a87bc2d84e6d"
+      },
+      "composed": false,
+      "engineFlags": [],
+      "reuseCodecs": false,
+      "lanes": {
+        "native-unobserved": {
+          "requests": 9216,
+          "durationMs": 180727.783539,
+          "heapDeltaBytes": -52800,
+          "lateHeapDeltaBytes": 204736,
+          "rssDeltaBytes": 88113152,
+          "externalDeltaBytes": 65552,
+          "arrayBuffersDeltaBytes": 65552,
+          "cpuMs": 39733.076,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "native-observed": {
+          "requests": 9216,
+          "durationMs": 180559.509443,
+          "heapDeltaBytes": -14912,
+          "lateHeapDeltaBytes": 222664,
+          "rssDeltaBytes": 61521920,
+          "externalDeltaBytes": 65552,
+          "arrayBuffersDeltaBytes": 65552,
+          "cpuMs": 39665.096,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "native-idle": {
+          "requests": 0,
+          "durationMs": 180547.713169,
+          "heapDeltaBytes": 59264,
+          "lateHeapDeltaBytes": 11152,
+          "rssDeltaBytes": 131072,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 995.01,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "javascript-unobserved": {
+          "requests": 9216,
+          "durationMs": 180647.674907,
+          "heapDeltaBytes": -927224,
+          "lateHeapDeltaBytes": 153000,
+          "rssDeltaBytes": 47800320,
+          "externalDeltaBytes": 59005,
+          "arrayBuffersDeltaBytes": 65552,
+          "cpuMs": 24200.814,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "javascript-observed": {
+          "requests": 9216,
+          "durationMs": 180618.054732,
+          "heapDeltaBytes": -1091088,
+          "lateHeapDeltaBytes": 63000,
+          "rssDeltaBytes": 52178944,
+          "externalDeltaBytes": 59005,
+          "arrayBuffersDeltaBytes": 65552,
+          "cpuMs": 26267.117,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        }
+      },
+      "saturation": {
+        "native": {
+          "status": "passed",
+          "phases": [
+            {
+              "name": "saturation-and-retry-storm",
+              "offered": 128,
+              "rejected": 128,
+              "latencyMs": {
+                "count": 128,
+                "min": 3.0207500000005894,
+                "p50": 12.050099000000046,
+                "p95": 18.002980000000207,
+                "max": 18.215320000000247
+              },
+              "effectsStarted": 0,
+              "bodyBytes": 19,
+              "healthyRouteAtCapacity": "503; one shared pool; no route priority",
+              "readiness": 200
+            },
+            {
+              "name": "healthy-progress-with-seven-held",
+              "cancelReleaseMs": 3.1252269999995406,
+              "completed": 32,
+              "latencyMs": {
+                "count": 32,
+                "min": 1.9654890000001615,
+                "p50": 2.716957999999977,
+                "p95": 14.606866000000082,
+                "max": 19.450866999999562
+              }
+            },
+            {
+              "name": "clean-restart",
+              "generation": 2,
+              "close": {
+                "forced": false,
+                "abortedRequests": 0,
+                "pendingEffects": 0,
+                "pendingCleanup": 0
+              }
+            },
+            {
+              "name": "forced-restart-retains-unsettled-owners",
+              "forced": {
+                "forced": true,
+                "abortedRequests": 8,
+                "pendingEffects": 8,
+                "pendingCleanup": 0
+              },
+              "pendingBodies": 8,
+              "blockedUntilSettlement": true,
+              "final": {
+                "requestsStarted": 50,
+                "requestsCompleted": 50,
+                "requestsFailed": 16,
+                "requestsCancelled": 16,
+                "deadlinesExceeded": 0,
+                "admissionRejected": 130,
+                "unknownWrites": 0,
+                "forcedDrains": 1,
+                "peakOwnedRequests": 8,
+                "lateSettlements": 16,
+                "observationsDropped": 0,
+                "observerErrors": 0,
+                "ownedRequests": 0,
+                "effects": {
+                  "started": 50,
+                  "settled": 50,
+                  "failed": 8,
+                  "pending": 0,
+                  "peak": 8,
+                  "durationMs": 922.94994
+                },
+                "cleanup": {
+                  "started": 92,
+                  "settled": 92,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 8,
+                  "durationMs": 12.214061000000584
+                }
+              }
+            },
+            {
+              "name": "deadline-release",
+              "count": 8,
+              "latencyMs": {
+                "count": 8,
+                "min": 257.2896499999997,
+                "p50": 259.938709,
+                "p95": 260.6957389999998,
+                "max": 260.6957389999998
+              },
+              "metrics": {
+                "requestsStarted": 9,
+                "requestsCompleted": 9,
+                "requestsFailed": 8,
+                "requestsCancelled": 8,
+                "deadlinesExceeded": 8,
+                "admissionRejected": 0,
+                "unknownWrites": 0,
+                "forcedDrains": 0,
+                "peakOwnedRequests": 8,
+                "lateSettlements": 0,
+                "observationsDropped": 0,
+                "observerErrors": 0,
+                "ownedRequests": 0,
+                "effects": {
+                  "started": 1,
+                  "settled": 1,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 1,
+                  "durationMs": 0.5505830000000174
+                },
+                "cleanup": {
+                  "started": 2,
+                  "settled": 2,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 1,
+                  "durationMs": 0.0680990000000179
+                }
+              }
+            }
+          ]
+        },
+        "javascript": {
+          "status": "passed",
+          "phases": [
+            {
+              "name": "saturation-and-retry-storm",
+              "offered": 128,
+              "rejected": 128,
+              "latencyMs": {
+                "count": 128,
+                "min": 3.604468000000452,
+                "p50": 4.550935999999638,
+                "p95": 11.425028999999995,
+                "max": 11.86232199999995
+              },
+              "effectsStarted": 0,
+              "bodyBytes": 19,
+              "healthyRouteAtCapacity": "503; one shared pool; no route priority",
+              "readiness": 200
+            },
+            {
+              "name": "healthy-progress-with-seven-held",
+              "cancelReleaseMs": 2.359877000000779,
+              "completed": 32,
+              "latencyMs": {
+                "count": 32,
+                "min": 1.026622999999745,
+                "p50": 1.7170790000000125,
+                "p95": 3.6675249999998414,
+                "max": 14.787357000000156
+              }
+            },
+            {
+              "name": "clean-restart",
+              "generation": 2,
+              "close": {
+                "forced": false,
+                "abortedRequests": 0,
+                "pendingEffects": 0,
+                "pendingCleanup": 0
+              }
+            },
+            {
+              "name": "forced-restart-retains-unsettled-owners",
+              "forced": {
+                "forced": true,
+                "abortedRequests": 8,
+                "pendingEffects": 8,
+                "pendingCleanup": 0
+              },
+              "pendingBodies": 8,
+              "blockedUntilSettlement": true,
+              "final": {
+                "requestsStarted": 50,
+                "requestsCompleted": 50,
+                "requestsFailed": 16,
+                "requestsCancelled": 16,
+                "deadlinesExceeded": 0,
+                "admissionRejected": 130,
+                "unknownWrites": 0,
+                "forcedDrains": 1,
+                "peakOwnedRequests": 8,
+                "lateSettlements": 16,
+                "observationsDropped": 0,
+                "observerErrors": 0,
+                "ownedRequests": 0,
+                "effects": {
+                  "started": 50,
+                  "settled": 50,
+                  "failed": 8,
+                  "pending": 0,
+                  "peak": 8,
+                  "durationMs": 876.6200240000001
+                },
+                "cleanup": {
+                  "started": 8,
+                  "settled": 8,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 8,
+                  "durationMs": 10.352512000000104
+                }
+              }
+            },
+            {
+              "name": "deadline-release",
+              "count": 8,
+              "latencyMs": {
+                "count": 8,
+                "min": 259.48048500000004,
+                "p50": 263.1811480000006,
+                "p95": 264.0616909999999,
+                "max": 264.0616909999999
+              },
+              "metrics": {
+                "requestsStarted": 9,
+                "requestsCompleted": 9,
+                "requestsFailed": 8,
+                "requestsCancelled": 8,
+                "deadlinesExceeded": 8,
+                "admissionRejected": 0,
+                "unknownWrites": 0,
+                "forcedDrains": 0,
+                "peakOwnedRequests": 8,
+                "lateSettlements": 0,
+                "observationsDropped": 0,
+                "observerErrors": 0,
+                "ownedRequests": 0,
+                "effects": {
+                  "started": 1,
+                  "settled": 1,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 1,
+                  "durationMs": 0.2716270000000236
+                },
+                "cleanup": {
+                  "started": 0,
+                  "settled": 0,
+                  "failed": 0,
+                  "pending": 0,
+                  "peak": 0,
+                  "durationMs": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "composed": {
+      "status": "passed",
+      "sourceRevision": "79f4ec8594c0e582b245ad9442b8e9d5cd61a881",
+      "sourceTree": "118d476ae5f663b55de092b731466ef2e59b6a7e",
+      "harness": {
+        "run.cjs": "d40935bf352c504815d3298463cded371ec524294a938dc02fafd8f7d08c12fa",
+        "server.cjs": "a357111a8379804816272b4f53aca6dd4edc684d1f4e8986e467f6d7085a7e98",
+        "../stab03/fixture.cjs": "74b73471cc337969230ca5a87191a9650a71e502269aab3c5528417928eed563"
+      },
+      "composed": true,
+      "engineFlags": [],
+      "reuseCodecs": false,
+      "lanes": {
+        "native-unobserved": {
+          "requests": 9216,
+          "durationMs": 180695.944575,
+          "heapDeltaBytes": 2245160,
+          "lateHeapDeltaBytes": 344784,
+          "rssDeltaBytes": 117657600,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 125320.28,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "native-observed": {
+          "requests": 9216,
+          "durationMs": 180488.841858,
+          "heapDeltaBytes": 2903848,
+          "lateHeapDeltaBytes": 554160,
+          "rssDeltaBytes": 152178688,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 116928.262,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        },
+        "native-idle": {
+          "requests": 0,
+          "durationMs": 180439.34047599998,
+          "heapDeltaBytes": 31776,
+          "lateHeapDeltaBytes": 408,
+          "rssDeltaBytes": -3145728,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 999.642,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": null
+        }
+      },
+      "saturation": {}
+    },
+    "engine": {
+      "status": "passed",
+      "sourceRevision": "505452b21cc4b37afbc4db763b9acb5790441a81",
+      "sourceTree": "7e3f9d59af3133491f05a6a82cbb8cd99d034c03",
+      "harness": {
+        "run.cjs": "65a717b270f9a3bcae66bb1174100d7836cbb5e01734cc53069d2c5305462d84",
+        "server.cjs": "a357111a8379804816272b4f53aca6dd4edc684d1f4e8986e467f6d7085a7e98",
+        "../stab03/fixture.cjs": "74b73471cc337969230ca5a87191a9650a71e502269aab3c5528417928eed563"
+      },
+      "composed": true,
+      "engineFlags": [
+        "--no-opt",
+        "--liftoff-only"
+      ],
+      "reuseCodecs": false,
+      "lanes": {
+        "native-unobserved": {
+          "requests": 9216,
+          "durationMs": 180442.311258,
+          "heapDeltaBytes": 2440584,
+          "lateHeapDeltaBytes": 474064,
+          "rssDeltaBytes": 175071232,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 131586.473,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 837336
+        },
+        "native-observed": {
+          "requests": 9216,
+          "durationMs": 180492.16562800002,
+          "heapDeltaBytes": 2166392,
+          "lateHeapDeltaBytes": 525208,
+          "rssDeltaBytes": 130629632,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 137619.218,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 840528
+        },
+        "native-idle": {
+          "requests": 0,
+          "durationMs": 180484.72426199997,
+          "heapDeltaBytes": 34000,
+          "lateHeapDeltaBytes": 11152,
+          "rssDeltaBytes": 0,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 1062.731,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 34128
+        }
+      },
+      "saturation": {}
+    },
+    "codecs": {
+      "status": "passed",
+      "sourceRevision": "4478293a4e29ffca7c5b0e6d30b7f93f3a037d84",
+      "sourceTree": "76add98f6db20d41639611ea26cd3bc22de18ac0",
+      "harness": {
+        "run.cjs": "d3aa269fa992aa995cf032f86dd3e4523fd56df98bf9f85cee46a27985304eda",
+        "server.cjs": "5e357e1e5820debd47fc1584165ae1bffdc1924ca2638e2ddbd3736fe53c59e8",
+        "../stab03/fixture.cjs": "74b73471cc337969230ca5a87191a9650a71e502269aab3c5528417928eed563"
+      },
+      "composed": true,
+      "engineFlags": [],
+      "reuseCodecs": true,
+      "lanes": {
+        "native-unobserved": {
+          "requests": 9216,
+          "durationMs": 180730.222201,
+          "heapDeltaBytes": 1269744,
+          "lateHeapDeltaBytes": 145480,
+          "rssDeltaBytes": 93630464,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 112656.009,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 622944
+        },
+        "native-observed": {
+          "requests": 9216,
+          "durationMs": 180756.25067500002,
+          "heapDeltaBytes": 1265880,
+          "lateHeapDeltaBytes": 131272,
+          "rssDeltaBytes": 117452800,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 111725.53,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 622800
+        },
+        "native-idle": {
+          "requests": 0,
+          "durationMs": 180565.539127,
+          "heapDeltaBytes": 31656,
+          "lateHeapDeltaBytes": 272,
+          "rssDeltaBytes": -131072,
+          "externalDeltaBytes": 16,
+          "arrayBuffersDeltaBytes": 16,
+          "cpuMs": 1110.155,
+          "finalOwnedRequests": 0,
+          "finalPendingEffects": 0,
+          "finalPendingCleanup": 0,
+          "postSnapshotHeapDeltaBytes": 31784
+        }
+      },
+      "saturation": {}
+    }
+  },
+  "artifacts": {
+    "full-report.json.gz": {
+      "sha256": "310b0efe5aa838dfbea40655819ba3f577de607b52a8295eeca373664a5ab958",
+      "uncompressedSha256": "daa980a45d80bec531415a6cd807b44895a5e3b3a2cd6fd898f41383622e7425"
+    },
+    "full-heap-census.json.gz": {
+      "sha256": "1d741e95794577383ced00e8ac3ca29da98ddca412da2be7de58656178475d7d",
+      "uncompressedSha256": "ff19f0c6c192363b4f8ef9a63b7d497bd2d8cd76a6c1525d4fa0be38cc49794b"
+    },
+    "full-build-native.json.gz": {
+      "sha256": "46f3df9ddb957f1d2342a3026a663c704dce052c3a39760e920617b7f63e43d7",
+      "uncompressedSha256": "f80f7c52622405d94de80b61b0f9b32dd19ead5c60e8d6c8c885aa47f0dce334"
+    },
+    "full-build-javascript.json.gz": {
+      "sha256": "fc5b7431ff56830e70dfd317ab84589dd5b18d928f9a0abdf8126b7e136f47ce",
+      "uncompressedSha256": "53ee4a54bcd8783d2c053c4655f66d712a26ff942c7cbccdec692bbf0c8afb19"
+    },
+    "full-harness.json.gz": {
+      "sha256": "d11bee6ec1b288fd669f66c260810dac545de303d67b7037e0ca56b4dc3c2848"
+    },
+    "composed-report.json.gz": {
+      "sha256": "0578d4350c5f909f0dd6d0e28d91b61af561b03531aa3392429769c37f29d8ad",
+      "uncompressedSha256": "52bf9e69154f1262646624be25572dd33c63af7acc088651c7b374728025b0fb"
+    },
+    "composed-heap-census.json.gz": {
+      "sha256": "2180307eb99e811f1ccf810e5c77f733b89900a62c0d557ed4407afacc2fc402",
+      "uncompressedSha256": "1d896b923bc660bebdf6584356a3bcb799f6185d777efe6e62ea243b638e1f6a"
+    },
+    "composed-build-native.json.gz": {
+      "sha256": "170f607226dabe7a29bd422303823effbdd9e3f96b6094e6911bb0b133c9475f",
+      "uncompressedSha256": "5eb43c6354818c3b07cd3fa3c46616fc3371800080e4d797b417dc530c7ef96d"
+    },
+    "composed-harness.json.gz": {
+      "sha256": "14a8aff77e02cd97b7c86a6b6c7559cfa617e53863263d4558051f118bcc2e39"
+    },
+    "engine-report.json.gz": {
+      "sha256": "601194e1052490f298a3574d1e6d93e62078d26c1131917c2492e83daf52d274",
+      "uncompressedSha256": "8fc498a46d2082d070542fc7595bf9bcb170b9347edff43a8cf85c083c4a0eb5"
+    },
+    "engine-heap-census.json.gz": {
+      "sha256": "24656937c269fd6dd6b1d1d7e377eda4a56a4eade75d590d735c8dc4327bffd8",
+      "uncompressedSha256": "af837b029d1fdb21b72199c23eeea49f9708da8f86b6e42ca6881c7eaec7f033"
+    },
+    "engine-build-native.json.gz": {
+      "sha256": "37162b6c580fbd302aa6d527b8738ed1e646d0b95c3923b6bbf01deeff202643",
+      "uncompressedSha256": "8430d7a3e87d03dead653f8dbce65712fa5eb494b94acda7dec5dcaab5e94729"
+    },
+    "engine-harness.json.gz": {
+      "sha256": "16266dac043dd56c845067d902d9c1fefbde4a5bc0ebb2ddbddb11ddc9e25cd4"
+    },
+    "codecs-report.json.gz": {
+      "sha256": "38ab3af15f3c0cc8eb2da871818df5366f0a096083b09c761bd20abe21c810b7",
+      "uncompressedSha256": "a13c45db281e2025c8f906905cbf764886c4b5190e712d69fb84d120bf83a273"
+    },
+    "codecs-heap-census.json.gz": {
+      "sha256": "c5e340833dec8111e095f26f486bdfc5a3ea4b27700b7563e15422b55f4d2345",
+      "uncompressedSha256": "6bdf357ab0518673a13e0fbc73dc469b0f0337d3270e875d796b8bb21995c02f"
+    },
+    "codecs-build-native.json.gz": {
+      "sha256": "921528a435f3574d3cde664b4839d471328b89fdd3810dc628244d42a6e3ef2c",
+      "uncompressedSha256": "d309a6f3071520cc4c4f409e482bf9c8e242be0a76979f48342f2d7f72abfb93"
+    },
+    "codecs-harness.json.gz": {
+      "sha256": "fc95b02e23236ae884190fcacdd234a8f5ed51e7110cbde369e07ae3d95b6cfc"
+    }
+  },
+  "validation": {
+    "node-launcher": "passed on attempt 03 after restoring json-as and building workspace facades; initial toolchain/setup failures retained",
+    "node-saturation-smoke": "passed on final probe source",
+    "maintainer:check": "passed",
+    "productionChanges": false,
+    "installedPackageQualification": false,
+    "hostedQualification": false,
+    "rawHeapSnapshots": "local-only; hashes and reviewed aggregate census retained",
+    "docs:check": "passed after changing probe-only environment switch to child argument; original failure retained",
+    "documentation-release": "passed",
+    "codec-reuse-final-smoke": "passed with child-argument selection"
+  }
+}

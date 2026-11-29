@@ -1,0 +1,295 @@
+{
+  "version": "pulse.native-setup-summary.v1",
+  "status": "passed",
+  "productUnchanged": true,
+  "baseCommit": "1dcfd47c5628ec6b47b91f3d44332194749cdc95",
+  "baseTree": "da106366f57ac85e8a976871ea2ec26fc7072d85",
+  "node": "v24.18.0",
+  "primaryMeasuredCycles": 39936,
+  "phaseWallMsPerRequest": {
+    "validate": 0.5369422499999867,
+    "module": 0.09536247363279782,
+    "abi": 0.08489354492187062,
+    "hash": 0.11885575195310882,
+    "instance": 0.22711888964844662
+  },
+  "performance": [
+    {
+      "concurrency": 1,
+      "mode": "baseline",
+      "requests": 1024,
+      "cpuMsPerRequest": 12.8903828125,
+      "requestsPerSecond": 142.30559223013557,
+      "trialP95Ms": [
+        9.674526000000697,
+        9.991069999996398
+      ]
+    },
+    {
+      "concurrency": 1,
+      "mode": "constructor",
+      "requests": 1024,
+      "cpuMsPerRequest": 11.153867187500001,
+      "requestsPerSecond": 154.7257577140545,
+      "trialP95Ms": [
+        8.045275000000402,
+        10.428329000002122
+      ]
+    },
+    {
+      "concurrency": 1,
+      "mode": "reuse",
+      "requests": 1024,
+      "cpuMsPerRequest": 11.027712890625,
+      "requestsPerSecond": 158.51309289788355,
+      "trialP95Ms": [
+        8.616515999998228,
+        9.281724000000395
+      ]
+    },
+    {
+      "concurrency": 8,
+      "mode": "baseline",
+      "requests": 1024,
+      "cpuMsPerRequest": 14.7989775390625,
+      "requestsPerSecond": 111.49165185009123,
+      "trialP95Ms": [
+        70.45967799999926,
+        141.72612300000037
+      ]
+    },
+    {
+      "concurrency": 8,
+      "mode": "constructor",
+      "requests": 1024,
+      "cpuMsPerRequest": 10.365953125,
+      "requestsPerSecond": 163.1021882532932,
+      "trialP95Ms": [
+        61.023369000002276,
+        58.9436130000031
+      ]
+    },
+    {
+      "concurrency": 8,
+      "mode": "reuse",
+      "requests": 1024,
+      "cpuMsPerRequest": 10.1556953125,
+      "requestsPerSecond": 175.07641684235873,
+      "trialP95Ms": [
+        52.044064000001526,
+        55.1076849999954
+      ]
+    },
+    {
+      "concurrency": 16,
+      "mode": "baseline",
+      "requests": 1024,
+      "cpuMsPerRequest": 11.546102539062499,
+      "requestsPerSecond": 152.41639958175867,
+      "trialP95Ms": [
+        120.47959200000332,
+        133.16675699999905
+      ]
+    },
+    {
+      "concurrency": 16,
+      "mode": "constructor",
+      "requests": 1024,
+      "cpuMsPerRequest": 11.2992998046875,
+      "requestsPerSecond": 134.06905363976122,
+      "trialP95Ms": [
+        245.18350699999428,
+        121.15757100000337
+      ]
+    },
+    {
+      "concurrency": 16,
+      "mode": "reuse",
+      "requests": 1024,
+      "cpuMsPerRequest": 10.982452148437499,
+      "requestsPerSecond": 158.80643337739852,
+      "trialP95Ms": [
+        129.68365600000834,
+        142.64896400000725
+      ]
+    }
+  ],
+  "retention": {
+    "baseline": {
+      "requests": 9216,
+      "delta": {
+        "cpuMs": 117149.779,
+        "memory": {
+          "rss": 108990464,
+          "heapTotal": 786432,
+          "heapUsed": 1268248,
+          "external": 56,
+          "arrayBuffers": 16
+        }
+      },
+      "lateHeapDelta": 167704,
+      "postSnapshotHeapDelta": 677400
+    },
+    "constructor": {
+      "requests": 9216,
+      "delta": {
+        "cpuMs": 104607.773,
+        "memory": {
+          "rss": 99164160,
+          "heapTotal": 1048576,
+          "heapUsed": 1281960,
+          "external": 56,
+          "arrayBuffers": 16
+        }
+      },
+      "lateHeapDelta": 176456,
+      "postSnapshotHeapDelta": 684592
+    },
+    "reuse": {
+      "requests": 9216,
+      "delta": {
+        "cpuMs": 105957.896,
+        "memory": {
+          "rss": 88502272,
+          "heapTotal": 1310720,
+          "heapUsed": 1220912,
+          "external": 56,
+          "arrayBuffers": 16
+        }
+      },
+      "lateHeapDelta": 163584,
+      "postSnapshotHeapDelta": 622976
+    },
+    "idle": {
+      "requests": 0,
+      "delta": {
+        "cpuMs": 947.662,
+        "memory": {
+          "rss": -4849664,
+          "heapTotal": -2883584,
+          "heapUsed": 63120,
+          "external": 56,
+          "arrayBuffers": 16
+        }
+      },
+      "lateHeapDelta": 15576,
+      "postSnapshotHeapDelta": 63248
+    }
+  },
+  "decision": "Prefer constructor-only validation before a build-owned module cache; neither prototype fixes residual retention. Prepare a production patch separately with error, mutable-input and request-isolation checks.",
+  "checks": {
+    "reuse-node-launcher": "passed (24.89s)",
+    "constructor-negative-proof": "passed",
+    "constructor-node-launcher": "passed (19.92s)",
+    "registered-final-smoke": "passed (19.62s)",
+    "maintainer-check": "passed",
+    "docs-check": "passed",
+    "documentation-validation": "passed",
+    "scope": "passed",
+    "whitespace": "passed"
+  },
+  "sourceHashes": {
+    "wasm/test/qualification/native-setup/run.cjs": "ada548a4e33bb0e733cba7e2b2caf9475fcfebee2eddc37f5721bdf21ecc9849",
+    "wasm/test/qualification/native-setup/child.cjs": "c0cf917d22db60a8ee65b0acd4543d36f9063ca358b36a845602614bbff4264d",
+    "wasm/test/qualification/native-setup/instrument.cjs": "76a05dd4120a14b89f193f233bd8eefd90e0b77839a728b388355036cf660baa",
+    "wasm/test/qualification/native-setup/preload.cjs": "8f9ff6dd5bdff18c3deac784692a7799821246b66c23874a11fea49480fd19fa",
+    "wasm/test/qualification/native-setup/preload-constructor.cjs": "2dc280ee0252e3ca7ccc1c9bef03e89589570e93bb17c25fa144534ef449a7a6",
+    "wasm/test/qualification/native-setup/assert-constructor.cjs": "f95d129d29d580bb6eca04a3a703f27dcedf13374b03f0a115c50f3266d29deb",
+    "wasm/test/qualification/stab03/fixture.cjs": "74b73471cc337969230ca5a87191a9650a71e502269aab3c5528417928eed563",
+    "wasm/test/qualification/saturation/heaps.cjs": "fb4e169b8d4c6b0cc1d3c8e3be42eeb816097cd95c2b8158d0718287d38c4e67",
+    "wasm/packages/host-runtime/src/runtime/canonical-native-host.js": "90de410d4adcbcb65c367d3405c896118a26f6334f7eb0fbc8ce4dbc06e78501",
+    "packages/provider-node/src/server/build.js": "d8b73bce88f7a2cd161246551a5cee2dcaffaa525a25e7dc2b62331899af196a",
+    "packages/provider-node/src/server/index.js": "acb27c3d270d6fcfedd634bb520492a3876605748d9708869387cdbf630bf681",
+    "packages/provider-node/src/server/observation.js": "17937073dc6d9a86f15ced9849fe7a38e5341fb601984ff7c72c6f2f02bb8bab"
+  },
+  "attempts": [
+    {
+      "name": "quick-01",
+      "status": "passed",
+      "role": "exploratory, before strict-mode insertion fix",
+      "sourceRevision": "34f03e3aa45df37d415a5a6576333d0e36a1b590",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "profile-01",
+      "status": "passed",
+      "role": "exploratory, untimed reuse still had WeakSet identity probes",
+      "sourceRevision": "9f7d3920e91ff3c8367d57d51b9d1885643104ce",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "retention-01",
+      "status": "passed",
+      "role": "exploratory, untimed reuse still had WeakSet identity probes; other work overlapped",
+      "sourceRevision": "9f7d3920e91ff3c8367d57d51b9d1885643104ce",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "profile-02",
+      "status": "passed",
+      "role": "exploratory, overlapped first retention",
+      "sourceRevision": "d5d2057c52eb4e0b974a3068c61b158db1ef2cf1",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "profile-03",
+      "status": "passed",
+      "role": "primary performance and attribution",
+      "sourceRevision": "f30badbcf30a4682b09fa0c0f8f26bc81f106821",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "retention-02",
+      "status": "passed",
+      "role": "primary balanced retention",
+      "sourceRevision": "91adb69c5a4c1e432e00ede5b5592cc180c68425",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "artifacts": {
+    "quick-01-report.json.gz": {
+      "sha256": "fd6ae86411e26d81b9ffa8625e2bcfb7c41b925f67bb2121feb9ef4d9dc79add",
+      "uncompressedSha256": "fd26862d612029ebaf66b714bb8f3ae5f9a92111e56c52a7153ca982eb2d821d"
+    },
+    "profile-01-report.json.gz": {
+      "sha256": "40499e4bb23127ca7dc18cd2400abbd74b73449d06e0ef23f6e4ce8b47ac56d2",
+      "uncompressedSha256": "4ac09cf31008300103320b0add257ecaad8a989e0dd9559f3aea9da308c76900"
+    },
+    "retention-01-report.json.gz": {
+      "sha256": "98648efb1e6796aa627c9212928d11af767b6e3218e6c919e29242bdb5840bcc",
+      "uncompressedSha256": "cfe8485cfd1ce2fb7c76e33ca4a061ad654910c0544bb571bc03501f6d140b98"
+    },
+    "profile-02-report.json.gz": {
+      "sha256": "80edf2ae01014dfdc3b72725389ebe8f6251fc2c25f1d21e86143d4df6105c94",
+      "uncompressedSha256": "187d6c47e664dee0941e04c84d85977116a56a2bae0da9af86a79cb639bcbde3"
+    },
+    "profile-03-report.json.gz": {
+      "sha256": "c6634c5b283d4bf98da10601892bf01285d88a797c8be91d82585a8bd93a1be6",
+      "uncompressedSha256": "60fd975deaa39455ab4082f8ba09b7a44a31539efc7447dbe65e189b4de7526a"
+    },
+    "retention-02-report.json.gz": {
+      "sha256": "c48c7c63fca7a116d11005800b4d76e065e5ac272ffdf2d4afc8942f63c8edcd",
+      "uncompressedSha256": "c4f1d314aff30a6d389becb8be3b16d3b4a9ea2da36918c3fa7c3b454195520c"
+    },
+    "retention-02-heap-census.json.gz": {
+      "sha256": "1f172eb7a5b0a1676bd2cddc1165890f9b765874d3ff15267a60273c249f5dae",
+      "uncompressedSha256": "5c7caa05f62896646de8ba259d667959c1baca3c9babb652fd73004e26938bac"
+    },
+    "measured-source.tar.gz": {
+      "sha256": "f9035eeb3f6c474dbc32128b5e5e9f52af736b08ef4451edf5192dabda41abef",
+      "uncompressedSha256": "dc6d72302c2e01baa5d41a353e7c7a9ac399f5753242f6015a2e1e67d32cf699"
+    },
+    "validation-logs.tar.gz": {
+      "sha256": "11e5787a63d013a5bce3f8c3461bb265e56caab6794bcf432a059235cb66b95f",
+      "uncompressedSha256": "2ac5f6e6cc152f91c3860446da8eed2dc0d2f1fa54da62c948ec42b7b8027b29"
+    }
+  },
+  "limits": [
+    "Local source-workspace, one artifact per run; not an installed or deployed claim",
+    "No constant speedup/p95 promise: substantial trial variance",
+    "Phase wall timing is not exclusive CPU/allocation attribution",
+    "Memory census is shallow, not retainer/dominator or native allocator analysis",
+    "Experimental reuse identity checks do not detect in-place input mutation; not a production API",
+    "Broad CI is a separate PR checkpoint"
+  ]
+}

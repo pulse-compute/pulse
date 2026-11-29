@@ -92,12 +92,13 @@ function nodeJavascriptProviderCapabilities(options) {
 }
 
 async function executeNodeJavascriptApplication(application, request, options = {}) {
-  const capabilities = nodeJavascriptProviderCapabilities(options);
   const incomingBody = options.incomingBody || require('./incoming-body.js').createIncomingBody(request, options);
+  const capabilities = nodeJavascriptProviderCapabilities({ ...options, incomingBody });
   try {
     options.outputExecution?.bindInput(incomingBody);
     return await runtimeHost.executeApplication(assertNodeJavascriptApplication(application), request, {
     outputExecution: options.outputExecution,
+    executionObserver: options.executionObserver,
     incomingBody,
     capabilities,
     effectAdapter: options.effectAdapter,

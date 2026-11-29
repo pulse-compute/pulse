@@ -235,6 +235,10 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
   }),
+  's3-public-upload': nodeTask('test/s3/put-body/assert-public-upload.cjs', {
+    evidence: 'native', timeoutMs: 180000,
+    description: 'Public binary upload admission, exclusive ownership, exact bytes and bounded acknowledgement on three targets'
+  }),
   's3-body-read': nodeTask('test/s3/assert-body-read.cjs', {
     timeoutMs: 60000,
     description: 'AST-02A/C Node and Fastly Native bounded binary S3 response ownership and HTTP subset'
@@ -255,6 +259,17 @@ const tasks = Object.freeze({
   'stab04-native-installed': nodeTask('test/qualification/stab04/native-installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed Node Native sustained load, KV outage/lost-ack recovery and isolated resource retention; no hosted qualification'}),
   'stab04-installed': nodeTask('test/qualification/stab04/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed isolated-server sustained load, bounded outage recovery and attribution; no Native/hosted qualification'}),
   'stab04-evidence-contract': nodeTask('test/qualification/stab04/assert-metrics.cjs', {evidence:'unit',description:'STAB-04 interval attribution and incomplete/recovery/resource evidence rejection'}),
+  'memory-attribution-analysis': nodeTask('test/qualification/memory-attribution/assert-analysis.cjs', { evidence:'unit', description:'Heap identity, safe aggregation and normal-GC soak budget/completion contracts' }),
+  'node-idle-cpu': nodeTask('test/qualification/idle-latency/cpu-run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Separate diagnostic CPU samples for warm, first post-idle and recovery requests; not a latency comparison'}),
+  'node-idle-latency': nodeTask('test/qualification/idle-latency/run.cjs', {timeoutMs:1260000,evidence:'external',scheduling:{compiler:true},description:'Sequential normal-GC post-idle latency attribution with plain controls and bounded diagnostic timings'}),
+  'node-normal-gc-soak': nodeTask('test/qualification/memory-soak/run.cjs', { args:['--rss-mib=512'],timeoutMs:2460000,evidence:'external',scheduling:{compiler:true},description:'30-minute snapshot-free normal-GC sustained and alternating workload against a provisional 512 MiB RSS observation budget' }),
+  'node-memory-attribution': nodeTask('test/qualification/memory-attribution/run.cjs', { timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Linux/glibc Native memory attribution with snapshot/sampling/idle controls; not a memory-bound gate' }),
+  'node-native-setup-smoke': nodeTask('test/qualification/native-setup/run.cjs', {args:['--quick'],timeoutMs:180000,evidence:'native',scheduling:{compiler:true},description:'Same-artifact Native setup attribution and module-reuse experiment smoke'}),
+  'node-native-setup-profile': nodeTask('test/qualification/native-setup/run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Sequential Native setup CPU/latency attribution at concurrency 1/8/16; local experiment'}),
+  'node-native-setup-retention': nodeTask('test/qualification/native-setup/run.cjs', {args:['--retention'],timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Paired 180-second same-artifact module-reuse retention and idle control; not a leak-free gate'}),
+  'node-saturation-smoke': nodeTask('test/qualification/saturation/run.cjs', {args:['--quick'],timeoutMs:180000,evidence:'native',scheduling:{compiler:true},description:'Production launcher saturation, retry rejection, cancellation and restart ownership on both targets; short retention control'}),
+  'node-saturation-retention': nodeTask('test/qualification/saturation/run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Production Node saturation and isolated fixed-cardinality retention comparison; local source evidence, no hosted claim'}),
+  'node-composed-retention': nodeTask('test/qualification/saturation/run.cjs', {args:['--composed'],timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Fixed-key authenticated Native composition with observer-on/off and idle heap controls; investigation, not a leak-free gate'}),
   'stab03-installed': nodeTask('test/qualification/stab03/installed.cjs', {timeoutMs:1200000,evidence:'external',scheduling:{compiler:true},description:'JWT-02.3/STAB-03 exact-package Native composition matrix and generic consumer; no hosted claim'}),
   'crypto-mac-text-installed': nodeTask('test/crypto/mac03/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'MAC-03 exact tarball consumers and independent proof headers across four targets; no hosted claim'}),
   'crypto-mac-text-proof-contract': nodeTask('test/crypto/mac03/assert-proof.cjs', {evidence:'unit',description:'MAC-03 evidence binding, bounded redaction and unchanged Bearer proof controls'}),
@@ -1477,6 +1492,10 @@ const tasks = Object.freeze({
     evidence: 'unit',
     description: 'installed feature gate coverage and exact candidate report rejection'
   }),
+  's3-upload-installed': nodeTask('test/s3/put-body/installed.cjs', {
+    evidence: 'external', scheduling: { compiler: true }, timeoutMs: 600000,
+    description: 'Exact installed S3 uploads across both Node launchers and local Viceroy; requires PULSE_VICEROY_BIN'
+  }),
   's3-body-installed': nodeTask('test/s3/s3-body-installed.cjs', { scheduling: { compiler: true },
     timeoutMs: 300000, description: 'installed S3 binary bodies on Node Native/JavaScript and Fastly Native ABI fixtures'
   }),
@@ -1520,6 +1539,8 @@ const installedCorpusOwners = Object.freeze({
 
 const profiles = Object.freeze({
   unit: Object.freeze([
+    'memory-attribution-analysis',
+    'stab04-evidence-contract',
     'binary-resource-admission',
     'report-capsule-contract',
     'cli-report-workflow',
@@ -1600,6 +1621,8 @@ const profiles = Object.freeze({
     'entities-orchestration-demo'
   ]),
   native: Object.freeze([
+    'node-native-setup-smoke',
+    'node-saturation-smoke',
     'context-native-proof',
     'npm-source-imports',
     'fastly-numeric-regions',
@@ -1618,6 +1641,7 @@ const profiles = Object.freeze({
     'kv-native-abi-feasibility',
     's3-native-read',
     's3-body-read',
+    's3-public-upload',
     's3-node-transport',
     'canonical-api-lowering',
     'canonical-native-plan',
