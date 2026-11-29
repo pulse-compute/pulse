@@ -27,6 +27,17 @@ module.exports = function install(mode) {
     if (filename !== target) return original(module, filename);
     let source = fs.readFileSync(filename, 'utf8');
     const replace = (before, after) => { assert.equal(source.split(before).length, 2, 'source guard: ' + before); source = source.replace(before, after); };
+    // Reconstruct the historical explicit-validation baseline in this child only.
+    // Exact guards keep old comparisons reproducible after the production change.
+    replace(`  // Module construction validates these invocation-owned bytes. Do not repeat
+  // that pass or cache mutable caller input across invocations.
+  let module;
+  try { module = new WebAssembly.Module(wasm); }
+  catch (error) {
+    if (!(error instanceof WebAssembly.CompileError)) throw error;
+    throw new CanonicalNativeHostError('Canonical native Wasm validation failed.', 'PULSE_CANONICAL_NATIVE_WASM_INVALID');
+  }`, `  if (!WebAssembly.validate(wasm)) throw new CanonicalNativeHostError('Canonical native Wasm validation failed.', 'PULSE_CANONICAL_NATIVE_WASM_INVALID');
+  const module = new WebAssembly.Module(wasm);`);
     const reuse = mode.startsWith('reuse'), constructor = mode.startsWith('constructor');
     if (mode !== 'baseline') {
       const before = `  if (!WebAssembly.validate(wasm)) throw new CanonicalNativeHostError('Canonical native Wasm validation failed.', 'PULSE_CANONICAL_NATIVE_WASM_INVALID');
