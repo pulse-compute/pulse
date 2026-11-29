@@ -12,7 +12,7 @@
 class __PulseS3Binding {
   method: string = ''; range: string = ''; ifNoneMatch: string = '';
   contentType: string = ''; endpoint: string = ''; bucket: string = ''; region: string = ''; backend: string = '';
-  id: string = ''; secret: string = ''; token: string = ''; max: i32 = 32768; timeout: i32 = 10000;
+  id: string = ''; secret: string = ''; token: string = ''; uploadMax: i32 = 0; max: i32 = 32768; timeout: i32 = 10000;
 }
 @lazy const __s3_list_options = new Array<__PulseS3ListOptions | null>(PULSE_FASTLY_EFFECT_COUNT).fill(null)
 @lazy const __s3_dispatched = new StaticArray<bool>(PULSE_FASTLY_EFFECT_COUNT)
@@ -39,9 +39,11 @@ function __s3_result(status: string, reason: string = '', http: i32 = 0): i32 {
 function __s3_failure(index: i32, reason: string, http: i32 = 0): i32 {
   if (__pulse_fastly_effect_kind(index) == 21) return __s3_body_failure(reason);
   if (__pulse_fastly_effect_kind(index) == 27) return __s3_result(__s3_dispatched[index] ? 'unknown' : 'not-deleted', reason, http);
-  return __s3_result(__pulse_fastly_effect_kind(index) == 14 ? (__s3_dispatched[index] ? 'unknown' : 'not-stored') : 'failed', reason, http);
+  return __s3_result((__pulse_fastly_effect_kind(index) == 14 || __pulse_fastly_effect_kind(index) == 28) ? (__s3_dispatched[index] ? 'unknown' : 'not-stored') : 'failed', reason, http);
 }
-function __s3_fail(index: i32, reason: string): void { __pulse_fastly_ready_effect(index, __s3_failure(index, reason)) }
+function __s3_fail(index: i32, reason: string): void {
+  if (__s3_upload_enabled && __pulse_fastly_effect_kind(index) == 28 && __s3_upload_claimed) __s3_upload_release_input();
+  __pulse_fastly_ready_effect(index, __s3_failure(index, reason)) }
 function __s3_secret(store: i32, name: string): string | null {
   const key = __pulse_s3_bytes(name), out = new StaticArray<i32>(1), size = new StaticArray<i32>(1), bytes = new Uint8Array(4096);
   if (fastly_secret_store_get(store, key.dataStart, key.length, changetype<usize>(out)) != 0) return null;
@@ -62,8 +64,15 @@ function __s3_header(request: i32, name: string, value: string): bool {
 function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
   __pulse_transport_slots[index] = null;
   __s3_dispatched[index] = false; __s3_sent_bytes[index] = 0; __s3_digests[index] = ''; __s3_list_options[index] = null;
-  const put = __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27;
+  const upload = __s3_upload_enabled && __pulse_fastly_effect_kind(index) == 28;
+  const put = upload || __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27;
   const payload = __pulse_fastly_value(__pulse_fastly_payload_field(outer, 'invocation'));
+  if (upload) {
+    if (__s3_upload_claimed || __pulse_fastly_request_body_loaded != 0) {
+      __pulse_fastly_fail(PULSE_ERROR_REQUEST_BODY, 1, index); return;
+    }
+    __s3_upload_claimed = true;
+  }
   let encoded = '', query = '';
   if (list) {
     const options = __s3_options(__pulse_fastly_value(__pulse_fastly_payload_field(payload, 'options')));
@@ -81,7 +90,12 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
   if (start < 0) { __s3_fail(index, 'configuration'); return; }
   __s3_deadlines[index] = start + i64(binding.timeout) * 1000000;
   let data = new Uint8Array(0);
-  if (put) {
+  let uploadLength = -1;
+  if (upload) {
+    uploadLength = __s3_upload_length_header();
+    if (uploadLength < 0) { __s3_fail(index, 'invalid-length'); return; }
+    if (uploadLength > binding.uploadMax) { __s3_fail(index, 'too-large'); return; }
+  } else if (put) {
     const text = __pulse_fastly_value(__pulse_fastly_payload_field(payload, 'text'));
     if (text.kind != PULSE_VALUE_STRING) { __s3_fail(index, 'invalid-text'); return; }
     if (text.text.length > binding.max) { __s3_fail(index, 'too-large'); return; }
@@ -99,7 +113,7 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
   const method = binding.method.length ? binding.method : del ? 'DELETE' : put ? 'PUT' : __pulse_fastly_effect_kind(index) == 12 ? 'HEAD' : 'GET', path = '/' + binding.bucket + '/' + encoded;
   const now = __s3_clock(0);
   if (now < 0 || !__pulse_s3_date(now / 1000000000).length) { __s3_fail(index, 'configuration'); return; }
-  const signature = __pulse_s3_sign(method, path, binding.endpoint.slice(8), binding.region, id, secret, token, now / 1000000000, data, binding.contentType, binding.range, binding.ifNoneMatch, query);
+  const signature = __pulse_s3_sign(method, path, binding.endpoint.slice(8), binding.region, id, secret, token, now / 1000000000, data, binding.contentType, binding.range, binding.ifNoneMatch, query, uploadLength);
   __s3_sent_bytes[index] = data.length; __s3_digests[index] = signature.digest;
   __pulse_fastly_remember_secret(signature.digest);
   __pulse_fastly_remember_secret(signature.authorization); __pulse_fastly_remember_secret(binding.endpoint + path + (query.length ? '?' + query : ''));
@@ -114,9 +128,13 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
     && __s3_header(req, 'accept-encoding', 'identity');
   if (ok && binding.range.length) ok = __s3_header(req, 'range', binding.range);
   if (ok && binding.ifNoneMatch.length) ok = __s3_header(req, 'if-none-match', binding.ifNoneMatch);
-  if (ok && put) ok = __s3_header(req, 'content-type', binding.contentType) && __s3_header(req, 'content-length', data.length.toString());
+  if (ok && put) ok = __s3_header(req, 'content-type', binding.contentType) && __s3_header(req, 'content-length', (upload ? uploadLength : data.length).toString());
   if (ok && token.length) ok = __s3_header(req, 'x-amz-security-token', token);
   if (!ok || fastly_http_body_new(changetype<usize>(body)) != 0) { __s3_close_req(req); __s3_fail(index, 'transport'); return; }
+  if (upload) {
+    __s3_upload_start(index, req, body[0], backend, uploadLength);
+    return;
+  }
   let offset = 0; const written = new StaticArray<i32>(1);
   while (offset < data.length) {
     if (__s3_remaining(index) == 0) { __s3_close_req(req); __s3_close_body(body[0]); __s3_fail(index, 'timeout'); return; }
@@ -152,7 +170,8 @@ function __s3_list(buffer: Uint8Array, size: i32): Array<string> | null {
 }
 function __s3_read_response(index: i32, response: i32, body: i32, status: i32): i32 {
   if (__pulse_fastly_effect_kind(index) == 21) return __s3_body_response(index, response, body, status);
-  const put = __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27, mutation = put || del;
+  const upload = __s3_upload_enabled && __pulse_fastly_effect_kind(index) == 28;
+  const put = upload || __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27, mutation = put || del;
   const rejected = mutation && status >= 400 && status <= 499 && status != 408;
   if (!mutation && !list && status == 404) return __s3_result('not-found');
   if (list && status == 404) return __s3_failure(index, 'unavailable', status);
@@ -188,7 +207,7 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
   const head = __pulse_fastly_effect_kind(index) == 12, binding = __pulse_fastly_s3_binding(index);
   if (head && length < 0) return __s3_failure(index, 'protocol', status);
   if (!head) {
-    const maximum = mutation && !rejected ? 0 : list ? 2097152 : binding.max;
+    const maximum = mutation && !rejected ? 0 : upload ? 16384 : list ? 2097152 : binding.max;
     if (length > maximum) return __s3_failure(index, mutation ? 'protocol' : 'too-large', status);
     const data = new Uint8Array(maximum + 1); let count = 0;
     while (true) {
@@ -206,7 +225,7 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
       if (del) return result;
       const sent = new __PulseFastlyValue(); sent.kind = PULSE_VALUE_NUMBER; sent.number = f64(__s3_sent_bytes[index]);
       __s3_set(result, 'byteLength', __pulse_fastly_put(sent));
-      __s3_set(result, 'sha256', __pulse_fastly_string_value(__s3_digests[index]));
+      if (!upload) __s3_set(result, 'sha256', __pulse_fastly_string_value(__s3_digests[index]));
       return result;
     }
     length = f64(count); const raw = data.subarray(0, count);
@@ -242,7 +261,8 @@ function __pulse_fastly_s3_wait(index: i32): i32 {
   if (fastly_http_resp_status_get(response[0], changetype<usize>(code)) != 0) result = __s3_failure(index, 'protocol');
   else result = __s3_remaining(index) == 0 ? __s3_failure(index, 'timeout', code[0]) : __s3_read_response(index, response[0], body[0], code[0]);
   if (!__pulse_fastly_value(result).s3Body) __s3_close_body(body[0]);
-  __s3_close_resp(response[0]); return result;
+  __s3_close_resp(response[0]);
+  return __pulse_fastly_effect_kind(index) == 28 && __s3_remaining(index) == 0 ? __s3_failure(index, 'timeout') : result;
 }
 
 function __s3_options(value: __PulseFastlyValue): __PulseS3ListOptions | null {

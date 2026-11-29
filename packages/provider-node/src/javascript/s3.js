@@ -12,7 +12,7 @@ function createNodeJavascriptS3(options, secretLookup) {
     try { selected = bindJavascriptDigestMac(['SHA-256', 'HMAC-SHA256']); }
     catch { selected = null; }
     const result = await readS3(effect, {
-      s3, signal: execution.signal, responseSignal: options.signal, requestBudget: execution.requestBudget, registerRedactionValue: execution.registerRedactionValue,
+      s3, incomingBody: options.incomingBody, liveFetch: options.liveFetch, signal: execution.signal, responseSignal: options.signal, requestBudget: execution.requestBudget, registerRedactionValue: execution.registerRedactionValue,
       fetchImplementation: options.s3FetchImplementation || options.fetchImplementation, cryptoTarget: 'javascript',
       cryptoVerifier: selected, cryptoRealization: selected && selected.realization
     }, (name) => secretLookup(name, execution));

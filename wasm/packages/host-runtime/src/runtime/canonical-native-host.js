@@ -936,6 +936,11 @@ function instantiateCanonicalNativeModule(compiled, options = {}) {
         const admitted = canonicalRuntime.normalizeProviderEffect(nativeEffect(effect, payload), schemaCodecs, { ...options, strict, target: 'native', provider: adapter.id });
         if (admitted.init.bodyMode === 'incoming-request-v1') options.incomingBody?.claim(admitted.init.body, admitted.init);
       }
+      if (effect.kind === 's3.putBody') {
+        if (!options.incomingBody || effect.grouped || adapter.id !== 'node') throw new CanonicalNativeHostError(
+          'Native upload requires an exclusive Node request body.', 'PULSE_REQUEST_BODY_OWNERSHIP');
+        options.incomingBody.claimUpload(options.incomingBody.marker());
+      }
       const kvAdmission = portableKv.isConditionalKv(effect.kind) ? portableKv.admitConditionalKv(nativeEffect(effect, payload), options) : undefined;
       if (kvAdmission) portableKv.registerKvRedactions(kvAdmission, (value) => sensitiveValues.add(value));
       const ticket = invocations.open(index, effect.id);
