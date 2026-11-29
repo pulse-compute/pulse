@@ -867,6 +867,8 @@ async function main() {
     const s3 = replayCorpus('s3', 'wasm/test/s3/assert-packed-consumer.cjs', toolRoot, s3 => {
       assert.equal(s3.status, 'passed');
       assert.equal(s3.installedBytesUnchanged, true);
+      assert.equal(s3.results.upload.status, 'passed');
+      assert.deepEqual(Object.keys(s3.results.upload.builds).sort(), ['fastlynative', 'nodejavascript', 'nodenative']);
       assert.equal(s3.providerReality, false);
     });
     fs.writeFileSync(path.join(testRoot, 's3-packed-acceptance.json'), `${JSON.stringify(s3, null, 2)}\n`);

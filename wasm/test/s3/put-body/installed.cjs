@@ -33,7 +33,10 @@ function verify(pack, packages, cwd) {
   return { count: files.length, sha256: hash(JSON.stringify(files.sort())) };
 }
 function main() {
-  const [engine, output] = process.argv.slice(2);
+  const engine = process.argv[2] || process.env.PULSE_VICEROY_BIN;
+  const reports = path.join(repo, 'wasm/.test-results');
+  fs.mkdirSync(reports, {recursive:true});
+  const output = process.argv[3] || path.join(fs.mkdtempSync(path.join(reports,'public-upload-')), 'receipt.json');
   assert(engine && output, 'Usage: node installed.cjs <viceroy-binary> <fresh-receipt.json>');
   assert(!fs.existsSync(output), 'Choose a new receipt path.');
   const viceroy = fs.realpathSync(engine);
@@ -81,8 +84,8 @@ function main() {
         timeout: 240000
       });
     } finally {
-      if (fs.existsSync(path.join(cwd, 'results.json')))
-        receipt.execution = read(path.join(cwd, 'results.json'));
+      if (fs.existsSync(path.join(cwd, 'public-upload-results.json')))
+        receipt.execution = read(path.join(cwd, 'public-upload-results.json'));
       assert.deepEqual(verify(pack, manifest.packages, cwd), receipt.installed);
     }
     assert.equal(receipt.execution.status, 'passed');

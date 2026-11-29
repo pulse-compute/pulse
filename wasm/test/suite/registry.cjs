@@ -1492,6 +1492,10 @@ const tasks = Object.freeze({
     evidence: 'unit',
     description: 'installed feature gate coverage and exact candidate report rejection'
   }),
+  's3-upload-installed': nodeTask('test/s3/put-body/installed.cjs', {
+    evidence: 'external', scheduling: { compiler: true }, timeoutMs: 600000,
+    description: 'Exact installed S3 uploads across both Node launchers and local Viceroy; requires PULSE_VICEROY_BIN'
+  }),
   's3-body-installed': nodeTask('test/s3/s3-body-installed.cjs', { scheduling: { compiler: true },
     timeoutMs: 300000, description: 'installed S3 binary bodies on Node Native/JavaScript and Fastly Native ABI fixtures'
   }),

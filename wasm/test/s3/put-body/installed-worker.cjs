@@ -11,10 +11,11 @@ const { wireCases } = require('./wire-cases.cjs');
 const { abiCases } = require('./abi-cases.cjs');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 async function main() {
-  const engine = fs.realpathSync(process.argv[2]);
+  const portable = process.argv[2] === '--abi-and-node';
+  const engine = portable ? undefined : fs.realpathSync(process.argv[2]);
   const receipt = { node: process.version, builds: {}, cases: [] };
   const save = () =>
-    fs.writeFileSync(path.join(cwd, 'results.json'), JSON.stringify(receipt, null, 2) + '\n');
+    fs.writeFileSync(path.join(cwd, 'public-upload-results.json'), JSON.stringify(receipt, null, 2) + '\n');
   const bindings = structuredClone(require('../o1/bindings.json'));
   const config = { pulse: { entry: 'src/index.ts', strict: false, crypto: ['SHA-256', 'HMAC-SHA256'] } };
   const cap = 65537;
@@ -145,6 +146,7 @@ async function main() {
         const wasm = fs.readFileSync(wasmFile);
         receipt.builds[profile].wasmSha256 = hash(wasm);
         await abiCases(tc, wasm, secrets, cap, record);
+        if (portable) continue;
       }
       await wireCases({
         profile,

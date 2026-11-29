@@ -154,3 +154,7 @@ recovery, even if an earlier response stays open past the observation window.
 Fixture teardown is recorded separately from provider settlement. The ABI
 fixture can count guest-owned bodies and responses; reclamation of an
 uncancellable host pending request is outside that observation.
+
+The clean-machine installed S3 corpus owns the Node wire and Fastly ABI replay.
+The separate `s3-upload-installed` suite task requires `PULSE_VICEROY_BIN` and
+also exercises the real Viceroy transport.
