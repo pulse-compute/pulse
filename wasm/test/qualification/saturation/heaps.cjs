@@ -23,7 +23,9 @@ function diff(before,after) {
 }
 const directory=path.resolve(process.argv[2]);
 const result={method:'V8 heap snapshot node-count and shallow-byte differences; excludes external/native memory; no dominator or root-cause claim',lanes:{}};
-for(const lane of ['native-unobserved','native-observed','native-idle']){
+const lanes = process.argv.length > 3 ? process.argv.slice(3) : ['native-unobserved','native-observed','native-idle'];
+for(const lane of lanes){
+  if (!/^[a-z0-9-]+$/.test(lane)) throw new TypeError('Invalid heap census lane name.');
   const before=census(path.join(directory,lane+'-before.heapsnapshot')),after=census(path.join(directory,lane+'-after.heapsnapshot'));
   const rows=diff(before.byName,after.byName);
   result.lanes[lane]={beforeSha256:before.sha256,afterSha256:after.sha256,byType:diff(before.byType,after.byType),
