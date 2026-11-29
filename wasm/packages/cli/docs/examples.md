@@ -39,7 +39,7 @@ the final linked output.
 | `10-entities-tools` | No application Wasm | — |
 | `11-events` | 32,563 bytes | — |
 | `12-pulse-context-mcp` | See its Report (corpus-dependent) | Explicit `fastly-native` profile |
-| `13-jwt-es256` | 35,926 bytes | — |
+| `13-jwt-es256` | 38,169 bytes | — |
 
 Run the normal workflow from any example directory:
 
