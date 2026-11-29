@@ -2,7 +2,7 @@ name: Temporary RC1 qualification origins
 on:
   push:
     branches: [evidence/rc1-or09-origins]
-    paths: ['.github/workflows/rc1-or09-live-origin.yml']
+    paths: ['.github/workflows/rc1-or09-origins.yml']
 concurrency:
   group: temporary-rc1-or09-origin
   cancel-in-progress: true
