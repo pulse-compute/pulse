@@ -7,8 +7,8 @@ pulse-doc-meta:end -->
 
 # Release packages and clean-consumer acceptance
 
-The current Beta candidate contains twenty publishable packages
-synchronized at version `1.0.0-beta.11`. The product-facing packages are:
+The current Release Candidate candidate contains twenty publishable packages
+synchronized at version `1.0.0-rc.1`. The product-facing packages are:
 
 ```text
 @pulse-compute/pulse
@@ -20,6 +20,7 @@ synchronized at version `1.0.0-beta.11`. The product-facing packages are:
 @pulse-compute/crypto
 @pulse-compute/jwt
 @pulse-compute/entities
+@pulse-compute/mcp
 @pulse-compute/s3
 ```
 
@@ -27,11 +28,14 @@ The CLI and providers depend on additional `@pulse-compute/wasm-*`
 implementation packages. Those packages are installable transitive
 dependencies, not the handler authoring surface. The generated
 [package support policy](../packages/README.md) defines the tier, audience,
-direct-install guidance, and supported entry points for all 19 artifacts.
+direct-install guidance, and supported entry points for all 20 artifacts.
+The Node provider remains an implementation-tier package with explicitly
+supported `/server` and `/toolchain` entry points; that exception does not
+promote its other exports to application APIs.
 
 ## S3 candidate acceptance
 
-The S3 package root supports bounded `head`, `getText` and `putText` on Node
+The S3 package root supports bounded `head`, `getText`, `getBody` and `putText` on Node
 Native, Node JavaScript and Fastly Native. The clean-consumer gate owns the
 release read and write failure corpus using installed package exports, packaged
 lowering and provider builds. It type-checks the public declarations and
@@ -40,6 +44,8 @@ before and after execution. Full workspace replays remain directly selectable
 for development. No workspace links or installed dependency edits
 are permitted. The report `s3-packed-acceptance.json` includes all tarball
 SHA-256 identities and target execution counts in the acceptance task directory.
+The separate `s3-body-installed` feature gate covers `getBody` and its bounded
+opaque binary response contract.
 The retained `clean-machine-*/corpora.json` report also records every internal
 corpus result and duration. See [testing](./testing.md) for the complete shared
 corpus ownership map and the workspace-only multifile assertion owner.
@@ -61,7 +67,7 @@ node scripts/release-feature-acceptance.cjs
 ```
 
 Run from a clean, committed candidate after restoring lockfile-pinned dependencies
-and building the workspace. The command selects all eleven gates through the registered
+and building the workspace. The command selects all twelve gates through the registered
 runner with fresh report paths. Within a recovery-aware seal, verified
 same-candidate checkpoints may supply completed gates; every result records
 whether it executed or was reused. It requires complete terminal passing coverage,
@@ -74,9 +80,10 @@ change requires another replay on the new candidate.
 
 | Gate | Required installed acceptance |
 | --- | --- |
+| `terminal-installed` | Versioned package host-extension contract and both GRIP terminal ABIs; live transport qualification remains separate |
 | `node01-installed` | Finite production Node HTTP, artifact/ABI/version failures, overload, draining and secret-safe diagnostics |
 | `arc01-installed` | Package-owned Entities execution and provider loading without workspace product modules |
-| `jwt-installed-workflow` | Signing/verification, rotation, cleanup and explicit composition rejection |
+| `jwt-installed-workflow` | Signing/verification, rotation, cleanup and explicit composition eligibility |
 | `str02-installed`, `str02b-installed` | Node JavaScript/Native request forwarding, ownership, cancellation and real incremental HTTP |
 | `str03b-installed` | Enabled experimental Node generated output, slow writers and disconnects; no support promotion |
 | `ast01-installed` | Assets signing facade and installed declarations |
@@ -91,6 +98,7 @@ fixtures remain injected evidence, distinct from local-engine and deployed proof
 
 | Separate coverage | Disposition |
 | --- | --- |
+| `stab03-installed` | JWT-02.3 exact-package Native signature/Crypto/S3 and independent schema matrix, plus generic composed consumer; local Fastly ABI evidence only |
 | `str03c-bounded-transforms` | Experimental workspace Native/JavaScript proof in the aggregate profile; installed transform qualification remains pending |
 | `kv-conditional-acceptance` | Separately mandatory local K4 proof plus deployed Pulse cross-location evidence, as described below |
 

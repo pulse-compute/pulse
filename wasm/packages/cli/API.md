@@ -68,8 +68,15 @@ export default handler
 Every managed handler is async-shaped:
 
 ```ts
-type Handler = (ctx: PulseContext) => Promise<PulseResult | PulseFetchResponse>
+type Handler = (ctx: PulseContext) => Promise<PulseResult | PulseFetchResponse | PulsePackageResponse>
 ```
+
+`PulsePackageResponse` is a type-only Web `Response` marker for supported package
+facades, including Assets responses, `s3.getBody`, and GRIP response helpers.
+It makes those results assignable to handlers, middleware, and error handlers;
+it is not a runtime brand or proof of body ownership. A raw `Response` is not
+assignable to this marker. Native source admission and provider eligibility
+remain independent checks; a type assertion cannot grant Native support.
 
 For native targets the compiler erases the async wrapper. Awaited Pulse effects lower into the existing explicit effect and continuation state machine; no Promise runtime or Asyncify transform is linked. Awaiting a proven synchronous `ctx` expression is redundant and may warn, while arbitrary non-Pulse awaits mark the native eligibility boundary. The canonical [handler authoring reference](./docs/reference/handler-authoring.md) defines the static language subset; the [compatibility matrix](./docs/reference/compatibility-matrix.md) owns the tested four-mode claims.
 
@@ -250,7 +257,7 @@ durable storage and does not cross an invocation boundary.
 
 ```ts
 interface PulseFetchInitBase {
-  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH'
+  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
   readonly headers?: Readonly<Record<string, string>> | readonly [string, string][]
   readonly timeoutMs?: number
   readonly errors?: 'collect'
@@ -270,10 +277,11 @@ ctx.fetch(url: string, init?: PulseFetchInit & { errors?: undefined; timing?: fa
 ctx.fetch(url: string, init: PulseFetchInit): PulseFetchOperation<boolean, boolean>
 ```
 
-Outbound methods are `GET`, `HEAD`, `POST`, `PUT`, and `PATCH`. `GET` and
-`HEAD` cannot carry a body. `POST`, `PUT`, and `PATCH` accept text or JSON
-bodies; Native JSON requires a registered schema. Incoming opaque-body
-forwarding retains its separately admitted `POST`-only shape.
+Outbound methods are `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and
+`OPTIONS`. `GET` and `HEAD` cannot carry a body. `POST`, `PUT`, `PATCH`,
+`DELETE`, and `OPTIONS` accept text or JSON bodies; Native JSON requires a
+registered schema. Incoming opaque-body forwarding retains its separately
+admitted `POST`-only shape.
 
 Choose text/opaque `body` or `json`, never both. `schema` describes a JSON
 request body; it is invalid without `json`. `PulseIncomingBody` is the opaque
@@ -910,7 +918,7 @@ Older `/pulsewasm` imports are compatibility-only and are isolated in the
 
 ## Entities API
 
-`@pulse-compute/entities` is part of the synchronized `1.0.0-beta.11` package
+`@pulse-compute/entities` is part of the synchronized `1.0.0-rc.1` package
 set. The application surface has two runtime values:
 
 ```ts

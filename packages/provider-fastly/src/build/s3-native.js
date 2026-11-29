@@ -2,6 +2,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pulseS3AssemblyScriptSource } = require('@pulse-compute/s3/pulsewasm-native');
+const UPLOAD_IMPORTS = Object.freeze(['fastly_http_req:send_async_streaming', 'fastly_http_body:abandon',
+  'fastly_async_io:is_ready', 'fastly_http_req:framing_headers_mode_set', 'fastly_http_req:header_values_get']);
 const S3_IMPORTS = Object.freeze([
   'fastly_async_io:select', 'fastly_http_req:pending_req_poll_v2', 'fastly_http_req:cache_override_set',
   'fastly_http_req:auto_decompress_response_set', 'fastly_http_req:close', 'fastly_http_resp:close', 'fastly_http_body:close',
@@ -22,9 +24,18 @@ function s3NativeSource(plan, bindings) {
   for (const binding of bindings.s3) {
     lines.push(`case ${binding.index}:`);
     for (const [field, input] of Object.entries({ method: 'method', range: 'range', ifNoneMatch: 'ifNoneMatch', contentType: 'contentType', endpoint: 'endpoint', bucket: 'bucket', region: 'region', backend: 'backend', id: 'accessKeyIdSecret', secret: 'secretAccessKeySecret', token: 'sessionTokenSecret' })) lines.push(`value.${field} = ${JSON.stringify(binding[input] || '')};`);
-    lines.push(`value.max = ${binding.maxTextBytes}; value.timeout = ${binding.timeoutMs}; break;`);
+    lines.push(`value.uploadMax = ${binding.maxUploadBytes || 0}; value.max = ${binding.maxTextBytes}; value.timeout = ${binding.timeoutMs}; break;`);
   }
   lines.push('default: unreachable();', '}', 'return value;', '}');
-  return [contribution.source, fs.readFileSync(path.join(__dirname, 's3-native.as.ts'), 'utf8'), fs.readFileSync(path.join(__dirname, 's3-body.as.ts'), 'utf8'), lines.join('\n')].join('\n');
+  const upload = plan.effects.some(effect => effect.kind === 's3.putBody');
+  // Avoid reserving upload staging memory in read-only or text-only modules.
+  const uploadSource = upload ? fs.readFileSync(path.join(__dirname, 's3-upload.as.ts'), 'utf8') : [
+    'const __s3_upload_enabled: bool = false;',
+    'let __s3_upload_claimed: bool = false;',
+    'function __s3_upload_length_header(): i32 { unreachable(); }',
+    'function __s3_upload_start(index: i32, req: i32, writer: i32, backend: Uint8Array, length: i32): void { unreachable(); }',
+    'function __s3_upload_release_input(): void { unreachable(); }'
+  ].join('\n');
+  return [contribution.source, uploadSource, fs.readFileSync(path.join(__dirname, 's3-native.as.ts'), 'utf8'), fs.readFileSync(path.join(__dirname, 's3-body.as.ts'), 'utf8'), lines.join('\n')].join('\n');
 }
-module.exports = { S3_IMPORTS, s3NativeSource };
+module.exports = { UPLOAD_IMPORTS, S3_IMPORTS, s3NativeSource };

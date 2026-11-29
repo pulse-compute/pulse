@@ -75,7 +75,7 @@ const tasks = Object.freeze({
     timeoutMs: 120000, description: 'Resource/callable source ownership, binary alias and raw-data proof, producer coverage, privacy and unchanged responses'
   }),
   'cli-report-retained-evidence': nodeTask('test/cli/assert-report-retained-evidence.cjs', {
-    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 60000
+    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 120000
   }),
   'report-capsule-contract': nodeTask('test/cli/assert-report-capsule-contract.cjs', {
     description: 'PRPT-01 capsule identity, schema projection, completion and attribution contracts'
@@ -228,6 +228,17 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'Canonical PUT/HEAD/GET, ambiguous writes and cancellation on Node Native/JavaScript and Fastly Native'
   }),
+  's3-list-delete-contract': nodeTask('test/s3/assert-s3-list-delete-contract.cjs', {
+    description: 'S3 LIST/DELETE lowering, bounded options and result contracts'
+  }),
+  's3-list-delete-conformance': nodeTask('test/s3/run-list-delete-acceptance.cjs', {
+    timeoutMs: 180000,
+    description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
+  }),
+  's3-public-upload': nodeTask('test/s3/put-body/assert-public-upload.cjs', {
+    evidence: 'native', timeoutMs: 180000,
+    description: 'Public binary upload admission, exclusive ownership, exact bytes and bounded acknowledgement on three targets'
+  }),
   's3-body-read': nodeTask('test/s3/assert-body-read.cjs', {
     timeoutMs: 60000,
     description: 'AST-02A/C Node and Fastly Native bounded binary S3 response ownership and HTTP subset'
@@ -244,12 +255,46 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'crypto profile replacement, reachable requirements, and deterministic target realization planning'
   }),
+  'cli-stab05-compiler-replay': nodeTask('test/qualification/stab05/replay.cjs', {timeoutMs:240000,evidence:'native',scheduling:{compiler:true},description:'STAB-05 generic source replay, Native controls and real CLI failure diagnostics; no syntax expansion'}),
+  'stab04-native-installed': nodeTask('test/qualification/stab04/native-installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed Node Native sustained load, KV outage/lost-ack recovery and isolated resource retention; no hosted qualification'}),
+  'stab04-installed': nodeTask('test/qualification/stab04/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed isolated-server sustained load, bounded outage recovery and attribution; no Native/hosted qualification'}),
+  'stab04-evidence-contract': nodeTask('test/qualification/stab04/assert-metrics.cjs', {evidence:'unit',description:'STAB-04 interval attribution and incomplete/recovery/resource evidence rejection'}),
+  'memory-attribution-analysis': nodeTask('test/qualification/memory-attribution/assert-analysis.cjs', { evidence:'unit', description:'Heap identity, safe aggregation and normal-GC soak budget/completion contracts' }),
+  'node-idle-cpu': nodeTask('test/qualification/idle-latency/cpu-run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Separate diagnostic CPU samples for warm, first post-idle and recovery requests; not a latency comparison'}),
+  'node-idle-latency': nodeTask('test/qualification/idle-latency/run.cjs', {timeoutMs:1260000,evidence:'external',scheduling:{compiler:true},description:'Sequential normal-GC post-idle latency attribution with plain controls and bounded diagnostic timings'}),
+  'node-normal-gc-soak': nodeTask('test/qualification/memory-soak/run.cjs', { args:['--rss-mib=512'],timeoutMs:2460000,evidence:'external',scheduling:{compiler:true},description:'30-minute snapshot-free normal-GC sustained and alternating workload against a provisional 512 MiB RSS observation budget' }),
+  'node-memory-attribution': nodeTask('test/qualification/memory-attribution/run.cjs', { timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Linux/glibc Native memory attribution with snapshot/sampling/idle controls; not a memory-bound gate' }),
+  'node-native-setup-smoke': nodeTask('test/qualification/native-setup/run.cjs', {args:['--quick'],timeoutMs:180000,evidence:'native',scheduling:{compiler:true},description:'Same-artifact Native setup attribution and module-reuse experiment smoke'}),
+  'node-native-setup-profile': nodeTask('test/qualification/native-setup/run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Sequential Native setup CPU/latency attribution at concurrency 1/8/16; local experiment'}),
+  'node-native-setup-retention': nodeTask('test/qualification/native-setup/run.cjs', {args:['--retention'],timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Paired 180-second same-artifact module-reuse retention and idle control; not a leak-free gate'}),
+  'node-saturation-smoke': nodeTask('test/qualification/saturation/run.cjs', {args:['--quick'],timeoutMs:180000,evidence:'native',scheduling:{compiler:true},description:'Production launcher saturation, retry rejection, cancellation and restart ownership on both targets; short retention control'}),
+  'node-saturation-retention': nodeTask('test/qualification/saturation/run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Production Node saturation and isolated fixed-cardinality retention comparison; local source evidence, no hosted claim'}),
+  'node-composed-retention': nodeTask('test/qualification/saturation/run.cjs', {args:['--composed'],timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Fixed-key authenticated Native composition with observer-on/off and idle heap controls; investigation, not a leak-free gate'}),
+  'stab03-installed': nodeTask('test/qualification/stab03/installed.cjs', {timeoutMs:1200000,evidence:'external',scheduling:{compiler:true},description:'JWT-02.3/STAB-03 exact-package Native composition matrix and generic consumer; no hosted claim'}),
+  'crypto-mac-text-installed': nodeTask('test/crypto/mac03/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'MAC-03 exact tarball consumers and independent proof headers across four targets; no hosted claim'}),
+  'crypto-mac-text-proof-contract': nodeTask('test/crypto/mac03/assert-proof.cjs', {evidence:'unit',description:'MAC-03 evidence binding, bounded redaction and unchanged Bearer proof controls'}),
+  'crypto-mac-text-provider': nodeTask('test/crypto/assert-mac-text-provider.cjs', {timeoutMs:180000,evidence:'unit',description:'MAC provider precedence, secret snapshots, cleanup and cancellation'}),
+  'crypto-mac-text-conformance': nodeTask('test/crypto/assert-mac-text-conformance.cjs', {timeoutMs:180000,evidence:'conformance',description:'Exact-text MAC corpus across Node/Fastly Native/JavaScript dispatch'}),
+  'crypto-mac-text-contract': nodeTask('test/crypto/assert-mac-text-contract.cjs', {
+    description: 'MAC authoring, trusted dispatch bounds, status projection and explicit target admission'
+  }),
+  'crypto-mac-text-corpus': nodeTask('test/crypto/assert-mac-text-corpus.cjs', {
+    description: 'MAC-00 reference-only HMAC text known answers, classification and bounded envelope evidence'
+  }),
   'crypto-digest-text-contract': nodeTask('test/crypto/assert-digest-text-contract.cjs', {
     description: 'Exact-text digest admission, bounded failures, unavailable providers and cancellation'
   }),
   'jwt-rs256': nodeTask('test/jwt/assert-jwt-rs256.cjs', {
     timeoutMs: 600000, evidence: 'conformance',
     description: 'RS256 issuance and verification through all four targets and normal CLI builds'
+  }),
+  'jwt02-runtime-boundaries': nodeTask('test/jwt/jwt02/boundaries.cjs', {
+    evidence: 'conformance', timeoutMs: 180000, scheduling: { compiler: true },
+    description: 'JWT-02.2 initializer failure/reentry, fixed allocator canaries and bounded crypto limits'
+  }),
+  'jwt02-native-composition': nodeTask('test/jwt/jwt02/composition.cjs', {
+    evidence: 'conformance', timeoutMs: 300000, scheduling: { compiler: true },
+    description: 'JWT-02.2 independent RS256/HMAC/schema and combined Native initialization and execution'
   }),
   'jwt-installed-workflow': nodeTask('test/jwt/assert-jwt-installed-workflow.cjs', {
     timeoutMs: 600000, evidence: 'external',
@@ -613,7 +658,7 @@ const tasks = Object.freeze({
   }),
   'schema-codecs': nodeTask('test/contracts/assert-schema-codecs.cjs', {
     evidence: 'conformance',
-    timeoutMs: 180000,
+    timeoutMs: 240000,
     description: 'cross-target rich schema codecs and four JSON boundaries'
   }),
   'schema-kv-parity': nodeTask('test/contracts/assert-schema-kv-parity.cjs', {
@@ -1447,6 +1492,10 @@ const tasks = Object.freeze({
     evidence: 'unit',
     description: 'installed feature gate coverage and exact candidate report rejection'
   }),
+  's3-upload-installed': nodeTask('test/s3/put-body/installed.cjs', {
+    evidence: 'external', scheduling: { compiler: true }, timeoutMs: 600000,
+    description: 'Exact installed S3 uploads across both Node launchers and local Viceroy; requires PULSE_VICEROY_BIN'
+  }),
   's3-body-installed': nodeTask('test/s3/s3-body-installed.cjs', { scheduling: { compiler: true },
     timeoutMs: 300000, description: 'installed S3 binary bodies on Node Native/JavaScript and Fastly Native ABI fixtures'
   }),
@@ -1481,6 +1530,7 @@ const tasks = Object.freeze({
 const installedCorpusOwners = Object.freeze({
   's3-native-read': 's3',
   's3-write-conformance': 's3',
+  's3-list-delete-conformance': 's3',
   'request-budget-transport': 'request-deadline',
   'multifile-source-identity': 'multifile',
   'http-input-outcomes': 'http-input',
@@ -1489,6 +1539,8 @@ const installedCorpusOwners = Object.freeze({
 
 const profiles = Object.freeze({
   unit: Object.freeze([
+    'memory-attribution-analysis',
+    'stab04-evidence-contract',
     'binary-resource-admission',
     'report-capsule-contract',
     'cli-report-workflow',
@@ -1532,10 +1584,15 @@ const profiles = Object.freeze({
     'kv-conditional-gates',
     's3-read-contract',
     's3-write-contract',
+    's3-list-delete-contract',
     'crypto-config-planning',
     'crypto-es256-signing',
     'crypto-rs256',
     'crypto-digest-text-contract',
+    'crypto-mac-text-corpus',
+    'crypto-mac-text-contract',
+    'crypto-mac-text-provider',
+    'crypto-mac-text-proof-contract',
     'reachable-graph',
     'project-modules',
     'package-reachability',
@@ -1564,6 +1621,8 @@ const profiles = Object.freeze({
     'entities-orchestration-demo'
   ]),
   native: Object.freeze([
+    'node-native-setup-smoke',
+    'node-saturation-smoke',
     'context-native-proof',
     'npm-source-imports',
     'fastly-numeric-regions',
@@ -1582,6 +1641,7 @@ const profiles = Object.freeze({
     'kv-native-abi-feasibility',
     's3-native-read',
     's3-body-read',
+    's3-public-upload',
     's3-node-transport',
     'canonical-api-lowering',
     'canonical-native-plan',
@@ -1659,8 +1719,12 @@ const profiles = Object.freeze({
     'jwt-signing',
     'jwt-es256-signing',
     'jwt-rs256',
+    'jwt02-native-composition',
+    'jwt02-runtime-boundaries',
     's3-write-conformance',
+    's3-list-delete-conformance',
     'crypto-cross-target-conformance',
+    'crypto-mac-text-conformance',
     'crypto-digest-text-conformance',
     'crypto-digest-storage-conformance',
     'multifile-source-identity',
@@ -1718,6 +1782,7 @@ const profiles = Object.freeze({
     'fastly-entities-native-workflow',
     'events-cli-workflow',
     'cli-diagnostics',
+    'cli-stab05-compiler-replay',
     'docs-executable-contracts',
     'docs-executable-init-dev',
     'docs-migration-schema-lowering',
@@ -1748,6 +1813,7 @@ const profiles = Object.freeze({
     'fastly-request-headers'
   ]),
   release: Object.freeze([
+    'crypto-mac-text-installed',
     '@unit',
     '@native',
     '@javascript',

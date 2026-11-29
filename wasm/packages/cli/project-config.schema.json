@@ -1,6 +1,6 @@
 {
   "schemaVersion": "pulse.project-config-schema-bundle.v1",
-  "releaseVersion": "1.0.0-beta.11",
+  "releaseVersion": "1.0.0-rc.1",
   "project": {
     "schemaVersion": "pulse.project-config-schema.v1",
     "discovery": [
@@ -23,7 +23,7 @@
       {
         "id": "crypto",
         "title": "Cryptographic requirements",
-        "description": "Declare exact algorithms for the global or selected profile and resolve one target realization without fallback. This surface is part of the synchronized 1.0.0-beta.11 package set."
+        "description": "Declare exact algorithms for the global or selected profile and resolve one target realization without fallback. This surface is part of the synchronized 1.0.0-rc.1 package set."
       },
       {
         "id": "schemas",
@@ -437,7 +437,7 @@
         "precedence": "Configuration value.",
         "security": "Only named credential references are configuration. Runtime keys cannot override authority.",
         "diagnostics": [],
-        "description": "Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768) and timeoutMs (1–30000, default 10000).",
+        "description": "Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).",
         "path": "node.bindings.s3",
         "scope": "Node Native and JavaScript S3",
         "section": "node",
@@ -545,7 +545,7 @@
         "precedence": "Configuration value.",
         "security": "Credentials resolve through the configured Secret Store at execution. Dynamic backend authority and guest endpoint overrides are forbidden.",
         "diagnostics": [],
-        "description": "Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768) and timeoutMs (1–30000, default 10000).",
+        "description": "Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).",
         "path": "fastly.bindings.s3",
         "scope": "Fastly Native S3",
         "section": "fastly",

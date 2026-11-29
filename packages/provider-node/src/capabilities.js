@@ -3,7 +3,7 @@
 const NODE_JWT_VERIFY_CAPABILITY = 'jwt.verify';
 
 const NODE_CANONICAL_PROVIDER_CAPABILITIES = Object.freeze([
-  's3.head', 's3.getText', 's3.putText', 's3.getBody',
+  's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody',
   'request',
   'package.invoke',
   'request.body.forward',
@@ -14,6 +14,7 @@ const NODE_CANONICAL_PROVIDER_CAPABILITIES = Object.freeze([
   'response.custom',
   'fetch',
   'time.wall-clock',
+  'crypto.verifyMacText',
   'crypto.digestText',
   'config.get',
   'secret.get',
@@ -40,6 +41,7 @@ const NODE_CANONICAL_PROVIDER_LOWERING = Object.freeze({
   'response.output': 'node.http.generated-output-v1',
   fetch: 'node.fetch.dispatch',
   'time.wall-clock': 'node.runtime.time.now',
+  'crypto.verifyMacText': 'node.crypto.verify-mac-text',
   'crypto.digestText': 'node.crypto.digest-text',
   'config.get': 'node.runtime.config.get',
   'secret.get': 'node.runtime.secret.get',
@@ -56,6 +58,7 @@ const NODE_CANONICAL_PROVIDER_LOWERING = Object.freeze({
   's3.getText': 'node.native.s3.getText',
   's3.putText': 'node.native.s3.putText',
   's3.getBody': 'node.s3.opaque-body',
+  's3.list': 'node.s3.list', 's3.delete': 'node.s3.delete', 's3.putBody': 'node.s3.putBody',
   'assets.lookup': 'node.runtime.assets.lookup',
   'grip.broadcast': 'node.http.grip.publish',
   [NODE_JWT_VERIFY_CAPABILITY]: 'node.native.jwt.verify',
@@ -65,7 +68,7 @@ const NODE_CANONICAL_PROVIDER_LOWERING = Object.freeze({
 
 const NODE_NATIVE_TARGET_CAPABILITIES = Object.freeze([
   'package.invoke',
-  's3.head', 's3.getText', 's3.putText', 's3.getBody',
+  's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody',
   NODE_JWT_VERIFY_CAPABILITY,
   'jwt.sign',
   'jwt.verify.hs256',
@@ -75,6 +78,7 @@ const NODE_NATIVE_TARGET_CAPABILITIES = Object.freeze([
   'event.ingress',
   'event.emit',
   'time.wall-clock',
+  'crypto.verifyMacText',
   'crypto.digestText'
 ]);
 

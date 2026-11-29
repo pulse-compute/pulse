@@ -506,6 +506,8 @@ export interface PulseIncomingBodyOwnership {
   bindInvalidation(callback: (error: unknown) => void): void;
   structured(): void;
   readTextChunk(budget: PulseRequestBudget): Promise<{ readonly done: boolean; readonly text: string }>;
+  claimUpload(marker: unknown): void;
+  takeUpload(): { body: ReadableStream<Uint8Array> | null; headers: readonly (readonly [string, string])[] };
   claim(marker: unknown, init: unknown): void;
   forward(url: string, init: unknown, execution: PulseJavascriptEffectHostExecution): Promise<Response>;
   close(): Promise<void>;
@@ -515,6 +517,7 @@ export interface PulseIncomingBodyOwnership {
 export declare function createIncomingBodyOwnership(transport: {
   readonly responseSignal?: AbortSignal;
   readTextChunk?(budget: PulseRequestBudget): Promise<{ readonly done: boolean; readonly text: string }>;
+  uploadInput?(): ReturnType<PulseIncomingBodyOwnership['takeUpload']>;
   validate(init: unknown): void;
   forward(url: string, init: unknown, execution: PulseJavascriptEffectHostExecution): Promise<Response>;
   cancel(reason?: unknown): unknown;

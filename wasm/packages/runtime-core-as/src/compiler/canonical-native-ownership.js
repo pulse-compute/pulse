@@ -16,12 +16,14 @@ const intrinsics = new Set(['request.header', 'request.text', 'request.json', 'r
 // slots and pinned opaque wrappers outlive the synchronous provider call.
 const effects = new Set(['fetch', 'config.get', 'secret.get', 'kv.get', 'kv.put',
   'kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'time.now',
-  'package.invoke', 'crypto.digestText', 'grip.channel', 'grip.hold', 'grip.publish', 'grip.broadcast',
-  'assets.lookup', 'jwt.verify', 'jwt.sign', 's3.head', 's3.getText', 's3.putText', 's3.getBody']);
+  'package.invoke', 'crypto.verifyMacText', 'crypto.digestText', 'grip.channel', 'grip.hold', 'grip.publish', 'grip.broadcast',
+  'assets.lookup', 'jwt.verify', 'jwt.sign', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete']);
 const capabilities = new Set(['request', 'request.method', 'request.url', 'request.path',
   'request.headers', 'request.header', 'request.text', 'request.json', 'response.json',
   'response.text', 'schema.decode', 'schema.encode', 'state.get', 'state.set', 'logging',
-  'kv', 'response', 'request.body.forward', ...effects]);
+  // Realtime samples are scalar provider inputs (e.g. S3 signing). The time.now
+  // effect publishes its boxed result through the already traced ready slot.
+  'time.wall-clock', 'kv', 'response', 'request.body.forward', ...effects]);
 
 function prepareHandleOwnership({ plan, policy, schemaActive, budgeted, expressions, eventReachable }) {
   if (policy !== undefined && policy !== HANDLE_OWNERSHIP_POLICY) throw new TypeError('Unknown private handle ownership policy');

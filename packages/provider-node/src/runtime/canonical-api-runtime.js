@@ -205,15 +205,24 @@ function responseIsStructured(method, headers, status = 200) {
     || contentType.includes('application/x-www-form-urlencoded');
 }
 
-async function readStructuredResponseText(response, maxBytes, signal, timing) {
+async function readStructuredResponseText(response, maxBytes, signal, timing, executionObserver) {
   const limit = Number.isSafeInteger(Number(maxBytes)) && Number(maxBytes) > 0 ? Number(maxBytes) : 65_536;
   const declared = Number(response.headers && response.headers.get && response.headers.get('content-length'));
   if (Number.isSafeInteger(declared) && declared > limit) {
+    if (response.body) {
+      try { Promise.resolve(executionObserver ? executionObserver.cleanup('body', () => response.body.cancel()) : response.body.cancel()).catch(() => {}); } catch (_) {}
+    }
     throw new hostRuntime.CanonicalRuntimeError('BodyTooLargeError', 'PULSE_BODY_TOO_LARGE', `Fetched response exceeds the ${limit} byte structured-body limit.`, { bytes: declared, maxBytes: limit });
   }
   if (!response.body) { timing?.body(true); return ''; }
   const reader = response.body.getReader();
-  const cancel = () => { Promise.resolve(reader.cancel(signal.reason)).catch(() => {}); };
+  let cancelled = false;
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    try { Promise.resolve(executionObserver ? executionObserver.cleanup('body', () => reader.cancel(signal?.reason)) : reader.cancel(signal?.reason)).catch(() => {}); }
+    catch (_) { /* preserve execution failure */ }
+  };
   if (signal?.aborted) cancel();
   else signal?.addEventListener('abort', cancel, { once: true });
   const chunks = [];
@@ -228,12 +237,12 @@ async function readStructuredResponseText(response, maxBytes, signal, timing) {
       if (chunk.byteLength) timing?.body();
       bytes += chunk.byteLength;
       if (bytes > limit) {
-        try { await reader.cancel(); } catch (_) { /* best effort */ }
+        cancel();
         throw new hostRuntime.CanonicalRuntimeError('BodyTooLargeError', 'PULSE_BODY_TOO_LARGE', `Fetched response exceeds the ${limit} byte structured-body limit.`, { bytes, maxBytes: limit });
       }
       chunks.push(chunk);
     }
-  } finally {
+  } catch (error) { cancel(); throw error; } finally {
     signal?.removeEventListener('abort', cancel);
     try { reader.releaseLock(); } catch (_) { /* already released */ }
   }
@@ -265,7 +274,10 @@ async function executeLiveFetch(normalized, fetchImplementation, options = {}) {
     });
     options.fetchTiming?.headers();
     if (controller.signal.aborted) {
-      if (response.body) void response.body.cancel(controller.signal.reason).catch(() => {});
+      if (response.body) {
+        if (options.cancelResponseBody) options.cancelResponseBody(response.body);
+        else void response.body.cancel(controller.signal.reason).catch(() => {});
+      }
       throw controller.signal.reason;
     }
     const headers = responseHeaders(response);
@@ -275,17 +287,19 @@ async function executeLiveFetch(normalized, fetchImplementation, options = {}) {
     if (structured) {
       const body = normalized.init.method === 'HEAD' || !responseStatusAllowsBody(response.status)
         ? ''
-        : await readStructuredResponseText(response, options.maxFetchBodyBytes || options.maxBodyBytes, controller.signal, options.fetchTiming);
+        : await readStructuredResponseText(response, options.maxFetchBodyBytes || options.maxBodyBytes, controller.signal, options.fetchTiming, options.executionObserver);
       if (normalized.init.method === 'HEAD' || !responseStatusAllowsBody(response.status)) options.fetchTiming?.body();
       return { status: response.status, kind: 'text', headers, body };
     }
     const bodyStream = response.body && typeof Readable.fromWeb === 'function' ? Readable.fromWeb(response.body) : response.body;
+    if (bodyStream) options.registerResponseBody?.(bodyStream);
     if (bodyStream && options.requestBudget) {
       // Until normal handoff, the request still owns an opaque result. A late
       // response after expiry must be disposed without an unhandled error.
       if (typeof bodyStream.on === 'function') bodyStream.on('error', () => {});
       options.requestBudget.onAbort(() => {
-        if (typeof bodyStream.destroy === 'function') bodyStream.destroy(options.requestBudget.signal.reason);
+        if (options.cancelResponseBody) options.cancelResponseBody(bodyStream);
+        else if (typeof bodyStream.destroy === 'function') bodyStream.destroy(options.requestBudget.signal.reason);
         else if (!bodyStream.locked) void bodyStream.cancel(options.requestBudget.signal.reason).catch(() => {});
       });
     }
@@ -547,9 +561,10 @@ function createNodeProviderAdapter(baseOptions = {}) {
     dispatchFetch,
     async dispatchEffect(effect, executionOptions = {}) {
       if (effect.kind === 'package.invoke') return require('./package-operations.js').executePackageOperation(effect, { ...baseOptions, ...executionOptions, cryptoTarget: 'native' }, name => bindingValue(executionOptions, 'secrets', name));
+      if (effect.kind === 'crypto.verifyMacText') return require('@pulse-compute/crypto/provider').executeMacText(effect, { ...executionOptions, secretLookup: name => bindingValue(executionOptions, 'secrets', name) });
       if (effect.kind === 'crypto.digestText') return require('@pulse-compute/crypto/provider').executeTextDigest(effect, executionOptions);
       if (effect.kind === 'time.now') return portableRuntimeHost.readWallTime(baseOptions.wallClock === undefined ? () => Date.now() : baseOptions.wallClock);
-      if (['s3.head', 's3.getText', 's3.putText', 's3.getBody'].includes(effect.kind)) {
+      if (['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)) {
         const result = await require('./s3-reader.js').readS3(effect, { ...baseOptions, ...executionOptions,
           fetchImplementation: executionOptions.s3FetchImplementation || baseOptions.s3FetchImplementation
             || executionOptions.fetchImplementation || baseOptions.fetchImplementation

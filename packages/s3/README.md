@@ -2,20 +2,49 @@
 
 <!-- pulse-package-status:start -->
 > **Support tier:** Supported provider/extension surface<br>
-> **Audience:** Applications using bounded exact-key object reads and writes through Pulse effects.<br>
+> **Audience:** Applications using bounded S3 reads, writes, single-key deletion and paginated listing through Pulse effects.<br>
 > **Install directly:** Yes, when an application uses S3 object operations.<br>
 > **Supported entry points:** `@pulse-compute/s3`<br>
-> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
+> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list, single-key delete and incoming binary putBody on these three targets. Upload requires maxUploadBytes. Installed acceptance and hosted upload limits remain RC gates. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
 > **npm:** [`@pulse-compute/s3`](https://www.npmjs.com/package/@pulse-compute/s3)<br>
-> **Canonical documentation:** [Package guide](https://pulsecompute.io/v1.0.0-beta.11/packages/s3/)
+> **Canonical documentation:** [Package guide](https://pulsecompute.io/v1.0.0-rc.1/packages/s3/)
 >
-> This release-status block is generated from the synchronized `Pulse 1.0.0-beta.11` package policy.
+> This release-status block is generated from the synchronized `Pulse 1.0.0-rc.1` package policy.
 <!-- pulse-package-status:end -->
 
-This package provides bounded, exact-key `head`, `getText` and `putText` effects for
+This package provides bounded `head`, `getText`, `getBody`, `putText`, `list` and
+single-key `delete` effects for
 Node Native, Node JavaScript and Fastly Native. Await an operation into a local
 variable or use it directly in keyed `ctx.parallel`. The binding is a literal
-logical name; key and text may be runtime strings.
+logical name; key and text may be runtime strings. LIST accepts runtime prefix,
+page size and opaque continuation token options and returns one bounded page.
+DELETE distinguishes acknowledged deletion, definite rejection and unknown
+outcomes. These two additions are unreleased source changes, not beta.11 npm
+features; see the package guide for bounds and versioning semantics.
+
+## Incoming binary upload
+
+After authorizing the caller for the key, directly await the inline body marker.
+
+```ts
+const result = await s3.putBody(ctx, 'objects', key, ctx.req.body())
+```
+
+The binding selects one HTTPS origin and an explicit byte cap. A single SigV4
+PUT uses `UNSIGNED-PAYLOAD`, a signed Content-Length and a signed content type
+(default `application/octet-stream`). Supply one decimal Content-Length. The
+provider checks the cap before reading, meters the stream through EOF and waits
+for an empty 200 acknowledgement. A successful `S3PutBodyResult` carries
+`status: 'stored'`, the measured byte length and an optional opaque ETag.
+A definite rejection returns `not-stored`. After `unknown`, or after losing the
+response, reconcile the exact key and expected object identity before deciding
+whether to submit fresh input. The provider makes one attempt.
+
+Node JavaScript, Node Native and Fastly Native implement the source operation.
+Native upload applications use the existing exclusive-body execution mode. Build
+structured request-body readers and other opaque input transports separately. Installed
+acceptance and hosted size/concurrency qualification remain separate RC gates.
+The 32 MiB configuration ceiling is the upper bound for qualification.
 
 Providers own fixed HTTPS origin, bucket, region, named credential references,
 deadline and transport. Fastly additionally requires a named static backend.
@@ -31,6 +60,7 @@ Put mappings under `<profile>.node.bindings.s3` or
 | `bucket`, `region` | Explicit bucket and signing region |
 | `accessKeyIdSecret`, `secretAccessKeySecret` | Named provider secret references |
 | `sessionTokenSecret` | Optional named session-token reference |
+| `maxUploadBytes` | Optional integer from 1 to 33554432. Omission disables incoming upload. |
 | `maxTextBytes` | 1–2097152; default 32768 |
 | `timeoutMs` | 1–30000; default 10000 |
 | `backend` | Fastly-only named static backend |
@@ -76,12 +106,12 @@ consumer uses generic JSON responses (`strict: false`) to compare the complete
 result unions. Applications using strict JSON must declare response schemas.
 
 The package root is the supported application API in the synchronized
-`1.0.0-beta.11` release candidate. Provider, manifest, compiler and Native
+`1.0.0-rc.1` release candidate. Provider, manifest, compiler and Native
 subpaths are trusted toolchain integration, not application imports. Install
 S3 with the exact compatible Pulse, CLI and provider candidate set; candidate
 preparation does not imply npm publication.
 
-See the [S3 guide](https://pulsecompute.io/v1.0.0-beta.11/packages/s3/) for the
+See the [S3 guide](https://pulsecompute.io/v1.0.0-rc.1/packages/s3/) for the
 lowering contract, support matrix and acceptance boundaries. Local acceptance
 executes Node Native, Node JavaScript and compiled Fastly Native Wasm against
 controlled origins. Live Object Storage evidence follows infrastructure setup.

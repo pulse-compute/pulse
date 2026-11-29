@@ -124,8 +124,8 @@ const examples = Object.freeze([
   Object.freeze({
     id: '13-jwt-es256',
     provider: 'node',
-    guestWasmBytes: 35926,
-    applicationInputBytes: 2848,
+    guestWasmBytes: 38169,
+    applicationInputBytes: 5034,
     linkedGuestInputBytes: 36378,
     capabilities: ['jwt.verify', 'response.text'],
     crypto: Object.freeze({

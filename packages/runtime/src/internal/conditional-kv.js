@@ -191,6 +191,7 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
   let dispatched = false, settled = false, timer, rejectCancellation, resolveTimeout;
   registerKvRedactions(admitted, execution.registerRedactionValue);
   const observe = (outcome) => {
+    execution.executionObserver?.kvOutcome({ mayHaveCommitted: !isRead(admitted) && dispatched && (outcome === 'cancelled' || outcome === 'unknown') });
     if (typeof execution.onKvObservation === 'function') execution.onKvObservation(frozen({
       type: 'kv-lifecycle', kind: admitted.kind, dispatched, mayHaveCommitted: !isRead(admitted) && dispatched && (outcome === 'cancelled' || outcome === 'unknown'), outcome
     }));
@@ -207,7 +208,7 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
     if (clock.now() >= admitted.deadline) return kvFailure(admitted, 'timeout');
     timer = clock.setTimeout(expire, admitted.deadline - clock.now());
     const operationExecution = frozen({ ...execution, signal: controller.signal, deadlineMonotonicMs: admitted.deadline });
-    const work = Promise.resolve().then(async () => {
+    const run = async () => {
       if (controller.signal.aborted) return kvFailure(admitted, 'timeout');
       try {
         const primitive = await prepare(admitted, operationExecution);
@@ -226,9 +227,18 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
         if (normalized.status === 'found' || normalized.status === 'listed') registerKvRedactions(normalized, execution.registerRedactionValue);
         return normalized;
       } catch (error) {
+        // An overdue timer may not have fired yet (for example after event-loop
+        // contention). A rejected preparation/acknowledgement crosses the same
+        // deadline fence as a successful one; retain dispatch uncertainty.
+        if (clock.now() >= admitted.deadline) {
+          controller.abort();
+          return kvFailure(admitted, 'timeout', dispatched);
+        }
         return kvFailure(admitted, dispatched ? 'transport' : error && writeReasons.has(error.kvReason) ? error.kvReason : 'unavailable', dispatched);
       }
-    });
+    };
+    const work = Promise.resolve().then(() => execution.executionObserver
+      ? execution.executionObserver.effect(admitted.kind, run) : run());
     const result = await Promise.race([work, timeout, cancellation]);
     if (signal && signal.aborted) throw cancelled();
     observe(result.status);
