@@ -51,7 +51,8 @@ function main(){
   assert.deepEqual(p.required,{handles:11,backingBytes:34055,records:15,cleanupSteps:12,effects:1});
   assert.equal(p.storageBytes,2944);assert.equal(p.durationNs,2000000000);
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
-  const run=(compiled,request={},fixture={},extra={})=>execute(compiled,{request:{method:'POST',body:'abc',...request},fixtures:{[url]:{echoBody:true,...fixture}},allowAbortedResponse:true,...extra});
+  const run=(compiled,request={},fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,
+    request:{method:'POST',body:'abc',...request},fixtures:{[url]:{echoBody:true,...fixture}},allowAbortedResponse:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cells=[];
   const check=(name,fn)=>{try{fn();cells.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};

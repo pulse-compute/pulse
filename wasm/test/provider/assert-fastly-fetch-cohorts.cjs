@@ -40,7 +40,13 @@ function main(){
  const cases=[],check=(name,fn)=>{try{fn();cases.push(name)}catch(e){e.message=name+': '+e.message;throw e}};
  const observer=[{point:'invocation.closed',owner:'fetch-cohort-proof',order:100,body:`if(__fetch_ra===null)return; const l=__fetch_ra!; if(offsetof<__FCA_Header>()>16)unreachable(); if(!l.closed||l.backing!=__FCA_BACKING)unreachable(); __pulse_fastly_jwt_secret_calls=i32(l.handles);__pulse_fastly_jwt_crypto_calls=i32(l.records);__pulse_fastly_jwt_clock_calls=i32(l.primary);`}];
  const compile=(s,policy='accept-json-or-missing',files={})=>{const plan=planFor(s,policy,false,files);assert.equal(generator.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan,options).manifest.resourceAccounting?.selection,'canonical-fetch-cohorts',s);return generator.compileFastlyNativePlatformCapabilitiesPlan(plan,{...options,lifecycleServices:observer});};
- const run=(c,fixture={},extra={})=>execute(c,{fixtures:{[url]:{body:'hello',headers:[['content-type','application/json'],['x-test','retained']],...fixture}},traceBodyIo:true,sendErrorDetailLayout:'scratch',allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
+ // Paired executions compare full host traces, including the fixture clock's epoch.
+ const run=(c,fixture={},extra={})=>execute(c,{
+   clockUnixSeconds:1_700_000_000,
+   fixtures:{[url]:{body:'hello',headers:[['content-type','application/json'],['x-test','retained']],...fixture}},
+   traceBodyIo:true,sendErrorDetailLayout:'scratch',allowHandledTransportError:true,allowHandledFetchDeadlineError:true,
+   ...extra
+ });
  const plain=generator.compileFastlyNativePlatformCapabilitiesPlan(planFor(source),options);
  const alias=compile(source); assert.equal(alias.manifest.resourceAccounting.selection,'canonical-fetch-cohorts');
  const cleanupStorage=/const __fca_io:usize=memory\.data\((\d+)\)/.exec(alias.source);assert(cleanupStorage&&Number(cleanupStorage[1])>=20+3*4,'cleanup owns a complete ABI detail record and three disjoint outputs');
