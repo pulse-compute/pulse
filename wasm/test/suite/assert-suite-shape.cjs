@@ -57,7 +57,7 @@ const release = expandProfile('release');
 const externalTasks = new Set([
   // Linux/glibc attribution is an explicit diagnostic, not a portable gate.
   'node-memory-attribution',
-  'node-normal-gc-soak',
+  'node-normal-gc-soak', 'node-idle-latency', 'node-idle-cpu',
   'stab03-installed', 'stab04-installed', 'stab04-native-installed',
   'node-native-setup-profile', 'node-native-setup-retention',
   'node-saturation-retention', 'node-composed-retention',

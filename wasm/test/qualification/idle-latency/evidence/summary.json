@@ -1,0 +1,151 @@
+{
+  "version": "pulse.idle-attribution-evidence.v1",
+  "baseline": {
+    "ref": "latest",
+    "sha": "42e145373cf9a2418f0c7f33ff5019da18ae9e51",
+    "tree": "ad556c71c79492fa12d21f62d4f530f05c01b35c"
+  },
+  "main": {
+    "source": "03f22f5775fe6374a443cb286005b3478a25de4d",
+    "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness": {
+      "run.cjs": "2defb5929561ccb46247cdf0aeab30552b944b6f7702c8c5243926f427e48a20",
+      "child.cjs": "a7b8f151ae03f4cdea13e6f054b775e41c0e61b442f3cfb53b20a51f5dc7a7c2",
+      "instrument.cjs": "b2e0f5eab84d8ed38161ab16787c28602a42f7f5d2daab83d8d5a60c6e05d95d",
+      "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+      "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+    },
+    "build": {
+      "manifestSha256": "eb9a226d32d0a438dc431c7b78d445765ce2905004c6d96e9ae8afbea3a5a320",
+      "wasmSha256": "085403c8cd2f9132e9ab6f7ffc61d520f03b3ada0ed788f65bcaf6a5512b1940",
+      "wasmBytes": 109906,
+      "applicationSha256": "8fbbd4de9d518712dd2e220429640826dc1dd1c6807165642823a42283df4b77"
+    },
+    "measuredRequests": 5760,
+    "warmupRequests": 8192
+  },
+  "cpu": {
+    "source": "105f85a6bdbf8e8b1ec53f5c9cb59bda941f5ebb",
+    "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness": {
+      "cpu-run.cjs": "36cbb0194afea540738c60b3eee4d9b235ed24d7aebb5d8923839f872989eade",
+      "cpu-child.cjs": "442f96fa7a20ea407ae77779b5a7ae4278bb76d8cffb7a8824557d7c6d195016",
+      "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+      "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+    },
+    "build": {
+      "manifestSha256": "7cd4f4d491939ce0f2dfeec5806aefeb2b4b66f5e2334f3333576a7a3c6b1751",
+      "wasmSha256": "752bb26335d12377af04872017407b1af86f3fcfa96acce86a80d4151e07710e",
+      "wasmBytes": 109906,
+      "applicationSha256": "6c671c91cf7544ddbbb7d27d92afb0a01beb14ed3a63ce2753facfe951f3f2fb"
+    },
+    "measuredRequests": 129,
+    "warmupRequests": 2048
+  },
+  "attempts": [
+    {
+      "name": "idle-latency-smoke-01",
+      "status": "failed",
+      "source": "b99013760046b4bdf7aad1cdfbb88eb398bd0c38",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "df2b33b846cbd55ae769a85044c049eea5e5d0b00831ea80ab2130b70133e99b",
+        "child.cjs": "a7b8f151ae03f4cdea13e6f054b775e41c0e61b442f3cfb53b20a51f5dc7a7c2",
+        "instrument.cjs": "5390fff65d1541210a1bd6109d67f3f77a130c9dcf86ecf2b269272d990a74f1",
+        "contract.cjs": "7b482d5fc67088cf001a700468d29a4f6a7ac12e1a9b08821552b058c7b019d6",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      }
+    },
+    {
+      "name": "idle-latency-smoke-02",
+      "status": "passed",
+      "source": "b99013760046b4bdf7aad1cdfbb88eb398bd0c38",
+      "workingDiffSha256": "5cf4fd50134d65dd7f3f36d9d3f6e60ed6ad9b6d5bf3840ac21615ff6117bfbd",
+      "harness": {
+        "run.cjs": "df2b33b846cbd55ae769a85044c049eea5e5d0b00831ea80ab2130b70133e99b",
+        "child.cjs": "a7b8f151ae03f4cdea13e6f054b775e41c0e61b442f3cfb53b20a51f5dc7a7c2",
+        "instrument.cjs": "b2e0f5eab84d8ed38161ab16787c28602a42f7f5d2daab83d8d5a60c6e05d95d",
+        "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      }
+    },
+    {
+      "name": "idle-latency-full-01",
+      "status": "passed",
+      "source": "03f22f5775fe6374a443cb286005b3478a25de4d",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "2defb5929561ccb46247cdf0aeab30552b944b6f7702c8c5243926f427e48a20",
+        "child.cjs": "a7b8f151ae03f4cdea13e6f054b775e41c0e61b442f3cfb53b20a51f5dc7a7c2",
+        "instrument.cjs": "b2e0f5eab84d8ed38161ab16787c28602a42f7f5d2daab83d8d5a60c6e05d95d",
+        "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      }
+    },
+    {
+      "name": "idle-cpu-smoke-01",
+      "status": "passed",
+      "source": "105f85a6bdbf8e8b1ec53f5c9cb59bda941f5ebb",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "cpu-run.cjs": "36cbb0194afea540738c60b3eee4d9b235ed24d7aebb5d8923839f872989eade",
+        "cpu-child.cjs": "442f96fa7a20ea407ae77779b5a7ae4278bb76d8cffb7a8824557d7c6d195016",
+        "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      }
+    },
+    {
+      "name": "idle-cpu-full-01",
+      "status": "passed",
+      "source": "105f85a6bdbf8e8b1ec53f5c9cb59bda941f5ebb",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "cpu-run.cjs": "36cbb0194afea540738c60b3eee4d9b235ed24d7aebb5d8923839f872989eade",
+        "cpu-child.cjs": "442f96fa7a20ea407ae77779b5a7ae4278bb76d8cffb7a8824557d7c6d195016",
+        "contract.cjs": "01b1c7d5a427772f1dd5d6aa8cff19d10156523333bcc11bf536a1a7af7f43b3",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      }
+    }
+  ],
+  "checks": {
+    "main": "passed four sequential trials, all 60 windows",
+    "cpu": "passed three phases; bounded diagnostics only",
+    "unit": "memory-attribution-analysis and suite-shape passed",
+    "localContracts": "Final maintainer/docs/documentation-release/scope passed; contract report 02 terminal passed, both tasks completed",
+    "testedContentCommit": "7b308cd2176dc38472e671bbe3b732ba95470b9b",
+    "identityNote": "Final focused checks ran with source HEAD 105f85a6 plus registry/docs/evidence additions committed as testedContentCommit. Harness bytes match full-run hashes. Later changes retain check logs/summary only. SVG trailing whitespace was subsequently normalized without changing plotted values.",
+    "checkedFilesSha256": {
+      "wasm/test/suite/registry.cjs": "4c361cf9822333b11b75820ad5a8c2dcc2c0f7765c1d9fc198d33791678b20c1",
+      "wasm/test/suite/assert-suite-shape.cjs": "93260b21de8db87ba85b2e0e63f0ee1fae22dcee205638ddd7816bcdfb812568",
+      "wasm/test/qualification/memory-attribution/assert-analysis.cjs": "9236322dfdefbaecb3315e8338613bba7f479cfc34ae706f6d2c10bcf07f4f23",
+      "wasm/test/qualification/idle-latency/assert-contract.cjs": "ac90c61830f100b2ca8270884d43184bbb927d1a2e2aef116c1dc4013137ae9d"
+    }
+  },
+  "artifactsSha256": {
+    "analysis.json": "5c0f4234c0ad008534a728eef07cc7cc945983c9a5dea1dffb6378d1e53d8fef",
+    "first-wave.svg": "ccfbdb48435da4a426d67b03855bf58069e3261cd7e264a79bb1f4aa9e569152",
+    "idle-contract-01.json.gz": "05e2be54dbd2b5d2b2d0fa6c309e0e4a8da915e095c2614f52e9f6010c782001",
+    "idle-contract-01.log.gz": "2ca5597a775d2eea339134d06e04fd899f50e7ec769e31ba117f1a239421e98e",
+    "idle-contract-02.json.gz": "041b5fdbee820597c73364d1f667f00bfc19c9431d44fb9492097244c805ad79",
+    "idle-contract-02.log.gz": "45e1cfdd58b0f032b4b9ac43169ea9bd0cb64d10ff419247b464c1c0c424f295",
+    "idle-cpu-full-01.log.gz": "2a2a83a0ed69dde2f888bf1cdfdb346dfa842bdfcfc6e9be6994b43e6a05a4b7",
+    "idle-cpu-full-01.report.json.gz": "6ba09b79172d95f49cee14ec9fd84608051f584fe777af3334d0f7c94362ea37",
+    "idle-cpu-smoke-01.log.gz": "f7ebae1c9099991404f58f724b0092d0cc799a78aaceb7ec9285e67dcb56f73c",
+    "idle-cpu-smoke-01.report.json.gz": "b143552b98a8d64ebf2b95db87e4c9ddbe34276fb5ec86b5259024f9aeda8293",
+    "idle-doc-release-01.log.gz": "d3fbb4f9ed057db1e0a4d9d3c43a0c0285409e97773b2ad00afe1eee0d30ed7b",
+    "idle-doc-release-02.log.gz": "28de25be34fe039d43d40e0b15d12e706a0c0c78cc7c215aea9347f96d9ca271",
+    "idle-docs-01.log.gz": "d1971007c6aff7ca9cc935ad779ee66d10a27b51e4ae8a23eda7d26b00481510",
+    "idle-docs-02.log.gz": "33bab2744528f043a1e3a84ba3b6e90437e77c47a3b2ff7eaa5605f4c322989d",
+    "idle-latency-full-01.log.gz": "9604c16ef43a7d6bbf527c035e8224ee04612aa511a802adefd79a555f10ad70",
+    "idle-latency-full-01.report.json.gz": "6a6aa8473b5a6144779cd64231de449b863df8d225694395aca0e1517b7fb2af",
+    "idle-latency-smoke-01.log.gz": "df00588136696d524f6add03021e082526365bd5a753000da67739bb13fc1a0c",
+    "idle-latency-smoke-01.report.json.gz": "ed7d84840ec859263b4f11c6e67ccc347c6f26990a88899c4f45eaeb2044e78e",
+    "idle-latency-smoke-02.log.gz": "6f24c60b24cb3bebf2e5040d2b405f8b97738fd1be6a3762a25489508e25e3e2",
+    "idle-latency-smoke-02.report.json.gz": "503caf8cffe44848b8a4431e146f38b3cf4c5f883f5365be4cc7d7c17a22cb90",
+    "idle-maintainer-01.log.gz": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311",
+    "idle-maintainer-02.log.gz": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311",
+    "idle-scope-01.log.gz": "d06b12a7c1f04c4f8a7c9ea6dfdd7cba47d22a69d65e6a447a0885b50b01deeb",
+    "idle-scope-02.log.gz": "bad7292cc102a02e515bb3f7e8697e07142e4e9536b9f8f330e415ad449c2304",
+    "smoke-01-harness.tar.gz": "57763d8ac102489b1c92cfc883ad893e4ab1ebf5f2a6f350e4195d19897228d7"
+  }
+}
