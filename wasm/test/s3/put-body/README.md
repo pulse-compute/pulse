@@ -129,3 +129,28 @@ Research inputs: [source and ownership](../upload-00/README.md),
 [fault and cleanup findings](../upload-03/README.md),
 [installed and capacity gaps](../upload-05/README.md), and
 [deployed size/deadline observations](../upload-live-01/README.md).
+
+## OR-04 installed local replay
+
+Using the release build toolchain, run the following from the repository root
+with an absolute Viceroy executable path and a fresh receipt path.
+
+```sh
+node wasm/test/s3/put-body/installed.cjs /path/to/viceroy /tmp/upload-receipt.json
+```
+
+The runner packs the release set, installs every tarball into a new external
+consumer, and compares installed files with the archives before and after
+execution. The consumer type-checks the public API and builds the same handler
+for both Node launchers and Fastly Native. The independent loopback origin
+validates SigV4, framing and object bytes, including a full PUT whose
+acknowledgement is withheld. Node input streams and the Fastly ABI fixture
+exercise faults that HTTP clients or Viceroy can mask. Each fault class is
+followed by an independent healthy request.
+
+The receipt records package and artifact identities, handler outcomes and
+local resource observations. For Viceroy the origin remains available during
+recovery, even if an earlier response stays open past the observation window.
+Fixture teardown is recorded separately from provider settlement. The ABI
+fixture can count guest-owned bodies and responses; reclamation of an
+uncancellable host pending request is outside that observation.
