@@ -202,6 +202,65 @@ The HTTP host preserves existing opaque responses without implicit text decoding
 No event transport, TLS termination, automatic environment loading, hot reload,
 or durable KV backend is added by this launcher.
 
+## Fixed admission partitions
+
+Both Node targets accept optional host-owned admission partitions. Reserve
+capacity for foreground and worker routes without changing the application:
+
+```js
+const launcher = createNodeLauncher({
+  target: 'native', buildDir: '/srv/app/dist',
+  maxConcurrentRequests: 8,
+  admission: {
+    partitions: { foreground: 6, worker: 2 },
+    defaultPartition: 'foreground',
+    routes: [{ partition: 'worker', pathPrefix: '/worker' }],
+  },
+});
+```
+
+Each partition reserves a fixed number of request owners. Limits must sum to
+`maxConcurrentRequests`; the global ceiling still applies. There is no borrowing
+or admission queue. A full partition returns 503 before reading the request body
+or invoking application/provider work, even when another partition has room.
+Without `admission`, the existing shared pool and observation shape remain.
+
+Rules match the canonical URL pathname used by the request adapter, excluding
+the query string. A prefix matches itself and descendants at a slash boundary:
+`/worker` matches `/worker/jobs`, but not `/workers`. The longest matching prefix
+wins. An optional `method` restricts a rule to that exact uppercase method and
+wins a tie against a rule for all methods. Unmatched requests use
+`defaultPartition`. Headers and query parameters do not select a partition.
+The reserved GET/HEAD readiness endpoint bypasses application admission and
+still reports initialization, not free capacity. Invalid request URLs return 400.
+
+Configuration is copied and frozen at launcher creation. It accepts 1–32 named
+partitions, each with a positive integer limit, and at most 128 rules. Names
+match `[a-z][a-z0-9-]{0,31}`. Prefixes are canonical absolute URL paths of at most
+256 characters, with no query, fragment or trailing slash except `/`. Explicit
+methods contain 1–32 uppercase letters. Unknown partitions, duplicate
+method/prefix rules, accessor properties and sparse rule arrays fail validation.
+
+Outstanding effects and cleanup keep their original partition's slot after
+HTTP completion, cancellation, forced close and restart. Late registration
+reestablishes ownership in that same partition. Settlement releases the slot;
+restarting does not transfer or forgive retained work.
+
+`status().observation.partitions` exposes a frozen entry per configured name:
+`maxConcurrentRequests`, `ownedRequests`, `availableRequests`,
+`peakOwnedRequests`, `requestsStarted`, `admissionRejected`,
+`oldestOwnedRequestAgeMs`, and effect/cleanup counters with
+`oldestPendingAgeMs`. Available capacity accounts for the global ceiling and
+is a snapshot, not an admission reservation. Request observation records and
+capacity rejections carry the configured `partition` name; unclassified drain
+and invalid-request records do not. No request URL or payload enters these records.
+
+Partitions isolate request-owner capacity. Connections, socket queues, process
+memory and synchronous CPU remain shared. A connection flood or blocking handler
+can still delay every partition. Route assignment is not authorization; enforce
+worker access through the application's existing authentication and ingress
+policy. Tune `maxConnections` and process limits separately.
+
 ## Production observation and cleanup ownership
 
 The launcher accepts an optional `onObservation(record)` host callback and
@@ -289,7 +348,7 @@ contract. Response completion is not a declaration that cleanup has finished.
 
 A request with outstanding provider work or cleanup continues to consume one
 `maxConcurrentRequests` slot after its HTTP handler ends. New application requests
-receive 503 when these owners exhaust capacity. Readiness still reports host
+receive 503 when these owners exhaust global or selected-partition capacity. Readiness still reports host
 initialization, not capacity or dependency health. `close()` waits for handlers
 and tracked work until `shutdownTimeoutMs`; its result includes `pendingEffects`
 and `pendingCleanup` at that instant, and a `drain-completed` record additionally

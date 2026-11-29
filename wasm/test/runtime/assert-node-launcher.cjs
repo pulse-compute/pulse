@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '../../..');
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-node01-local-'));
 async function main() {
 try {
+  await require('./production-admission.cjs')();
   await require('./production-observation-ages.cjs')();
   await require('./production-observation.cjs')();
   const body = nativeResponseBody({chunks: [Buffer.from([0, 255]), new Uint8Array([128]), 'é']});
@@ -31,6 +32,9 @@ try {
   const codecs=spawnSync(process.execPath,[path.join(__dirname,'node-build-schema-codecs.cjs')],{cwd,stdio:'inherit',timeout:120000});
   if(codecs.error)throw codecs.error;
   if(codecs.status!==0)throw new Error('Node build schema codecs failed: '+codecs.status);
+  const partitions=spawnSync(process.execPath,[path.join(__dirname,'node-admission-fixture.cjs')],{cwd,stdio:'inherit',timeout:30000});
+  if(partitions.error)throw partitions.error;
+  if(partitions.status!==0)throw new Error('Node admission partitions failed: '+partitions.status);
 } finally { fs.rmSync(cwd,{recursive:true,force:true}); }
 
 }

@@ -6,11 +6,12 @@ const { createRequestBudget } = require('@pulse-compute/runtime/host');
 const { executeCanonicalNativeModule } = require('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
 const { createNodeProviderAdapter } = require('../runtime/canonical-api-runtime.js');
 const { createNodeKvReference } = require('../runtime/conditional-kv.js');
-const { createNodeJavascriptHandler, nodeRequestToWebRequest, writeWebResponseToNode } = require('../javascript/node-adapter.js');
+const { createNodeJavascriptHandler, nodeRequestToWebRequest, requestUrl, writeWebResponseToNode } = require('../javascript/node-adapter.js');
 const { statusForError } = require('../javascript/lifecycle.js');
 const { normalizeOptions } = require('./config.js');
 const { loadBuild } = require('./build.js');
 const { createLauncherObservation } = require('./observation.js');
+const { selectAdmissionPartition } = require('./admission.js');
 
 function safeError(response, error) {
   if (response.destroyed) return;
@@ -102,8 +103,14 @@ function createNodeLauncher(input) {
         response.end(request.method === 'HEAD' ? undefined : response.statusCode === 200 ? 'ready' : 'not ready');
         return;
       }
-      if (state !== 'ready' || generation !== current || !observation.hasCapacity()) { observation.reject(id, state === 'ready' && generation === current ? 'capacity' : 'draining'); reject(503, 'Service Unavailable'); return; }
-      const scope = observation.begin(id);
+      if (state !== 'ready' || generation !== current) { observation.reject(id, 'draining'); reject(503, 'Service Unavailable'); return; }
+      let partition;
+      if (options.admission) {
+        try { partition = selectAdmissionPartition(options.admission, request.method, new URL(requestUrl(request, options)).pathname); }
+        catch (_) { observation.reject(id, 'invalid-request'); reject(400, 'Bad Request'); return; }
+      }
+      if (!observation.hasCapacity(partition)) { observation.reject(id, 'capacity', partition); reject(503, 'Service Unavailable'); return; }
+      const scope = observation.begin(id, partition);
       const controller = new AbortController();
       const cancelled = () => scope.cancel('cancelled');
       controller.signal.addEventListener('abort', cancelled, { once: true });

@@ -2982,7 +2982,19 @@ or reads development configuration at startup. Builds are trusted executable
 inputs, not a sandbox or an authenticity signature.
 
 The launcher owns readiness, connection/concurrency admission, request budgets,
-bounded drain and restart of the same immutable build. Request cancellation
+bounded drain and restart of the same immutable build. Optional host-owned
+admission partitions reserve fixed request-owner limits whose sum equals the
+global concurrency limit. Bounded static method/path-prefix rules select a
+partition using the request adapter's canonical pathname before body admission
+or application work. Longest segment prefix wins, then method specificity;
+unmatched requests use the configured default. There is no borrowing or queue.
+Capacity exhaustion returns 503, and readiness remains outside application
+admission. The default remains one shared pool. Outstanding effects and cleanup
+retain their original partition across completion, cancellation and restart;
+late registration restores that attribution. Status exposes per-partition
+capacity, rejection counts and outstanding-work ages; request observations
+carry only the configured partition name. Connections and CPU remain shared,
+and route assignment grants no authorization. Request cancellation
 remains with the existing runtime budget and provider adapters. Shutdown revokes
 request authority and destroys sockets at the configured deadline; it does not
 promise CPU preemption or rollback. It installs no process handlers and exits no

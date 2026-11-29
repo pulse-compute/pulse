@@ -16,19 +16,35 @@ function createLauncherObservation(options) {
     requestsCancelled: 0, deadlinesExceeded: 0, admissionRejected: 0, unknownWrites: 0, forcedDrains: 0,
     peakOwnedRequests: 0, lateSettlements: 0, observationsDropped: 0, observerErrors: 0 };
   const effects = counts(), cleanup = counts();
+  const partitions = new Map(Object.entries(options.admission?.partitions || {}).map(([name, limit]) => [name, {
+    name, limit, ownedRequests: 0, peakOwnedRequests: 0, requestsStarted: 0, admissionRejected: 0,
+    effects: counts(), cleanup: counts(), pendingEffects: new Set(), pendingCleanup: new Set()
+  }]));
   let onIdle;
   function snapshot() {
     const now = clock();
     // Late registration can re-add an older owner after newer requests. Examine
     // only live owners; admission/settlement never scans or sorts the collection.
     let oldest = null;
-    for (const owner of owners) if (oldest === null || owner.started < oldest) oldest = owner.started;
+    const partitionStarts = new Map();
+    for (const owner of owners) {
+      if (oldest === null || owner.started < oldest) oldest = owner.started;
+      if (owner.partition && (!partitionStarts.has(owner.partition) || owner.started < partitionStarts.get(owner.partition))) partitionStarts.set(owner.partition, owner.started);
+    }
     const age = started => started === null ? null : Math.max(0, now - started);
     // Operations enter in monotonic start order and are removed at settlement.
     const pendingAge = pending => age(pending.values().next().value?.started ?? null);
     return Object.freeze({ ...totals, ownedRequests: owners.size, oldestOwnedRequestAgeMs: age(oldest),
       effects: Object.freeze({ ...effects, oldestPendingAgeMs: pendingAge(pendingEffects) }),
-      cleanup: Object.freeze({ ...cleanup, oldestPendingAgeMs: pendingAge(pendingCleanup) }) });
+      cleanup: Object.freeze({ ...cleanup, oldestPendingAgeMs: pendingAge(pendingCleanup) }),
+      ...(partitions.size ? { partitions: Object.freeze([...partitions.values()].map(partition => Object.freeze({
+        name: partition.name, maxConcurrentRequests: partition.limit, ownedRequests: partition.ownedRequests,
+        availableRequests: Math.max(0, Math.min(partition.limit - partition.ownedRequests, options.maxConcurrentRequests - owners.size)), peakOwnedRequests: partition.peakOwnedRequests,
+        requestsStarted: partition.requestsStarted, admissionRejected: partition.admissionRejected,
+        oldestOwnedRequestAgeMs: age(partitionStarts.get(partition) ?? null),
+        effects: Object.freeze({ ...partition.effects, oldestPendingAgeMs: pendingAge(partition.pendingEffects) }),
+        cleanup: Object.freeze({ ...partition.cleanup, oldestPendingAgeMs: pendingAge(partition.pendingCleanup) })
+      }))) } : {}) });
   }
   function emit(value) {
     if (!options.onObservation) return;
@@ -45,15 +61,26 @@ function createLauncherObservation(options) {
     } catch (_) { totals.observerErrors++; }
     finally { notifying = false; }
   }
-  function begin(generation) {
+  function begin(generation, partitionName) {
+    const partition = partitions.get(partitionName);
+    if (partitions.size && !partition) throw new TypeError('Unknown Node admission partition.');
     const requestId = ++sequence, start = clock();
     const ownEffects = counts(), ownCleanup = counts();
     const phases = { admissionMs: 0, executionMs: 0, responseMs: 0 };
     let phase = 'admissionMs', phaseStart = start, finished = false, cancellation, observed = 0;
-    const owner = { started: start };
-    owners.add(owner); totals.requestsStarted++;
-    totals.peakOwnedRequests = Math.max(totals.peakOwnedRequests, owners.size);
-    const identity = { requestId, generation, target: options.target };
+    const owner = { started: start, partition };
+    function retain() {
+      if (owners.has(owner)) return;
+      owners.add(owner);
+      totals.peakOwnedRequests = Math.max(totals.peakOwnedRequests, owners.size);
+      if (partition) {
+        partition.ownedRequests++;
+        partition.peakOwnedRequests = Math.max(partition.peakOwnedRequests, partition.ownedRequests);
+      }
+    }
+    retain(); totals.requestsStarted++;
+    if (partition) partition.requestsStarted++;
+    const identity = { requestId, generation, target: options.target, ...(partition ? { partition: partition.name } : {}) };
     function detail(value) {
       if (!options.onObservation) return;
       if (observed++ >= options.maxObservationsPerRequest) { totals.observationsDropped++; return; }
@@ -61,26 +88,33 @@ function createLauncherObservation(options) {
     }
     function release() {
       if (finished && ownEffects.pending === 0 && ownCleanup.pending === 0) {
-        owners.delete(owner); onIdle?.();
+        if (owners.delete(owner) && partition) partition.ownedRequests--;
+        onIdle?.();
       }
     }
     function track(type, kind, work) {
       const local = type === 'effect' ? ownEffects : ownCleanup;
       const global = type === 'effect' ? effects : cleanup;
       const pending = type === 'effect' ? pendingEffects : pendingCleanup;
-      owners.add(owner);
+      const partitionCounts = partition && (type === 'effect' ? partition.effects : partition.cleanup);
+      const partitionPending = partition && (type === 'effect' ? partition.pendingEffects : partition.pendingCleanup);
+      retain();
       const started = clock(), operationId = ++local.started;
       const operation = { started };
       pending.add(operation);
+      partitionPending?.add(operation);
       global.started++; local.pending++; global.pending++;
       local.peak = Math.max(local.peak, local.pending); global.peak = Math.max(global.peak, global.pending);
+      if (partitionCounts) { partitionCounts.started++; partitionCounts.pending++; partitionCounts.peak = Math.max(partitionCounts.peak, partitionCounts.pending); }
       detail({ type: type + '-started', kind, operationId });
       function settle(failed) {
         const durationMs = Math.max(0, clock() - started);
         pending.delete(operation);
+        partitionPending?.delete(operation);
         local.pending--; global.pending--; local.settled++; global.settled++;
         local.durationMs += durationMs; global.durationMs += durationMs;
         if (failed) { local.failed++; global.failed++; }
+        if (partitionCounts) { partitionCounts.pending--; partitionCounts.settled++; partitionCounts.durationMs += durationMs; if (failed) partitionCounts.failed++; }
         if (finished) totals.lateSettlements++;
         detail({ type: type + '-settled', kind, operationId, outcome: failed ? 'failed' : 'completed', durationMs, late: finished });
         release();
@@ -126,14 +160,22 @@ function createLauncherObservation(options) {
     return scope;
   }
   return Object.freeze({ begin, snapshot,
-    hasCapacity() { return owners.size < options.maxConcurrentRequests; },
+    hasCapacity(partitionName) {
+      const partition = partitions.get(partitionName);
+      return owners.size < options.maxConcurrentRequests && (!partitions.size || Boolean(partition && partition.ownedRequests < partition.limit));
+    },
     isIdle() { return owners.size === 0; },
     onIdle(callback) { onIdle = callback; },
     drained(generation, forced) {
       if (forced) totals.forcedDrains++;
       emit({type:'drain-completed', generation, target:options.target, forced, pendingEffects:effects.pending, pendingCleanup:cleanup.pending, ownedRequests:owners.size});
     },
-    reject(generation, reason) { totals.admissionRejected++; emit({ type: 'admission-rejected', generation, target: options.target, reason }); }
+    reject(generation, reason, partitionName) {
+      totals.admissionRejected++;
+      const partition = partitions.get(partitionName);
+      if (partition) partition.admissionRejected++;
+      emit({ type: 'admission-rejected', generation, target: options.target, reason, ...(partition ? { partition: partition.name } : {}) });
+    }
   });
 }
 
