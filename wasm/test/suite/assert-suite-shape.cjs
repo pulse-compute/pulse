@@ -55,6 +55,11 @@ for (const name of Object.keys(profiles)) {
 
 const release = expandProfile('release');
 const externalTasks = new Set([
+  // Linux/glibc attribution is an explicit diagnostic, not a portable gate.
+  'node-memory-attribution',
+  'stab03-installed', 'stab04-installed', 'stab04-native-installed',
+  'node-native-setup-profile', 'node-native-setup-retention',
+  'node-saturation-retention', 'node-composed-retention',
   // Source-bound VIS discovery is explicitly selected, not a permanent release gate.
   'vis06-association-diagnostic',
   // Rejected dependency optimization: explicit experiment, never a release gate.
@@ -200,7 +205,7 @@ assert.ok(release.includes('clean-machine-acceptance'));
 assert.ok(release.includes('multifile-source-indexes'));
 assert.deepEqual(Object.keys(installedCorpusOwners).sort(), [
   'http-input-outcomes', 'kv-conditional-adversarial', 'multifile-source-identity',
-  'request-budget-transport', 's3-native-read', 's3-write-conformance'
+  'request-budget-transport', 's3-list-delete-conformance', 's3-native-read', 's3-write-conformance'
 ]);
 for (const name of Object.keys(installedCorpusOwners)) {
   assert.ok(tasks[name], `${name} retains a directly runnable development task`);

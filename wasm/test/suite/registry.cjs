@@ -255,6 +255,8 @@ const tasks = Object.freeze({
   'stab04-native-installed': nodeTask('test/qualification/stab04/native-installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed Node Native sustained load, KV outage/lost-ack recovery and isolated resource retention; no hosted qualification'}),
   'stab04-installed': nodeTask('test/qualification/stab04/installed.cjs', {timeoutMs:600000,evidence:'external',scheduling:{compiler:true},description:'STAB-04 installed isolated-server sustained load, bounded outage recovery and attribution; no Native/hosted qualification'}),
   'stab04-evidence-contract': nodeTask('test/qualification/stab04/assert-metrics.cjs', {evidence:'unit',description:'STAB-04 interval attribution and incomplete/recovery/resource evidence rejection'}),
+  'memory-attribution-analysis': nodeTask('test/qualification/memory-attribution/assert-analysis.cjs', { evidence:'unit', description:'Heap identity, non-weak root paths and payload-free allocation aggregation' }),
+  'node-memory-attribution': nodeTask('test/qualification/memory-attribution/run.cjs', { timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Linux/glibc Native memory attribution with snapshot/sampling/idle controls; not a memory-bound gate' }),
   'node-native-setup-smoke': nodeTask('test/qualification/native-setup/run.cjs', {args:['--quick'],timeoutMs:180000,evidence:'native',scheduling:{compiler:true},description:'Same-artifact Native setup attribution and module-reuse experiment smoke'}),
   'node-native-setup-profile': nodeTask('test/qualification/native-setup/run.cjs', {timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Sequential Native setup CPU/latency attribution at concurrency 1/8/16; local experiment'}),
   'node-native-setup-retention': nodeTask('test/qualification/native-setup/run.cjs', {args:['--retention'],timeoutMs:660000,evidence:'external',scheduling:{compiler:true},description:'Paired 180-second same-artifact module-reuse retention and idle control; not a leak-free gate'}),
@@ -1526,6 +1528,8 @@ const installedCorpusOwners = Object.freeze({
 
 const profiles = Object.freeze({
   unit: Object.freeze([
+    'memory-attribution-analysis',
+    'stab04-evidence-contract',
     'binary-resource-admission',
     'report-capsule-contract',
     'cli-report-workflow',
@@ -1606,6 +1610,8 @@ const profiles = Object.freeze({
     'entities-orchestration-demo'
   ]),
   native: Object.freeze([
+    'node-native-setup-smoke',
+    'node-saturation-smoke',
     'context-native-proof',
     'npm-source-imports',
     'fastly-numeric-regions',
