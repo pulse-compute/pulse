@@ -300,6 +300,13 @@ const user = await ctx.fetch('https://api.example.test/user').json<User>('app.Us
 return ctx.json({ found: true, user })
 ```
 
+Use `jsonWithStatus<T>(schemaId)` to branch on HTTP status while making one request.
+A 2xx response returns `{ status, value }` after the usual bounded JSON decode.
+For other HTTP statuses, `value` is `null` and Pulse skips JSON decoding. For
+example, a 429 with a plain-text body returns `{ status: 429, value: null }`.
+An invalid or empty 2xx JSON body still raises a decode error. The transport
+options `errors: 'collect'` and `timing: true` wrap the projected result as usual.
+
 Consecutive independent fetches may lower into a deterministic effect group. Results are presented in declaration order, not host completion order.
 
 

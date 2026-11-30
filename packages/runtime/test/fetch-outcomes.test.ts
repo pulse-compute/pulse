@@ -37,6 +37,17 @@ for (const target of ['node', 'fastly']) describe(`${target} collected fetch out
     expect(await response.json()).toEqual(shape === 'direct' ? first : shape === 'keyed' ? { first, second } : [first, second])
     expect(calls).toBe(shape === 'direct' ? 1 : 2)
   })
+  it.each([201, 403, 429])('projects JSON and HTTP status in one request (%i)', async status => {
+    const send = vi.fn(async () => new Response(status === 201 ? '{"answer":42}' : 'private error body', {
+      status, headers: { 'content-type': status === 201 ? 'application/json' : 'text/plain' }
+    }))
+    const response = await execute(async (ctx: any) => {
+      const result = await ctx.fetch(url, { errors: 'collect' }).jsonWithStatus()
+      return ctx.json(result)
+    }, send)
+    expect(await response.json()).toEqual(fulfilled({ status, value: status === 201 ? { answer: 42 } : null }))
+    expect(send).toHaveBeenCalledTimes(1)
+  })
   it('preserves opaque ownership and repeated headers without reading the body', async () => {
     let pulls = 0
     const response = await execute(async (ctx: any) => {
@@ -59,11 +70,12 @@ for (const target of ['node', 'fastly']) describe(`${target} collected fetch out
     }, async () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('private transport detail')) } })))
     expect(await response.json()).toEqual(rejected('PULSE_FETCH_NETWORK'))
   })
-  it.each(['json', 'bounds', 'invalid-init', 'mixed'])('keeps %s failures fatal', async failure => {
+  it.each(['json', 'jsonWithStatus', 'bounds', 'invalid-init', 'mixed'])('keeps %s failures fatal', async failure => {
     let continued = false
     const running = execute(async (ctx: any) => {
       if (failure === 'mixed') await ctx.parallel({ a: ctx.fetch(url, { errors: 'collect' }), b: ctx.fetch(url + '/bad') })
       else if (failure === 'invalid-init') await ctx.fetch(url, { errors: 'collect', timeoutMs: -1 })
+      else if (failure === 'jsonWithStatus') await ctx.fetch(url, { errors: 'collect' }).jsonWithStatus()
       else if (failure === 'json') await ctx.fetch(url, { errors: 'collect' }).json()
       else await ctx.fetch(url, { errors: 'collect' }).text()
       continued = true

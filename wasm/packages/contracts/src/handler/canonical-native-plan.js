@@ -132,6 +132,7 @@ const CANONICAL_NATIVE_VALUE_KINDS = Object.freeze([
   'fetch-outcome-response',
   'fetch-outcome-text',
   'fetch-outcome-json',
+  'fetch-outcome-jsonWithStatus',
   'kv-namespace',
   'pulse-result',
   'opaque-response',
