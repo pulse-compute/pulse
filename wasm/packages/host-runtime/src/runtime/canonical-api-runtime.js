@@ -929,7 +929,7 @@ function normalizeFetchEffect(effect, schemaCodecs, options = {}) {
     );
   }
   const projection = String(effect.projection || (responseMode === 'structured' ? 'text' : 'response'));
-  if (!['text', 'json', 'response'].includes(projection)) {
+  if (!['text', 'json', 'jsonWithStatus', 'response'].includes(projection)) {
     throw new CanonicalRuntimeError(
       'CanonicalEffectProtocolError',
       'PULSE_FETCH_PROJECTION_INVALID',
@@ -962,7 +962,7 @@ function normalizeFetchEffect(effect, schemaCodecs, options = {}) {
     projection,
     ...(effect.fetchErrors === 'collect' ? { fetchErrors: 'collect' } : {}),
     ...(effect.fetchTiming ? { fetchTiming: true } : {}),
-    ...((effect.fetchErrors === 'collect' || effect.fetchTiming) ? { projectionArgs: effect.projectionArgs || [] } : {}),
+    ...((effect.fetchErrors === 'collect' || effect.fetchTiming || projection === 'jsonWithStatus') ? { projectionArgs: effect.projectionArgs || [] } : {}),
     ...(effect.groupKey === undefined ? {} : { groupKey: String(effect.groupKey) }),
     source: effect.source
   });
@@ -1527,8 +1527,11 @@ function createCanonicalHostRuntime(options = {}) {
               groupId: normalized.groupKey
             })
           : snapshot;
+        if (normalized.projection === 'jsonWithStatus') {
+          value = Object.freeze({ status: value.status, value: value.ok ? value.json(...normalized.projectionArgs) : null });
+        }
         if (normalized.kind === 'fetch' && (normalized.init.errors === 'collect' || fetchTiming)) {
-          if (normalized.projection !== 'response') value = value[normalized.projection](...normalized.projectionArgs);
+          if (normalized.projection !== 'response' && normalized.projection !== 'jsonWithStatus') value = value[normalized.projection](...normalized.projectionArgs);
           value = Object.freeze({ ...portableKv.fetchOutcomes.fulfilled(value), ...(fetchTiming ? { elapsedMs: fetchTiming.elapsed(normalized.projection) } : {}) });
         }
         resolutionOrder.push(effect.id);

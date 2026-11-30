@@ -187,7 +187,7 @@ function intrinsicForContextCall(parts) {
 
 function resultKindForEffect(site, decoder, continuation, resultMode) {
   if (site.fetchErrors === 'collect' || site.fetchTiming) return 'fetch-outcome-' + (site.decoder || 'response');
-  if (decoder && decoder.kind === 'json') return 'json';
+  if (site.decoder === 'jsonWithStatus' || (decoder && decoder.kind === 'json')) return 'json';
   if (decoder && decoder.kind === 'text') return 'string';
   if (resultMode === 'return' && continuation && continuation.kind === 'opaque-fetch-return') return 'opaque-response';
   if (site.result === 'opaque-response') return 'opaque-response';
@@ -765,7 +765,7 @@ class NativePlanBuilder {
     const effectId = literalString(fields.get('id'));
     const kind = literalString(fields.get('kind'));
     const site = effectId ? this.effectSites.get(effectId) : undefined;
-    if (site?.fetchErrors === 'collect' || site?.fetchTiming) {
+    if (site?.fetchErrors === 'collect' || site?.fetchTiming || site?.decoder === 'jsonWithStatus') {
       const args = fields.get('projectionArgs');
       result = Object.freeze({ ...result, decoder: site.decoder ? this.decoderPlan({ kind: site.decoder,
         arguments: args && ts.isArrayLiteralExpression(args) ? [...args.elements] : [] }, scope) : undefined });
@@ -1591,7 +1591,7 @@ function validateResult(result, fail, localIds, detail = {}) {
   }
   if (result.localId && !localIds.has(result.localId)) fail('effect result references unknown local', { ...detail, localId: result.localId });
   if (result.decoder) {
-    if (!['json', 'text'].includes(result.decoder.kind)) fail('effect result decoder is unknown', { ...detail, decoder: result.decoder.kind });
+    if (!['json', 'text', 'jsonWithStatus'].includes(result.decoder.kind)) fail('effect result decoder is unknown', { ...detail, decoder: result.decoder.kind });
     for (const argument of result.decoder.arguments || []) validateExpression(argument, fail, localIds, detail);
   }
 }
@@ -2046,7 +2046,8 @@ function assertCanonicalNativePlan(plan) {
           || init.entries.some(entry => entry.kind !== 'property' || entry.key?.kind !== 'literal')
           || effect.result?.valueKind !== 'fetch-outcome-' + (effect.decoder || 'response'))
           || !timed && (timingSelector || hiddenErrors(init, new Set(), 'timing'))) fail('fetch timing selector must match literal admission and result shape', { effectId: effect.id });
-        if ((selected || timed) && (effect.result?.decoder?.kind || null) !== (effect.decoder || null)) fail('fetch outcome projection differs from settlement', { effectId: effect.id });
+        const projectsStatus = effect.decoder === 'jsonWithStatus' || effect.result?.decoder?.kind === 'jsonWithStatus';
+        if ((selected || timed || projectsStatus) && (effect.result?.decoder?.kind || null) !== (effect.decoder || null)) fail('fetch outcome projection differs from settlement', { effectId: effect.id });
       }
     }
 
