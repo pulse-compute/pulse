@@ -408,6 +408,65 @@ describe('@pulse-compute/runtime host bridge', () => {
     expect(redaction.values()).toEqual(['<redacted>'])
   })
 
+  it('redacts in one longest-first pass that never rescans its own markers', () => {
+    // Registration order must not let a shorter secret split a longer one.
+    const redaction = host.createRedactionState(['sk_live', 'sk_live_9f8e7d6c5b4a3f2e1d0c', 'act'])
+    expect(redaction.redactString('token: sk_live_9f8e7d6c5b4a3f2e1d0c')).toBe('token: <redacted>')
+    expect(redaction.redactString('sk_live and exact')).toBe('<redacted> and ex<redacted>')
+    // A short secret matches only the original text, never an inserted marker.
+    const marker = host.createRedactionState(['top-secret', 'e', 'red'])
+    expect(marker.redactString('key top-secret')).toBe('k<redacted>y <redacted>')
+    expect(marker.redactValue({ note: 'top-secret' })).toEqual({ 'not<redacted>': '<redacted>' })
+  })
+
+  it('matches KV-derived tokens only as a complete string or quoted JSON token', () => {
+    const redaction = host.createRedactionState()
+    for (const value of ['acked', 'id', '0', 'private"value']) redaction.addToken(value)
+    expect(redaction.redactString('plain: acked, considered 2, invalidAcks=0')).toBe('plain: acked, considered 2, invalidAcks=0')
+    expect(redaction.redactString('acked')).toBe('<redacted>')
+    expect(redaction.redactString('{"state":"acked","id":0,"q":"private\\"value","note":"acked later"}'))
+      .toBe('{"state":"<redacted>","<redacted>":0,"q":"<redacted>","note":"acked later"}')
+    expect(redaction.redactValue({ id: 'w1', state: 'acked', note: 'acked later', considered: 2 }))
+      .toEqual({ '<redacted>': 'w1', state: '<redacted>', note: 'acked later', considered: 2 })
+    // An escaped quote or a closing quote never starts a new token.
+    expect(redaction.redactString('{"prefix\\"id":1,"a":"id"}')).toBe('{"prefix\\"id":1,"a":"<redacted>"}')
+    expect(redaction.redactString('{"a":"b","id":"c"}')).toBe('{"a":"b","<redacted>":"c"}')
+    // Substring secrets still apply inside text that token matching leaves alone.
+    redaction.add('w1')
+    expect(redaction.redactString('worker w1 acked')).toBe('worker <redacted> acked')
+    expect(redaction.count()).toBe(5)
+  })
+
+  it('registers conditional KV text as tokens through the effect execution', async () => {
+    const execution = host.createJavascriptEffectExecution({
+      capabilities: { prepareConditionalKv: () => () => ({ status: 'stored' }) },
+    })
+    const value = { version: 1, workers: [{ id: 'w1', state: 'acked' }] }
+    expect(await execution.dispatch({ kind: 'kv.insertIfAbsent', namespace: 'n', key: 'fastly-tick-v1/workers', value }))
+      .toEqual({ status: 'stored' })
+    // Field names, array indexes and short values no longer corrupt ordinary text.
+    const safe: any = execution.redactError(new Error('considered 2 workers, invalidAcks=0, version 1: w1 acked'))
+    expect(safe.message).toBe('considered 2 workers, invalidAcks=0, version 1: w1 acked')
+    // Whole KV-derived strings and JSON tokens remain redacted.
+    expect(execution.redactValue({ key: 'fastly-tick-v1/workers', worker: 'w1', status: 'acked' }))
+      .toEqual({ key: '<redacted>', worker: '<redacted>', status: '<redacted>' })
+    expect(execution.redactValue('{"id":"w1"}')).toBe('{"<redacted>":"<redacted>"}')
+    await execution.close()
+  })
+
+  it('keeps conditional KV registration substring-strict for hosts without token support', () => {
+    const { registerKvRedactions } = require('../src/internal/conditional-kv.js') as {
+      registerKvRedactions(effect: Record<string, unknown>, register: (value: string) => void, registerToken?: (value: string) => void): void
+    }
+    const strict = host.createRedactionState()
+    registerKvRedactions({ key: 'record', value: { id: 'w1' } }, value => strict.add(value))
+    expect(strict.redactString('w1-x id')).toBe('<redacted>-x <redacted>')
+    const tokens = host.createRedactionState()
+    registerKvRedactions({ key: 'record', value: { id: 'w1' } }, value => tokens.add(value), value => tokens.addToken(value))
+    expect(tokens.redactString('w1-x id')).toBe('w1-x id')
+    expect(tokens.redactString('w1')).toBe('<redacted>')
+  })
+
   it.each(['PULSE_REQUEST_BODY_INVALID_UTF8', 'PULSE_SCHEMA_DECODE', 'PULSE_JWT_CLAIMS_INVALID'])(
     'preserves admitted %s through repeated redaction without exposing private error text', code => {
       const redaction = host.createRedactionState(['8', 'PULSE', 'code', 'private-value'])

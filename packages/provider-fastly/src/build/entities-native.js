@@ -253,7 +253,7 @@ function __pulse_fastly_entities_secret(key: string): string {
   status = fastly_secret_store_plaintext(__pulse_fastly_entities_out_value(secretOut), buffer.dataStart, __PULSE_FASTLY_ENTITIES_BUFFER, changetype<usize>(written))
   if (status != __PULSE_FASTLY_OK) { __pulse_fastly_entities_fail(34); return "null" }
   const value = __pulse_fastly_entities_decode(buffer, __pulse_fastly_entities_out_value(written))
-  if (value.length > 0) __pulse_fastly_entities_redactions.push(value)
+  __pulse_fastly_entities_remember(value)
   return JSON.stringify<string>(value)
 }
 function __pulse_fastly_entities_read_body(handle: i32): string {
@@ -296,21 +296,42 @@ function __pulse_fastly_entities_fetch(effectIndex: i32, url: string): string {
   if (status != __PULSE_FASTLY_OK) { __pulse_fastly_entities_fail(56); return "null" }
   return JSON.stringify<string>(__pulse_fastly_entities_read_body(__pulse_fastly_entities_out_value(responseBodyOut)))
 }
-function __pulse_fastly_entities_replace(input: string, secret: string): string {
-  if (secret.length == 0) return input
-  let source = input
-  let output = ""
-  while (true) {
-    const index = source.indexOf(secret)
-    if (index < 0) return output + source
-    output += source.substring(0, index) + "<redacted>"
-    source = source.substring(index + secret.length)
+// Secrets stay sorted longest-first. Redaction is one pass over the original
+// text: the longest secret at each position wins and inserted markers are never
+// scanned again, so a shorter secret cannot split a longer one or rewrite a marker.
+function __pulse_fastly_entities_remember(value: string): void {
+  if (value.length == 0) return
+  for (let index = 0; index < __pulse_fastly_entities_redactions.length; index += 1) if (unchecked(__pulse_fastly_entities_redactions[index]) == value) return
+  let index = __pulse_fastly_entities_redactions.length
+  __pulse_fastly_entities_redactions.push(value)
+  while (index > 0 && unchecked(__pulse_fastly_entities_redactions[index - 1]).length < value.length) {
+    unchecked(__pulse_fastly_entities_redactions[index] = unchecked(__pulse_fastly_entities_redactions[index - 1]))
+    index -= 1
   }
+  unchecked(__pulse_fastly_entities_redactions[index] = value)
+}
+function __pulse_fastly_entities_secret_at(input: string, cursor: i32): i32 {
+  const code = input.charCodeAt(cursor)
+  for (let index = 0; index < __pulse_fastly_entities_redactions.length; index += 1) {
+    const secret = unchecked(__pulse_fastly_entities_redactions[index])
+    if (secret.charCodeAt(0) != code || cursor + secret.length > input.length) continue
+    let matched = true
+    for (let offset = 1; offset < secret.length; offset += 1) if (input.charCodeAt(cursor + offset) != secret.charCodeAt(offset)) { matched = false; break }
+    if (matched) return secret.length
+  }
+  return 0
 }
 function __pulse_fastly_entities_redact(input: string): string {
-  let output = input
-  for (let index = 0; index < __pulse_fastly_entities_redactions.length; index += 1) output = __pulse_fastly_entities_replace(output, unchecked(__pulse_fastly_entities_redactions[index]))
-  return output
+  if (__pulse_fastly_entities_redactions.length == 0) return input
+  let output = ""
+  let start = 0
+  let cursor = 0
+  while (cursor < input.length) {
+    const length = __pulse_fastly_entities_secret_at(input, cursor)
+    if (length > 0) { output += input.substring(start, cursor) + "<redacted>"; cursor += length; start = cursor; continue }
+    cursor += 1
+  }
+  return output + input.substring(start)
 }
 function pulse_entities_host_effect_begin(effectIndex: i32, payloadPointer: i32, payloadLength: i32): void {
   if (effectIndex < 0 || effectIndex >= __PULSE_FASTLY_ENTITIES_EFFECTS || payloadPointer <= 0 || payloadLength < 0) { __pulse_fastly_entities_fail(60); return }

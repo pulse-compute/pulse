@@ -174,13 +174,19 @@ export default app
 
 Secret values are never included raw in trace output, errors, snapshots, or CLI project JSON.
 
-Fastly Native conditional KV reads and writes redact object field names as
-complete quoted JSON tokens in managed logs. A field named `id` therefore does
-not alter unrelated structured metric keys such as `considered` or `invalidAcks`,
-and numeric fields remain numeric. KV string values, lookup keys, generation
-tokens, and known Secret Store values retain substring redaction. Keep operational
-observations separate from private payloads: redacting a payload does not preserve
-its schema or distinguish fields that collapse to the same redacted name.
+Conditional KV reads and writes redact KV-derived text as complete strings or
+complete quoted JSON string tokens: object field names, string values, lookup
+keys, list prefixes and cursors, and generation tokens. A field named `id` or a
+value `acked` therefore does not alter unrelated words or structured metric keys
+such as `considered` or `invalidAcks`, and numeric fields remain numeric. The same
+KV text is masked wherever it appears as a whole JSON string, but not when it is
+concatenated into ordinary text, so log the structured value rather than
+interpolating private KV text into a message. Known Secret Store values retain
+substring redaction. Redaction is one pass over the original text: the longest
+registered secret wins at each position, and inserted markers are never scanned
+again. Keep operational observations separate from private payloads: redacting a
+payload does not preserve its schema or distinguish fields that collapse to the
+same redacted name.
 
 Unconfigured Fastly Native `ctx.log` writes redacted, newline-terminated messages to standard
 output through WASI `fd_write` (descriptor 1). Each enabled statement makes one

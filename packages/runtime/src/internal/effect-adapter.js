@@ -611,7 +611,7 @@ function createJavascriptEffectExecution(options = {}) {
       }
       dispatchedIds.add(descriptor.id);
       totalEffects += 1;
-      if (conditionalKv.isConditionalKv(kind)) conditionalKv.registerKvRedactions(descriptor, (value) => redaction.add(value));
+      if (conditionalKv.isConditionalKv(kind)) conditionalKv.registerKvRedactions(descriptor, (value) => redaction.add(value), (value) => redaction.addToken(value));
       const publicDescriptor = publicEffectDescriptor(descriptor, redaction);
       const root = { started: false, claimed: false, release: undefined };
       const ready = new Promise(resolve => { root.release = resolve; });
@@ -634,7 +634,7 @@ function createJavascriptEffectExecution(options = {}) {
             }
             if (conditionalKv.isConditionalKv(kind)) return conditionalKv.executeConditionalKv(descriptor,
               adapter.prepareConditionalKv || ((_admitted, kvExecution) => () => adapter.dispatch(descriptor, kvExecution)),
-              { ...operationExecution, onKvObservation: observe }, limits);
+              { ...operationExecution, registerRedactionToken: (value) => { redaction.addToken(value); }, onKvObservation: observe }, limits);
             const dispatch = () => Promise.resolve(adapter.dispatch(descriptor, operationExecution)).then(value => {
               if (value instanceof Response && value.body) {
                 if (closed || operationSignal.signal.aborted) cancelResponseBody(value, operationSignal.signal.reason, options.executionObserver);

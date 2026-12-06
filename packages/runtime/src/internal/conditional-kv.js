@@ -176,11 +176,16 @@ function normalizeConditionalKvResult(effect, value, options = {}) {
     return frozen({ status: tag, reason: value.reason });
   } catch (error) { return kvFailure(effect, validationReason(error) === 'invalid-generation' ? 'protocol' : validationReason(error), !isRead(effect)); }
 }
-function registerKvRedactions(effect, register) {
-  if (typeof register !== 'function') return;
+// KV-derived text (keys, generations, field names, values, prefixes, cursors) is
+// registered as whole tokens when the host supports them, so it masks complete
+// strings without matching inside unrelated words. A host without token support
+// keeps the stricter substring registration.
+function registerKvRedactions(effect, register, registerToken) {
+  const add = typeof registerToken === 'function' ? registerToken : register;
+  if (typeof add !== 'function') return;
   const visit = (value) => {
-    if (typeof value === 'string' && value.length) register(value);
-    else if (value && typeof value === 'object') for (const key of Object.keys(value)) { register(key); visit(value[key]); }
+    if (typeof value === 'string' && value.length) add(value);
+    else if (value && typeof value === 'object') for (const key of Object.keys(value)) { add(key); visit(value[key]); }
   };
   visit(effect.key); visit(effect.generation); visit(effect.value); visit(effect.options); visit(effect.keys); visit(effect.cursor);
 }
@@ -189,7 +194,7 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
   const admitted = admissions.has(effect) ? effect : admitConditionalKv(effect, options);
   const clock = kvClock(options), controller = new AbortController();
   let dispatched = false, settled = false, timer, rejectCancellation, resolveTimeout;
-  registerKvRedactions(admitted, execution.registerRedactionValue);
+  registerKvRedactions(admitted, execution.registerRedactionValue, execution.registerRedactionToken);
   const observe = (outcome) => {
     execution.executionObserver?.kvOutcome({ mayHaveCommitted: !isRead(admitted) && dispatched && (outcome === 'cancelled' || outcome === 'unknown') });
     if (typeof execution.onKvObservation === 'function') execution.onKvObservation(frozen({
@@ -224,7 +229,7 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
           return kvFailure(admitted, 'timeout', true);
         }
         const normalized = normalizeConditionalKvResult(admitted, value, options);
-        if (normalized.status === 'found' || normalized.status === 'listed') registerKvRedactions(normalized, execution.registerRedactionValue);
+        if (normalized.status === 'found' || normalized.status === 'listed') registerKvRedactions(normalized, execution.registerRedactionValue, execution.registerRedactionToken);
         return normalized;
       } catch (error) {
         // An overdue timer may not have fired yet (for example after event-loop
