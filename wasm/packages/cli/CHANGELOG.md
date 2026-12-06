@@ -4,6 +4,13 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Fix log and error redaction so a shorter registered secret can no longer split
+  a longer one and expose its remainder, and inserted `<redacted>` markers are
+  never rewritten. Redaction now makes one longest-first pass in the JavaScript
+  runtime, Fastly Native and the retained Entities adapter. Conditional KV text
+  now redacts as complete strings or quoted JSON tokens on both targets instead
+  of substrings, so short keys, field names and values no longer mask ordinary
+  words; Secret Store values keep substring redaction.
 - Recheck conditional KV deadlines on rejected provider completions, including
   overdue timers. Preserve write uncertainty and add contention, cancellation,
   request/member deadline, and terminal qualification evidence regressions.
