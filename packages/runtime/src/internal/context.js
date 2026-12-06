@@ -158,6 +158,21 @@ function createFetchOperation(effectExecution, fetchEffect, fetchRequest, option
         (response) => projectFetchResponse(response, 'text', undefined, projectionOptions)
       ), 'text')
     },
+    jsonWithStatus: {
+      enumerable: false,
+      value: (schemaId) => wrap(effectExecution.project(
+        response,
+        'jsonWithStatus',
+        async (result) => {
+          if (!result.ok) {
+            timing?.body(true);
+            return Object.freeze({ status: result.status, value: null });
+          }
+          const value = await projectFetchResponse(result, 'json', schemaId, projectionOptions);
+          return Object.freeze({ status: result.status, value });
+        }
+      ), 'jsonWithStatus')
+    },
     json: {
       enumerable: false,
       value: (schemaId) => wrap(effectExecution.project(

@@ -1,4 +1,5 @@
 'use strict';
+const { jsonWithStatusResult } = require('./native-fetch-projection.js');
 
 const { fetchHeadersSource } = require('./native-fetch-headers.js');
 
@@ -994,7 +995,7 @@ function planRequiresFetchBodyRead(plan) {
     const result = effect.result || {};
     const decoder = effect.decoder || result.decoder;
     const decoderKind = typeof decoder === 'string' ? decoder : decoder && decoder.kind;
-    if (result.valueKind === 'json' || result.valueKind === 'text' || decoderKind === 'json' || decoderKind === 'text') return true;
+    if (result.valueKind === 'json' || result.valueKind === 'text' || decoderKind === 'json' || decoderKind === 'jsonWithStatus' || decoderKind === 'text') return true;
   }
 
   const seen = new Set();
@@ -1312,10 +1313,15 @@ function effectResultSource(plan, bindings) {
     lines.push(`    case ${index}: {`);
     lines.push(`      const response = ${waiter}(effectIndex)`);
     lines.push('      if (response <= 0) return 0');
-    if (effect.kind === 'fetch' && (result.valueKind === 'json' || (decoder && decoder.kind === 'json' && result.valueKind !== 'fetch-response'))) {
+    if (effect.kind === 'fetch' && (result.valueKind === 'json' || (decoder && (decoder.kind === 'json' || decoder.kind === 'jsonWithStatus') && result.valueKind !== 'fetch-response'))) {
       const args = (decoder && decoder.arguments) || [];
       const schemaId = args.length === 1 && args[0].kind === 'literal' && typeof args[0].value === 'string' ? args[0].value : '';
-      lines.push(`      return host_fetch_json(response, ${schemaId ? `__pulse_fastly_string_value(${quote(schemaId)})` : 'host_value_undefined()'})`);
+      const schema = schemaId ? `__pulse_fastly_string_value(${quote(schemaId)})` : 'host_value_undefined()';
+      if (decoder?.kind === 'jsonWithStatus') {
+        lines.push(...jsonWithStatusResult(schema));
+      } else {
+        lines.push(`      return host_fetch_json(response, ${schema})`);
+      }
     } else if (effect.kind === 'fetch' && (result.valueKind === 'text' || (decoder && decoder.kind === 'text'))) {
       lines.push('      return host_fetch_text(response)');
     } else {
