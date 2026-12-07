@@ -54,7 +54,7 @@ function main(){
   assert.deepEqual(p.required,{handles:7,backingBytes:3286,records:12,cleanupSteps:7,effects:1});
   assert.equal(p.encodingBytes,45);assert.equal(p.readerBytes,3077);assert.equal(p.storageBytes,2560);
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
-  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{fixtures:{[url]:{body:'hello',...fixture}},
+  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,fixtures:{[url]:{body:'hello',...fixture}},
     traceBodyIo:true,allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cases=[],check=(name,fn)=>{try{fn();cases.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};
