@@ -251,10 +251,38 @@ fastly compute serve --file bin/main.wasm --addr 127.0.0.1:8787
 
 For build settings, see [Native build optimization](../../docs/reference/native-build-optimization.md).
 
-This runs Fastly locally. See [Deploying to Fastly](../../docs/guides/deploying-fastly.md)
-for deployment. The example serves public documentation without authentication
-and rejects requests with an Origin header. See the [MCP package guide](../../docs/packages/mcp.md)
-for protocol options and supported clients.
+### Deploy to Fastly Compute
+
+Start in the example root (`12-pulse-context-mcp/`). The outer package builds
+the Node host and reads `dist-node-javascript/pulse-build.json`. The
+`application/` package owns the `fastly-native` profile.
+
+With an authenticated Fastly CLI, set `FASTLY_SERVICE_ID` to the intended
+Compute service. Build the application, then package its compiled Wasm directly.
+This skips the `scripts.build` step that `fastly compute publish` would run.
+
+```bash
+npm --prefix ./application install &&
+npm --prefix ./application run build -- --profile fastly-native &&
+(
+  cd application/dist-fastly-native &&
+  fastly compute pack --wasm-binary ./bin/main.wasm &&
+  fastly compute deploy --service-id "${FASTLY_SERVICE_ID:?Set the target Compute service ID}" --status-check-off
+)
+```
+
+The example serves public documentation at `POST /mcp`. Its root returns 404,
+so the deploy command skips the default root probe. From the example root,
+replace `YOUR-HOST` with the deployed hostname and verify tool discovery:
+
+```bash
+node client/request.cjs --url https://YOUR-HOST/mcp tools/list
+```
+
+Expect `pulse.start`, `pulse.search`, `pulse.read`, `pulse.example`, and
+`pulse.diagnostic`. The corpus is bundled and the endpoint rejects requests
+with an Origin header. See [Deploying to Fastly](../../docs/guides/deploying-fastly.md)
+and the [MCP package guide](../../docs/packages/mcp.md) for provider and protocol details.
 
 ## Maintaining the snapshot
 
