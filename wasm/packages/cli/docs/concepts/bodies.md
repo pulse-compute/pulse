@@ -307,7 +307,7 @@ URL mapped to a static backend. Optional literal headers and `timeoutMs` are
 accepted. Additional effects, groups, duplicate consumers, dynamic backends,
 body decoding and transforms are outside this initial path.
 
-The provider meters actual bytes through fixed 16 KiB raw scratch, handles
+The provider meters actual bytes through a reusable 64 KiB buffer. Short reads are forwarded immediately. It handles
 partial writes and early origin responses, and filters response framing and
 hop-by-hop headers within 64 pairs/16 KiB. Omitted limits never mean unbounded.
 The request deadline and any earlier fetch timeout cover both pumps until the

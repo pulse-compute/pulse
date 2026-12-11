@@ -86,7 +86,7 @@ async function main(){
         assert.equal(result.response.aborted,false);assert.equal(result.outboundRequests.length,1);
         const allocated=result.instance.exports.memory.buffer.byteLength;
         if(pages===undefined)pages=allocated;else assert.equal(allocated,pages,'guest memory must not grow with payload');
-        assert.ok(result.trace.filter(x=>x.name==='read'||x.name==='write').every(x=>x.bytes<=16384));
+        assert.ok(result.trace.filter(x=>x.name==='read'||x.name==='write').every(x=>x.bytes<=65536));
       }
       report.guestMemoryBytes=pages;
       const denied=run({headers:{'content-length':'1048577'},body:binary(1)});

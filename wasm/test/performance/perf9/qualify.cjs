@@ -121,7 +121,7 @@ async function qualify() {
       cell.pulse = pulseBuild(path.join(directory, variant.id + '-pulse'), c); persist();
       cell.rust = rustBuild(path.join(directory, variant.id + '-rust'), c, report.rust); persist();
       for (const name of ['pulse', 'rust']) {
-        cell[name].abi = qualifyAbi(fs.readFileSync(cell[name].file), { requestCap: c.requestMaxBytes, responseCap: c.responseMaxBytes, deadline: Math.min(c.maxDurationMs, c.fetchTimeoutMs) });
+        cell[name].abi = qualifyAbi(fs.readFileSync(cell[name].file), { payloadScratchBytes: name === 'rust' ? c.payloadScratchBytes : undefined, requestCap: c.requestMaxBytes, responseCap: c.responseMaxBytes, deadline: Math.min(c.maxDurationMs, c.fetchTimeoutMs) });
         if (name === 'rust') {
           // Shared oracle labels Pulse's 128-byte output area, not Rust's locals.
           delete cell[name].abi.metadataScratchBytes;

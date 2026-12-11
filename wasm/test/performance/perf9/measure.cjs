@@ -44,7 +44,7 @@ async function campaign({profile='standard',seed=protocol.seed,parity}={}){
     for(const name of planned[0].orders[0]){
       const dir=path.join(directory,name);fs.mkdirSync(dir);const wasmFile=path.join(dir,'main.wasm');fs.copyFileSync(q.cells[0][name].file,wasmFile);
       assert.equal(digest(wasmFile),q.cells[0][name].sha256);
-      report.artifacts[name]={file:wasmFile,sha256:digest(wasmFile),bytes:fs.statSync(wasmFile).size,guestLinearMemoryBytes:q.cells[0][name].abi.guestMemoryBytes,payloadScratchBytes:16384};
+      report.artifacts[name]={file:wasmFile,sha256:digest(wasmFile),bytes:fs.statSync(wasmFile).size,guestLinearMemoryBytes:q.cells[0][name].abi.guestMemoryBytes,payloadScratchBytes:q.cells[0][name].abi.payloadScratchBytes};
       const manifestFile=path.join(dir,'fastly.toml');fs.writeFileSync(manifestFile,cli.renderFastlyLocalConfig({name:'perf9-01b-'+name,backends:{origin:{url:origin.url,useSni:false}}}));
       const launched=await cli.startFastlyComputeServe({launcher,packageRoot:dir,wasmFile,manifestFile,startTimeoutMs:15000,stopTimeoutMs:3000,env:{RUST_LOG:'error'}});
       servers[name]=launched; // Retain ownership before resolving procfs identity.

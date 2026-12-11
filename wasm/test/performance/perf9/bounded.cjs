@@ -97,11 +97,11 @@ async function campaign() {
       const c={...contract,...variant},cell={id:variant.id};r.qualifications.push(cell);
       for(const name of names){
         cell[name]=variant.id==='default'?{...r.artifacts[name]}:build(name,path.join(directory,`${variant.id}-${name}`),variant.id).artifact;
-        cell[name].abi=qualifyAbi(fs.readFileSync(cell[name].file),{requestCap:c.requestMaxBytes,responseCap:c.responseMaxBytes,deadline:Math.min(c.maxDurationMs,c.fetchTimeoutMs)});
+        cell[name].abi=qualifyAbi(fs.readFileSync(cell[name].file),{payloadScratchBytes:c.payloadScratchBytes,requestCap:c.requestMaxBytes,responseCap:c.responseMaxBytes,deadline:Math.min(c.maxDurationMs,c.fetchTimeoutMs)});
         if(name==='rust'){delete cell[name].abi.metadataScratchBytes;cell[name].abi.rawMetadataStorageBytes=17408;}
         if(variant.id==='default'){
           const dir=path.join(directory,`wire-${name}`);fs.mkdirSync(dir);cell[name].wire=await qualifyViceroy(cell[name].file,dir);
-          r.artifacts[name].guestLinearMemoryBytes=cell[name].abi.guestMemoryBytes;r.artifacts[name].payloadScratchBytes=16384;
+          r.artifacts[name].guestLinearMemoryBytes=cell[name].abi.guestMemoryBytes;r.artifacts[name].payloadScratchBytes=cell[name].abi.payloadScratchBytes;
         }
         persist();console.log(`${variant.id} ${name}: ${cell[name].abi.cases.length} ABI cases qualified`);
       }
