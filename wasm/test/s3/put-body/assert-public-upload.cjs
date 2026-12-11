@@ -9,7 +9,7 @@ const { verify } = require('../upload-01/local.cjs');
 
 async function main() {
   const tc = acceptanceToolchain();
-  const { createIncomingBodyOwnership } = require('../../../../packages/runtime/src/host.js');
+  const { createIncomingBodyOwnership } = require('@pulse-compute/runtime/host');
   let taken = 0;
   const transport = { uploadInput() { taken++; return {}; }, cancel() {} };
   const owner = createIncomingBodyOwnership(transport);
@@ -51,11 +51,6 @@ async function main() {
       assert.equal(url, origin + objectPath);
       return http.request({ ...opts, hostname:'127.0.0.1', port:server.address().port, path:objectPath });
     };
-    const packageScope = path.join(cwd, 'node_modules', '@pulse-compute');
-    fs.mkdirSync(packageScope, { recursive: true });
-    for (const name of ['pulse', 's3']) {
-      fs.symlinkSync(path.resolve(__dirname, '../../../../packages', name), path.join(packageScope, name), 'dir');
-    }
     fs.mkdirSync(path.join(cwd,'src'));
     fs.mkdirSync(path.join(cwd,'.pulse'));
     const entry = path.join(cwd,'src/index.ts');

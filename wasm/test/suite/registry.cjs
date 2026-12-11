@@ -75,7 +75,7 @@ const tasks = Object.freeze({
     timeoutMs: 120000, description: 'Resource/callable source ownership, binary alias and raw-data proof, producer coverage, privacy and unchanged responses'
   }),
   'cli-report-retained-evidence': nodeTask('test/cli/assert-report-retained-evidence.cjs', {
-    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 120000
+    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 60000
   }),
   'report-capsule-contract': nodeTask('test/cli/assert-report-capsule-contract.cjs', {
     description: 'PRPT-01 capsule identity, schema projection, completion and attribution contracts'
@@ -658,7 +658,7 @@ const tasks = Object.freeze({
   }),
   'schema-codecs': nodeTask('test/contracts/assert-schema-codecs.cjs', {
     evidence: 'conformance',
-    timeoutMs: 240000,
+    timeoutMs: 180000,
     description: 'cross-target rich schema codecs and four JSON boundaries'
   }),
   'schema-kv-parity': nodeTask('test/contracts/assert-schema-kv-parity.cjs', {

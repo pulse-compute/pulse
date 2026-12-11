@@ -1779,31 +1779,58 @@ function __pulse_fastly_string_value(value: string): i32 {
 function __pulse_fastly_find(object: __PulseFastlyValue, key: string): i32 { for (let i = 0; i < object.keys.length; i += 1) if (unchecked(object.keys[i]) == key) return i; return -1 }
 function __pulse_fastly_number_string(value: f64): string { if (value >= -9007199254740991.0 && value <= 9007199254740991.0 && Math.floor(value) == value) return i64(value).toString(); return value.toString() }
 function __pulse_fastly_string(handle: i32): string { const value = __pulse_fastly_value(handle); if (value.kind == PULSE_VALUE_STRING) return value.text; if (value.kind == PULSE_VALUE_NUMBER) return __pulse_fastly_number_string(value.number); if (value.kind == PULSE_VALUE_BOOLEAN) return value.boolean != 0 ? "true" : "false"; if (value.kind == PULSE_VALUE_NULL) return "null"; if (value.kind == PULSE_VALUE_UNDEFINED) return "undefined"; return __pulse_fastly_json(handle, 0) }
-function __pulse_fastly_remember_secret(value: string, field: bool = false): string { if (value.length == 0) return value; const values = field ? __pulse_fastly_field_redactions : __pulse_fastly_redactions; for (let i = 0; i < values.length; i += 1) if (unchecked(values[i]) == value) return value; values.push(value); return value }
-function __pulse_fastly_replace_secret(input: string, secret: string): string { if (secret.length == 0) return input; let source = input; let output = ""; while (true) { const index = source.indexOf(secret); if (index < 0) return output + source; output += source.substring(0, index) + "<redacted>"; source = source.substring(index + secret.length) } }
-// Walk complete JSON string tokens, including escaped quotes. Substring matching
-// a quoted field would still corrupt an unrelated token such as "prefix\\\"id".
-function __pulse_fastly_redact_fields(input: string): string {
-  if (__pulse_fastly_field_redactions.length == 0) return input;
-  let output = "", start = 0, cursor = 0;
-  while (cursor < input.length) {
-    if (input.charCodeAt(cursor) != 34) { cursor += 1; continue; }
-    const begin = cursor++;
-    while (cursor < input.length) {
-      const code = input.charCodeAt(cursor++);
-      if (code == 92 && cursor < input.length) cursor += 1;
-      else if (code == 34) break;
-    }
-    const token = input.substring(begin, cursor);
-    for (let i = 0; i < __pulse_fastly_field_redactions.length; i += 1) {
-      if (token != unchecked(__pulse_fastly_field_redactions[i])) continue;
-      output += input.substring(start, begin) + __pulse_fastly_quote("<redacted>");
-      start = cursor; break;
-    }
-  }
-  return output + input.substring(start);
+// Substring secrets stay sorted longest-first. Field redactions hold complete
+// quoted JSON tokens for KV-derived text and match only whole string tokens.
+function __pulse_fastly_remember_secret(value: string, field: bool = false): string {
+  if (value.length == 0) return value;
+  const values = field ? __pulse_fastly_field_redactions : __pulse_fastly_redactions;
+  for (let i = 0; i < values.length; i += 1) if (unchecked(values[i]) == value) return value;
+  if (field) { values.push(value); return value }
+  let index = values.length; values.push(value);
+  while (index > 0 && unchecked(values[index - 1]).length < value.length) { unchecked(values[index] = unchecked(values[index - 1])); index -= 1 }
+  unchecked(values[index] = value);
+  return value
 }
-function __pulse_fastly_redact(input: string): string { let output = __pulse_fastly_redact_fields(input); for (let i = 0; i < __pulse_fastly_redactions.length; i += 1) output = __pulse_fastly_replace_secret(output, unchecked(__pulse_fastly_redactions[i])); return output }
+function __pulse_fastly_secret_at(input: string, cursor: i32): i32 {
+  const code = input.charCodeAt(cursor);
+  for (let i = 0; i < __pulse_fastly_redactions.length; i += 1) {
+    const secret = unchecked(__pulse_fastly_redactions[i]);
+    if (secret.charCodeAt(0) != code || cursor + secret.length > input.length) continue;
+    let matched = true;
+    for (let j = 1; j < secret.length; j += 1) if (input.charCodeAt(cursor + j) != secret.charCodeAt(j)) { matched = false; break }
+    if (matched) return secret.length;
+  }
+  return 0
+}
+// One pass over the original text, including escaped quotes inside tokens. A
+// complete quoted field token wins, then the longest substring secret. Replaced
+// text and inserted markers are never scanned again, so registration order cannot
+// split a longer secret and a short secret cannot rewrite an earlier marker.
+function __pulse_fastly_redact(input: string): string {
+  if (__pulse_fastly_redactions.length == 0 && __pulse_fastly_field_redactions.length == 0) return input;
+  // tokenEnd tracks the current unmatched string token, so its escaped quotes and
+  // closing quote never start a new token; secrets still match inside it.
+  let output = "", start = 0, cursor = 0, tokenEnd = 0;
+  while (cursor < input.length) {
+    if (cursor >= tokenEnd && input.charCodeAt(cursor) == 34 && __pulse_fastly_field_redactions.length > 0) {
+      let end = cursor + 1;
+      while (end < input.length) {
+        const code = input.charCodeAt(end++);
+        if (code == 92 && end < input.length) end += 1;
+        else if (code == 34) break;
+      }
+      const token = input.substring(cursor, end);
+      let field = false;
+      for (let i = 0; i < __pulse_fastly_field_redactions.length; i += 1) if (token == unchecked(__pulse_fastly_field_redactions[i])) { field = true; break }
+      if (field) { output += input.substring(start, cursor) + __pulse_fastly_quote("<redacted>"); cursor = end; start = end; continue }
+      tokenEnd = end;
+    }
+    const length = __pulse_fastly_secret_at(input, cursor);
+    if (length > 0) { output += input.substring(start, cursor) + "<redacted>"; cursor += length; start = cursor; continue }
+    cursor += 1;
+  }
+  return output + input.substring(start)
+}
 function host_log(level: i32, messageHandle: i32): void { let label = "unknown"; if (level == 1) label = "error"; else if (level == 2) label = "warn"; else if (level == 3) label = "info"; else if (level == 4) label = "debug"; const bytes = __pulse_fastly_utf8("[pulse:" + label + "] " + __pulse_fastly_redact(__pulse_fastly_string(messageHandle)) + "\n"); __pulse_fastly_write_stdout(bytes) }
 function __pulse_fastly_number(handle: i32): f64 { const value = __pulse_fastly_value(handle); if (value.kind == PULSE_VALUE_NUMBER) return value.number; if (value.kind == PULSE_VALUE_BOOLEAN) return value.boolean != 0 ? 1.0 : 0.0; if (value.kind == PULSE_VALUE_STRING) return F64.parseFloat(value.text); return 0.0 }
 function __pulse_fastly_hex(value: i32): string { return String.fromCharCode(value < 10 ? 48 + value : 87 + value) }

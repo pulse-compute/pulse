@@ -9,8 +9,7 @@ module.exports=function install(){
    row.count++;row.totalMs+=durationMs;row.maxMs=Math.max(row.maxMs,durationMs);
   }
  };
- const providerRequire = Module.createRequire(require.resolve('@pulse-compute/provider-node/server'));
- const target = providerRequire.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
+ const target=require.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
  assert.ok(!require.cache[target]);const original=Module._extensions['.js'];
  Module._extensions['.js']=(module,filename)=>{
   if(filename!==target)return original(module,filename);

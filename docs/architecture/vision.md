@@ -1,7 +1,7 @@
 # Pulse Vision
 
 > **Status:** North-star architecture and product direction.  
-> This document describes the intended shape of Pulse from the Release Candidate
+> This document describes the intended shape of Pulse from the Beta
 > toward a compatibility-bearing 1.0. It is directional rather than a
 > compatibility promise for every current release.
 
@@ -453,9 +453,9 @@ Fastly proves native edge execution. ESP32 tests the larger architectural claim.
 
 ## Product milestones
 
-### Release Candidate: explicit execution fluidity
+### Beta: explicit execution fluidity
 
-The Release Candidate proves:
+The Beta proves:
 
 - the public runtime and conventional Pulse application contracts;
 - Router and terminal middleware;
@@ -473,7 +473,7 @@ technical gates does not authorize publication or deployment.
 
 ### 1.0: compatibility-bearing runtime contract
 
-The first stable release begins when the Release Candidate contract has been
+The first stable release begins when the Beta contract has been
 exercised publicly and the runtime, CLI, target-selection, and conformance
 policies are ready to carry compatibility obligations.
 

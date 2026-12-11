@@ -54,7 +54,7 @@ function main() {
     consumerSha256: hash(fs.readFileSync(path.join(__dirname, 'consumer.ts')))
   };
   try {
-    const { manifest } = packRelease({ repoRoot: repo, outDir: pack });
+    const { manifest } = packRelease({ repoRoot: repo, outDir: pack, fresh: true });
     receipt.packages = manifest.packages.map(({ name, version, sha256 }) => ({ name, version, sha256 }));
     fs.mkdirSync(cwd);
     fs.writeFileSync(
