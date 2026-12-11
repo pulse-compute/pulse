@@ -7,7 +7,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const binary = size => Buffer.from(Array.from({ length: size }, (_, i) => i % 256));
 const config = { maxDurationMs: 2000, bodyForwarding: { requestMaxBytes: 1048576, responseMaxBytes: 1048576 }, bindings: { backends: { 'https://origin.example': 'origin' } } };
 const source = `import {Pulse} from '@pulse-compute/pulse';const app=new Pulse({auto:true});app.post('/',async ctx=>{return ctx.fetch('${url}',{method:'POST',body:ctx.req.body(),timeoutMs:1500,headers:{'content-type':'application/octet-stream'}})});export default app;`;
-function qualifyAbi(wasm, { requestCap = 1048576, responseCap = 1048576, deadline = 1500, requestDeadline = 2000 } = {}) {
+function qualifyAbi(wasm, { requestCap = 1048576, responseCap = 1048576, deadline = 1500, requestDeadline = 2000, payloadScratchBytes = 64 * 1024 } = {}) {
     const cases = [];
     const run = (request = {}, fixture = {}, options = {}) => execute({ wasm }, { request: { method: 'POST', path: '/', ...request }, fixtures: { [url]: { echoBody: true, ...fixture } }, allowAbortedResponse: true, traceBodyIo: true, ...options });
     const check = (name, fn) => { try {
@@ -53,11 +53,15 @@ function qualifyAbi(wasm, { requestCap = 1048576, responseCap = 1048576, deadlin
             assert.deepEqual(r.outboundRequests[0].bodyBytes, input);
             assert.equal(r.response.aborted, false);
             clean(r);
+            if (size >= payloadScratchBytes) {
+                const fullReads = reads(r).filter(x => x.bytes === payloadScratchBytes);
+                assert.equal(new Set(fullReads.map(x => x.handle)).size, 2, 'both body sources can supply a full chunk');
+            }
             const allocated = r.instance.exports.memory.buffer.byteLength;
             guestMemoryBytes ??= allocated;
             assert.equal(allocated, guestMemoryBytes);
-            assert.ok(reads(r).every(x => x.capacity <= 16384));
-            assert.ok(writes(r).every(x => x.capacity <= 16384));
+            assert.ok(reads(r).every(x => x.capacity <= payloadScratchBytes));
+            assert.ok(writes(r).every(x => x.capacity <= payloadScratchBytes));
             assert.equal(new Set(reads(r).map(x => x.pointer)).size, 1, 'both directions reuse one payload scratch');
             let retained = 0;
             for (const event of r.trace) {
@@ -67,11 +71,11 @@ function qualifyAbi(wasm, { requestCap = 1048576, responseCap = 1048576, deadlin
                 }
                 if (event.name === 'write')
                     retained -= event.bytes;
-                assert.ok(retained >= 0 && retained <= 16384);
+                assert.ok(retained >= 0 && retained <= payloadScratchBytes);
             }
             assert.equal(retained, 0);
             const ptr = reads(r)[0].pointer;
-            assert.ok(writes(r).every(x => x.pointer >= ptr && x.pointer + x.capacity <= ptr + 16384));
+            assert.ok(writes(r).every(x => x.pointer >= ptr && x.pointer + x.capacity <= ptr + payloadScratchBytes));
         });
     for (const length of ['', '-1', '+1', '1.0', ' 1', '1 ', '1,1', '1\0'])
         check(`request-invalid-length-${JSON.stringify(length)}`, () => {
@@ -278,6 +282,6 @@ function qualifyAbi(wasm, { requestCap = 1048576, responseCap = 1048576, deadlin
         }
         assert.equal(calls, stopped);
     });
-    return { status: 'passed', kind: 'injected-ABI', wasmSha256: hash(wasm), cases, guestMemoryBytes, payloadScratchBytes: 16384, metadataScratchBytes: 16384 + 1024 + 128, hostQueueBound: 'not measured', deadlineMs: deadline };
+    return { status: 'passed', kind: 'injected-ABI', wasmSha256: hash(wasm), cases, guestMemoryBytes, payloadScratchBytes, metadataScratchBytes: 16384 + 1024 + 128, hostQueueBound: 'not measured', deadlineMs: deadline };
 }
 module.exports = { qualifyAbi, config, source, url, binary, hash };

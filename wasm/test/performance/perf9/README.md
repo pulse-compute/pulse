@@ -56,7 +56,7 @@ not a new production provider or a claim about every Rust application.
 | --- | --- |
 | Input/dispatch | POST `/` to `https://origin.example/upload`, static backend `origin`, one outbound request |
 | Payload | Opaque bytes, including NUL/non-UTF-8; no JSON, decoding, transform, whole-body guest materialization or retry |
-| Storage/pumping | One reused 16 KiB payload buffer, writer readiness before reads, partial-write completion before next read, sequential upload/response |
+| Storage/pumping | One reused payload buffer (64 KiB for current Pulse, 16 KiB for the pinned Rust fixture), writer readiness before reads, partial-write completion before next read, sequential upload/response |
 | Limits | Independent 1 MiB actual-byte caps; declared length checked but never trusted; cap+1 sentinel never forwarded |
 | Deadlines | 2000 ms request budget from invocation entry, 1500 ms fetch budget from admission; cooperative checks through final pre-close |
 | Request headers | Only explicit `content-type: application/octet-stream`; incoming credentials and Host not copied |

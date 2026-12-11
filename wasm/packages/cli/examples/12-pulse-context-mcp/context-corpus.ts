@@ -12,7 +12,7 @@ export const contextCorpus = freeze({
     "commands": "pulse.cli-command-spec.v5",
     "diagnostics": "pulse.cli-diagnostics.v1"
   },
-  "corpusHash": "b6a5e454acb245f0b52699923912e3368812f7c9850c5776a0b13d861d661314",
+  "corpusHash": "77c7f0fac8ded2d7551f1d76ad8c3e2c1596b338b7dc513ee5e83c6def098e8b",
   "limits": {
     "maxContentBytes": 24576,
     "maxRecords": 512,
@@ -454,9 +454,9 @@ export const contextCorpus = freeze({
         "endLine": 233,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:One application contract and one compiler spine",
-        "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
+        "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
         "startLine": 111,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
       },
       "status": "candidate",
       "tags": [
@@ -533,9 +533,9 @@ export const contextCorpus = freeze({
         "endLine": 1707,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Retained build metadata",
-        "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
+        "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
         "startLine": 1689,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
       },
       "status": "candidate",
       "tags": [
@@ -620,9 +620,9 @@ export const contextCorpus = freeze({
         "endLine": 2449,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Providers, targets, and eligibility",
-        "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
+        "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
         "startLine": 2088,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
       },
       "status": "candidate",
       "tags": [
@@ -663,9 +663,9 @@ export const contextCorpus = freeze({
         "endLine": 115,
         "path": "docs/concepts/bodies.md",
         "selection": "heading:Structured fetch responses",
-        "sha256": "b694ccd6c4b69bae0bbc3724eb6d1b0f2478364cfd1bb69a4b2eac22e3cf8b30",
+        "sha256": "4df6c4a9372d59d7ad2430289d925cf2d33f617fc03c7717fa0a71dd1503a9c9",
         "startLine": 100,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/acdc12d9ba100bd068d4a484b3958c924a92fd59"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b9a7e27b52eea04e081f44c0c9cea2b6d3cdf031"
       },
       "status": "candidate",
       "tags": [
@@ -791,9 +791,9 @@ export const contextCorpus = freeze({
         "endLine": 169,
         "path": "docs/concepts/bodies.md",
         "selection": "heading:Opaque response pass-through",
-        "sha256": "b694ccd6c4b69bae0bbc3724eb6d1b0f2478364cfd1bb69a4b2eac22e3cf8b30",
+        "sha256": "4df6c4a9372d59d7ad2430289d925cf2d33f617fc03c7717fa0a71dd1503a9c9",
         "startLine": 116,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/acdc12d9ba100bd068d4a484b3958c924a92fd59"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b9a7e27b52eea04e081f44c0c9cea2b6d3cdf031"
       },
       "status": "candidate",
       "tags": [
@@ -834,9 +834,9 @@ export const contextCorpus = freeze({
         "endLine": 2538,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Package-owned capabilities",
-        "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
+        "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
         "startLine": 2450,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
       },
       "status": "candidate",
       "tags": [
@@ -999,9 +999,9 @@ export const contextCorpus = freeze({
         "endLine": 1853,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Report comparison contract",
-        "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
+        "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
         "startLine": 1708,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
       },
       "status": "candidate",
       "tags": [
@@ -1045,9 +1045,9 @@ export const contextCorpus = freeze({
         "endLine": 99,
         "path": "docs/concepts/bodies.md",
         "selection": "heading:Structured request bodies",
-        "sha256": "b694ccd6c4b69bae0bbc3724eb6d1b0f2478364cfd1bb69a4b2eac22e3cf8b30",
+        "sha256": "4df6c4a9372d59d7ad2430289d925cf2d33f617fc03c7717fa0a71dd1503a9c9",
         "startLine": 43,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/acdc12d9ba100bd068d4a484b3958c924a92fd59"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b9a7e27b52eea04e081f44c0c9cea2b6d3cdf031"
       },
       "status": "candidate",
       "tags": [
@@ -1212,17 +1212,17 @@ export const contextCorpus = freeze({
         }
       ],
       "category": "contract",
-      "content": "## Current transport limits\n\nFastly Native has an experimental opt-in forwarding path. Configure\n`fastly.bodyForwarding: { requestMaxBytes: 1048576, responseMaxBytes: 1048576 }`\nand `fastly.maxDurationMs` (1–30,000). Each independent byte limit is required\nand may be 1–1,048,576. The initial application shape contains one terminal\n`return ctx.fetch(url, { method: 'POST', body: ctx.req.body() })` with a literal\nURL mapped to a static backend. Optional literal headers and `timeoutMs` are\naccepted. Additional effects, groups, duplicate consumers, dynamic backends,\nbody decoding and transforms are outside this initial path.\n\nThe provider meters actual bytes through fixed 16 KiB raw scratch, handles\npartial writes and early origin responses, and filters response framing and\nhop-by-hop headers within 64 pairs/16 KiB. Omitted limits never mean unbounded.\nThe request deadline and any earlier fetch timeout cover both pumps until the\nfinal pre-close check. Fastly accepts queued delivery when close succeeds;\nPulse cannot then await a drain receipt, cancel delivery, or guarantee client\nreceipt. Failures after headers abandon the stream. This is a provider-specific\nhost-handoff contract. FWD9-03 checks exact installed packages and Viceroy 0.21.1\nwith binary, limit, deadline, framing and abort cases. A fixed guest scratch\nbuffer does not establish a bound on host queues. Deployed Fastly qualification\nremains separate. Fastly JavaScript still rejects incoming forwarding.\n\nNode Native forwarding uses\nthe emitted Wasm, with no JavaScript fallback. Its request text/JSON host calls\nare synchronous, so a Native forwarding application cannot also declare\nstructured request reads; use a separate application for those endpoints.\nJavaScript retains per-request read/forward exclusion. Without the Node opt-in, existing\nbounded request buffering is unchanged. Input chunks remain opaque; the separate\nexperimental generated-output API above accepts only application-owned text.\n\nHandler completion, response-header commitment and stream completion are\ndifferent boundaries. The Node JavaScript response writer waits for its local\npipeline; the Native CLI opaque writer can return after starting a pipe. Neither\nfact alone establishes a portable queue bound, client receipt, or a deadline\ncovering post-handoff streaming. The\n[bounded HTTP deadline contract](../architecture/current-contracts.md#selected-bounded-http-deadline-contract)\nretains its explicit streaming exclusions for the pre-existing paths. The\nopted-in Node forwarding path above has its own completion-aware deadline.\n",
-      "contentSha256": "4303206952991794cf9c0323678250843d5027374d7f36e9de1990bbcedb896a",
+      "content": "## Current transport limits\n\nFastly Native has an experimental opt-in forwarding path. Configure\n`fastly.bodyForwarding: { requestMaxBytes: 1048576, responseMaxBytes: 1048576 }`\nand `fastly.maxDurationMs` (1–30,000). Each independent byte limit is required\nand may be 1–1,048,576. The initial application shape contains one terminal\n`return ctx.fetch(url, { method: 'POST', body: ctx.req.body() })` with a literal\nURL mapped to a static backend. Optional literal headers and `timeoutMs` are\naccepted. Additional effects, groups, duplicate consumers, dynamic backends,\nbody decoding and transforms are outside this initial path.\n\nThe provider meters actual bytes through a reusable 64 KiB buffer. Short reads are forwarded immediately. It handles\npartial writes and early origin responses, and filters response framing and\nhop-by-hop headers within 64 pairs/16 KiB. Omitted limits never mean unbounded.\nThe request deadline and any earlier fetch timeout cover both pumps until the\nfinal pre-close check. Fastly accepts queued delivery when close succeeds;\nPulse cannot then await a drain receipt, cancel delivery, or guarantee client\nreceipt. Failures after headers abandon the stream. This is a provider-specific\nhost-handoff contract. FWD9-03 checks exact installed packages and Viceroy 0.21.1\nwith binary, limit, deadline, framing and abort cases. A fixed guest scratch\nbuffer does not establish a bound on host queues. Deployed Fastly qualification\nremains separate. Fastly JavaScript still rejects incoming forwarding.\n\nNode Native forwarding uses\nthe emitted Wasm, with no JavaScript fallback. Its request text/JSON host calls\nare synchronous, so a Native forwarding application cannot also declare\nstructured request reads; use a separate application for those endpoints.\nJavaScript retains per-request read/forward exclusion. Without the Node opt-in, existing\nbounded request buffering is unchanged. Input chunks remain opaque; the separate\nexperimental generated-output API above accepts only application-owned text.\n\nHandler completion, response-header commitment and stream completion are\ndifferent boundaries. The Node JavaScript response writer waits for its local\npipeline; the Native CLI opaque writer can return after starting a pipe. Neither\nfact alone establishes a portable queue bound, client receipt, or a deadline\ncovering post-handoff streaming. The\n[bounded HTTP deadline contract](../architecture/current-contracts.md#selected-bounded-http-deadline-contract)\nretains its explicit streaming exclusions for the pre-existing paths. The\nopted-in Node forwarding path above has its own completion-aware deadline.\n",
+      "contentSha256": "436b68b434b52e4ffeed5993461079ff95a5b31ddde0144903a021a5aa39a92d",
       "id": "contract/transport-limits",
       "pulseVersion": "1.0.0-beta.11",
       "source": {
         "endLine": 338,
         "path": "docs/concepts/bodies.md",
         "selection": "heading:Current transport limits",
-        "sha256": "b694ccd6c4b69bae0bbc3724eb6d1b0f2478364cfd1bb69a4b2eac22e3cf8b30",
+        "sha256": "4df6c4a9372d59d7ad2430289d925cf2d33f617fc03c7717fa0a71dd1503a9c9",
         "startLine": 299,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/acdc12d9ba100bd068d4a484b3958c924a92fd59"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b9a7e27b52eea04e081f44c0c9cea2b6d3cdf031"
       },
       "status": "candidate",
       "tags": [
@@ -11407,13 +11407,13 @@ export const contextCorpus = freeze({
   "sources": [
     {
       "path": "docs/architecture/current-contracts.md",
-      "sha256": "048b0d635f13ad168187347f018f88aaaabc3fb8cff5a43ac2ad5c6f5ed410db",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/bfe6bfdeb977eb7e20869092cce466fb4af5090f"
+      "sha256": "0e8476033f9b736cebd894679946dc1a84d4b5bdb53fdde159d6c9a98f913193",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/952487c58eb0812bcdf9c51a45fff8791a8519d3"
     },
     {
       "path": "docs/concepts/bodies.md",
-      "sha256": "b694ccd6c4b69bae0bbc3724eb6d1b0f2478364cfd1bb69a4b2eac22e3cf8b30",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/acdc12d9ba100bd068d4a484b3958c924a92fd59"
+      "sha256": "4df6c4a9372d59d7ad2430289d925cf2d33f617fc03c7717fa0a71dd1503a9c9",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/b9a7e27b52eea04e081f44c0c9cea2b6d3cdf031"
     },
     {
       "path": "docs/concepts/effects-and-continuations.md",

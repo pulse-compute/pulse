@@ -1240,7 +1240,7 @@ Existing Native structured-read exclusion applies. Fastly JavaScript remains
 ineligible, including its separate total-request-deadline restriction.
 
 The provider reserves the marker before dispatch, creates a streaming upload,
-and meters actual bytes through one reusable 16 KiB raw scratch buffer across
+and meters actual bytes through one reusable 64 KiB raw scratch buffer across
 sequential upload and response phases. No payload chunk becomes an application
 value. Reads follow writable demand; a partial write finishes before another
 read. Pending origin headers participate in upload waits and are polled first;
@@ -1276,7 +1276,7 @@ independent byte caps, operation/total deadlines and repeated invocations. The
 local wire cases include incremental input/output, early rejection, unknown
 lengths, overflow, bodyless responses and post-header aborts. Injected faults
 separately cover partial/failed writes, malformed ABI outputs and late results.
-Payload storage uses one 16 KiB scratch buffer; guest linear memory stays flat
+Payload storage uses one fixed scratch buffer; guest linear memory stays flat
 across tested payload sizes. Host queues and live Fastly resource accounting are
 not bounded by that observation. Deployed Fastly qualification remains separate;
 local and installed passes do not establish client receipt or live acceptance.

@@ -9,7 +9,8 @@ declare function __fwd_dispatch(request: i32, body: i32, backend: usize, length:
 declare function __fwd_names(handle: i32, buffer: usize, size: i32, cursor: i32, end: usize, written: usize): i32
 @external('fastly_http_resp', 'header_values_get')
 declare function __fwd_values(handle: i32, name: usize, length: i32, buffer: usize, size: i32, cursor: i32, end: usize, written: usize): i32
-const __fwd_buffer: usize = memory.data(16384)
+const __FWD_CHUNK_BYTES: i32 = 64 * 1024
+const __fwd_buffer: usize = memory.data(__FWD_CHUNK_BYTES)
 const __fwd_headers: usize = memory.data(16384)
 const __fwd_pairs: usize = memory.data(1024) // 64 x (name ptr/size, value ptr/size)
 const __fwd_io: usize = memory.data(128) // aligned reusable ABI outputs
@@ -185,7 +186,7 @@ function __fwd_copy(source: i32, sink: i32, cap: i32, declared: i32, upload: boo
   while (true) {
     // Demand first; at most one raw chunk can be read ahead of the writer.
     if (!__fwd_wait_io(sink, upload) || !__fwd_wait_io(source, upload)) return false;
-    const size = min(16384, cap - total + 1);
+    const size = min(__FWD_CHUNK_BYTES, cap - total + 1);
     store<i32>(__fwd_io + 68, -1);
     if (fastly_http_body_read(source, __fwd_buffer, size, __fwd_io + 68) != 0) { __fwd_fail(upload ? 400 : 502); return false; }
     const read = load<i32>(__fwd_io + 68);
