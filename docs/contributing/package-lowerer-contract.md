@@ -693,6 +693,17 @@ the following optional Fastly Native helpers.
   The driver revokes an unconsumed reference before calling the package's
   dispose functions. Dispose must release the resource without another take.
 
+For best-effort cleanup, pass each host status to
+`pulseReturningCleanup(status: i32)`. It returns the supplied status and
+latches a failure on any nonzero value, even during normal disposal after
+the response. The returning module exposes the bit through
+`pulse_fastly_returning_cleanup_failed()`. No host details enter the flag.
+Use the read-only `PulseResult.status` to preserve an existing failure when
+cleanup also fails. The package decides how to report a failed close after
+a successful operation. Never retry a mutation solely because its outcome
+is unknown. Synchronous waits can exceed the budget before the next
+`pulseReturningActive()` check. A trap can prevent any further checks.
+
 Runtime source is limited to 65,536 UTF-8 bytes per operation. No module
 syntax, decorators, external declarations or private provider references.
 The helper sets `definition.runtimeSha256`. Review code and imports together.

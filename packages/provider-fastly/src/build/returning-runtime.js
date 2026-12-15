@@ -58,7 +58,11 @@ function source(selected, bindings, policy) {
   return `
 class PulseResult {
   readonly handle: i32 = host_value_object()
-  constructor(status: string) { this.text("status", status) }
+  readonly status: string
+  constructor(status: string) {
+    this.status = status
+    this.text("status", status)
+  }
   text(name: string, value: string): PulseResult {
     host_value_object_set(this.handle, __pulse_fastly_string_value(name), __pulse_fastly_string_value(value))
     return this
@@ -79,6 +83,16 @@ let __pulse_returning_ticket: i32 = 0
 let __pulse_returning_result: i32 = 0
 let __pulse_returning_delivering: bool = false
 let __pulse_returning_disposed: bool = false
+// A cleanup failure can occur after delivery or while preserving an earlier
+// error. Retain one diagnostic bit without changing settlement or HTTP state.
+let __pulse_returning_cleanup_failed: bool = false
+function pulseReturningCleanup(status: i32): i32 {
+  if (status != 0) __pulse_returning_cleanup_failed = true
+  return status
+}
+export function pulse_fastly_returning_cleanup_failed(): i32 {
+  return i32(__pulse_returning_cleanup_failed)
+}
 function pulseReturningActive(): bool {
   return __pulse_returning_site >= 0 && !__pulse_returning_disposed && !__pulse_invocation_closed && __pulse_fastly_last_error == 0 &&
     __pulse_fetch_request_check(__pulse_returning_site)
