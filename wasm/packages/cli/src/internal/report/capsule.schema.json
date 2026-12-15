@@ -2341,6 +2341,30 @@
         "runtimeSha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "wait": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "const": "bounded-wait.v1"
+            },
+            "capMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000
+            },
+            "reserveMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "version",
+            "capMs",
+            "reserveMs"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -2480,6 +2504,10 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "baselineSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "returningGrantSha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },

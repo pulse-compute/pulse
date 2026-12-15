@@ -110,7 +110,7 @@ function normalizeArtifacts(values, authority) {
 }
 const operationKey = operation => identity([operation.package, operation.contractId, operation.operation]);
 function matches(operation, artifact) { return artifact.kind === KIND && operationKey(operation) === operationKey({ ...artifact, operation: artifact.data.operation }); }
-function select(operations, artifacts, target = {}) {
+function select(operations, artifacts, target = {}, reader) {
   const used = operations.filter(operation => operation.kind === 'host.extension');
   if (!used.length) return freeze([]);
   const candidates = normalizeArtifacts(artifacts).filter(a => a.kind === KIND);
@@ -134,9 +134,11 @@ function select(operations, artifacts, target = {}) {
   }
   const result = [...selected.values()].sort((a,b) => compare(a.id, b.id));
   if (new Set(result.map(a => a.data.entry)).size !== result.length) fail('CONFLICT', 'Selected host contribution source entry symbols collide.', used[0]);
-  checkServices(result.map(descriptorFor));
+  const rows = result.map(descriptorFor);
+  checkServices(rows);
   if (result[0].data.service === RETURNING_SERVICE) {
     returning.assertTarget(target);
+    returning.waitImports(rows, reader);
     for (const operation of used) returning.checkEffect(operation, selected.get(operationKey(operation)).data.definition);
   }
   return freeze(result);
@@ -242,7 +244,7 @@ function validateImportPolicy(policy) {
     fail('IMPORT', 'Reserved imports require the returning service.');
   }
 }
-function auditWasm(bytes, policy) {
+function auditWasm(bytes, policy, reader) {
   validateImportPolicy(policy);
   if (!WebAssembly.validate(bytes)) fail('SIGNATURE', 'Host contribution artifact is not valid Wasm.');
   bytes = bytes instanceof ArrayBuffer ? new Uint8Array(bytes)
@@ -304,6 +306,7 @@ function auditWasm(bytes, policy) {
     }
     p = end;
   }
+  const readiness = returning.waitImports(policy.contributions, reader, imports);
   const permitted = new Set(policy.permittedImports.map(i => identity([i.module, i.name, i.kind])));
   const uniqueImports = new Set(policy.contributions[0]?.service === RETURNING_SERVICE
     ? policy.imports.map(item => identity([item.module, item.name])) : []);
@@ -319,7 +322,7 @@ function auditWasm(bytes, policy) {
     observed.set(key, row.signature);
   }
   const codes = { i32: 127, i64: 126, f32: 125, f64: 124 };
-  for (const declaration of policy.imports) {
+  for (const declaration of [...policy.imports, ...readiness]) {
     const actual = observed.get(identity([declaration.module, declaration.name]));
     const expected = [declaration.parameters.map(type => codes[type]), declaration.results.map(type => codes[type])];
     if (identity(actual) !== identity(expected)) fail('SIGNATURE', 'Emitted import is missing or has a conflicting ABI signature.');

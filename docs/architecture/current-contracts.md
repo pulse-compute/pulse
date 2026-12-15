@@ -3150,6 +3150,21 @@ handoff, response authority hooks or automatic target changes are allowed
 in a returning plan. Unused declarations grant no imports. Declaration-only
 contributions still fail execution with `PULSE_HOST_EXTENSION_TARGET`.
 
+An individual operation may opt into `bounded-wait.v1` through its
+[`definition.wait` record](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
+This is an admission and evidence contract. The current driver rejects a
+selected wait with `PULSE_HOST_EXTENSION_TARGET` after grant validation,
+both at source generation and when accepting built bytes. There is no
+synchronous or JavaScript fallback. Omitting the record preserves the
+existing operation, grant and report format. An unused sibling grants
+no wait capability.
+
+The provider owns readiness selection and the request clock. The trusted
+package keeps the pending handle private and owns acquisition and release.
+The application still receives only a tagged result. A report can verify
+the declared wait, runtime digest and import signatures without establishing
+that a wait ran or that a response met its deadline.
+
 For execution, pin the reviewed contribution set with
 `fastly.bindings.returningSha256`. Fastly Native checks the selected digest
 before emitting package code and when accepting provider-built bytes.

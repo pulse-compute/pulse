@@ -22,8 +22,12 @@ module.exports = function cacheFixture(alternate, execute = false) {
       authoring:{namespace:'sensor',import:name,symbols},targets:{...product.targets,
         native:{...product.targets.native,lowerableSubpath:name}} }));
     write('definitions.cjs','module.exports = ' + JSON.stringify(alternate.definitions));
-    write('index.js','export function sample() { throw Error("unavailable"); }');
-    write('index.d.ts','export function sample(ctx: object, channel: number): Promise<{status:"ready", ok:boolean}>;');
+    write('index.js', symbols.map(s => 'export function ' + s + '() { throw Error("PULSE_HOST_EXTENSION_TARGET"); }').join('\n'));
+    write('index.d.ts', alternate.types || 'export function sample(ctx: object, channel: number): Promise<{status:"ready", ok:boolean}>;');
+    if (alternate.runtime) {
+      fs.mkdirSync(path.join(pkg, 'runtime'));
+      for (const [operation, source] of Object.entries(alternate.runtime)) write('runtime/' + operation + '.as.ts', source);
+    }
   }
   fs.mkdirSync(path.join(root, 'node_modules/@pulse-compute'), { recursive: true });
   fs.symlinkSync(path.resolve(__dirname,'../../packages/contracts'), path.join(root,'node_modules/@pulse-compute/wasm-contracts'), 'junction');

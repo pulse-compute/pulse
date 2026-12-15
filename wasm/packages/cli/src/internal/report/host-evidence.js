@@ -4,6 +4,7 @@
 // provider, package source, configuration values, or executable package code.
 const { copyData, canonicalJson: json, sha256, fail } = require('./data');
 const contract = require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions;
+const reader = { returningWait: 'bounded-wait.v1' };
 const collections = ['hostContributions', 'hostUseSites', 'hostAudits'];
 const complete = count => ({ status: 'complete', observed: count, expected: count, reason: null });
 const unknown = () => ({ status: 'unavailable', observed: 0, expected: null, reason: 'not-recorded' });
@@ -15,7 +16,7 @@ const descriptor = row => ({ id: row.contributionId, package: row.package, contr
 function capture(input, artifacts, artifact, bytes) {
   const data = copyData(input);
   if (data.finalWasmSha256 !== artifact.sha256 || sha256(bytes) !== artifact.sha256) fail('REPORT_HOST_IDENTITY');
-  const audited = contract.auditWasm(bytes, data.importPolicy);
+  const audited = contract.auditWasm(bytes, data.importPolicy, reader);
   if (json(audited.observedImports) !== json(data.observedImports)
     || json(data.contributions) !== json(data.importPolicy.contributions)) fail('REPORT_HOST_IDENTITY');
   const selected = data.contributions.map(row => {
@@ -79,6 +80,8 @@ function addInventory(capsule, prepared, evidenceIds, source) {
   }
   capsule.hostAudits.push({ id: id('host-audit', artifactId), artifactId,
     policyVersion: data.importPolicy.version, policySha256: data.importPolicy.sha256,
+    ...(data.contributions.some(row => row.definition?.wait)
+      ? { returningGrantSha256: contract.returning.grant(data.importPolicy.contributions) } : {}),
     baselineSha256: data.importPolicy.baselineSha256, permittedImports: data.importPolicy.permittedImports,
     observedImports: data.observedImports, importCoverage: complete(data.observedImports.length),
     lifecycle: data.lifecycle, runtimeObservationCoverage: unknown(), evidenceIds });
@@ -134,6 +137,16 @@ function check(c, maps, { ensure, coverage, same, stableReportId: id }) {
       contract.validateImportPolicy({ version: audit.policyVersion, baselineSha256: audit.baselineSha256,
         contributions, imports, sha256: audit.policySha256, permittedImports: audit.permittedImports });
     } catch { fail('REPORT_HOST_IDENTITY'); }
+    if (contributions.some(row => row.definition?.wait)) {
+      ensure(audit.returningGrantSha256 === contract.returning.grant(contributions), 'REPORT_HOST_IDENTITY');
+      // Baseline functions can have multiple provider-owned aliases. Each
+      // observed alias must carry the exact ABI, independent of package grants.
+      for (const required of contract.returning.waitImports(contributions, reader, audit.observedImports)) {
+        const observed = audit.observedImports.filter(i => key(i) === key(required));
+        ensure(observed.length > 0 && observed.every(i => i.kind === 'function'
+          && same(i.parameters, required.parameters) && same(i.results, required.results)), 'REPORT_HOST_IMPORT');
+      }
+    } else ensure(!Object.hasOwn(audit, 'returningGrantSha256'), 'REPORT_HOST_IDENTITY');
     for (const row of audit.observedImports) ensure(audit.permittedImports.some(i => i.module === row.module && i.name === row.name && i.kind === row.kind)
       && (row.kind === 'function' ? row.parameters !== null && row.results !== null : row.parameters === null && row.results === null), 'REPORT_HOST_IMPORT');
   }

@@ -658,6 +658,30 @@ import binding, diagnostics and effect ranges. No registry change is needed.
 | `inputs` | 1–16 ordered, unique names typed `string`, `number` or `boolean`. An optional paired `from` operation and `field` require a direct reference to a previously bound result with a matching field type. |
 | `variants` | 1–16 distinct status tags with up to 16 additional named scalar fields each. String fields may constrain `values` to 1–32 distinct literals. |
 | `imports` | Ordered ABI declarations. The first uses the entry symbol. Subsequent declarations append an underscore and the import name. |
+| `wait` | Optional per-operation record for bounded readiness admission. Requires runtime source. Omit it for an ordinary synchronous operation. |
+
+For example, a synthetic sensor operation can declare
+`wait: { version: 'bounded-wait.v1', capMs: 150, reserveMs: 250 }`.
+Both numbers are required whole milliseconds from 0 through 30,000. The
+cap limits the operation's wait and the reserve leaves time within the
+original request deadline for continuation. A zero cap requests no blocking.
+These example values are specific to the fixture. There are no defaults,
+per-call overrides or new handler parameters.
+
+Keep pending and acquired host handles inside the trusted implementation.
+In a plan selecting a wait, no package operation may declare
+`fastly_async_io.select`, `fastly_async_io.is_ready` or
+`wasi_snapshot_preview1.clock_time_get`. The provider supplies the baseline.
+Final import audit and CLI replay require the exact select and monotonic
+clock signatures as well as every package declaration. Changing the wait
+record changes the source identity and the reviewed grant. Bounded reports
+include the recomputed `hostAudits[].returningGrantSha256` for comparison
+with the reviewed pin. This digest does not prove project approval.
+
+Only readers that explicitly understand this version can select or audit
+the operation. The current Fastly Native driver supports admission only.
+Even a correctly pinned wait fails execution with `PULSE_HOST_EXTENSION_TARGET`.
+Keep the operation unselected for executable builds.
 
 Use a literal resource equal to `definition.id`, empty payload, `variable`
 placement, `object` result and consecutive `package-call-argument` indexes

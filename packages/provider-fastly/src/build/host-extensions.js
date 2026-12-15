@@ -9,6 +9,8 @@ const { STATES } = require('./response-authority.js');
 const ADMISSION = contract.normalizeAdmission({ version: contract.ADMISSION_VERSION,
   protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE, contract.RETURNING_SERVICE] });
 const TARGET = Object.freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native', hostExtensions: ADMISSION });
+// Admission and ABI audit only. Execution needs a separate driver check.
+const READER = Object.freeze({ returningWait: 'bounded-wait.v1' });
 function fail(message, operation) { contract.fail('PLACEMENT', message, operation); }
 const matches = contract.matches;
 function validateBinding(effect, bindings = {}) {
@@ -38,7 +40,7 @@ function selectPlan(plan, options = {}) {
   const used = effects.filter(effect => effect.kind === 'host.extension');
   if (!used.length) return [];
   const target = options.targetDescriptor ? { provider: 'fastly', ...options.targetDescriptor } : TARGET;
-  const artifacts = contract.select(used, options.realizationArtifacts || [], target);
+  const artifacts = contract.select(used, options.realizationArtifacts || [], target, READER);
   const [artifact] = artifacts;
   if (artifact.data.service === contract.RETURNING_SERVICE) {
     return require('./returning-placement').select(plan, options, artifacts);
@@ -265,4 +267,4 @@ function evidence(selected, lifecycle, importPolicy) {
     limits: returning ? { completionValues: 1 } : { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
     accounting: 'not-selected', importPolicy });
 }
-module.exports = { ADMISSION, TARGET, MAX_BACKEND_BYTES, validateBinding, select, matches, isReturning, source, hooks, policy, evidence };
+module.exports = { ADMISSION, TARGET, READER, MAX_BACKEND_BYTES, validateBinding, select, matches, isReturning, source, hooks, policy, evidence };

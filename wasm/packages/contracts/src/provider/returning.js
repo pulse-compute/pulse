@@ -4,6 +4,25 @@
 // data contract and reconstructs declarations without executing package code.
 module.exports = function returning({ fail, freeze, hash, identity, compare, record, list, text, signature }) {
   const service = 'returning.v1';
+  const waitVersion = 'bounded-wait.v1';
+  // These are provider imports, never package grants. The version fixes their
+  // ABI for binary audit and for replay without loading provider code.
+  const readiness = freeze([
+    { module: 'fastly_async_io', name: 'select', parameters: ['i32', 'i32', 'i32', 'i32'], results: ['i32'] },
+    { module: 'wasi_snapshot_preview1', name: 'clock_time_get', parameters: ['i32', 'i64', 'i32'], results: ['i32'] }
+  ]);
+  const probe = freeze({ module: 'fastly_async_io', name: 'is_ready', parameters: ['i32', 'i32'], results: ['i32'] });
+  const matches = expected => item => item.module === expected.module && item.name === expected.name;
+  const providerOwned = item => matches(probe)(item) || readiness.some(matches(item));
+  // The reader supplies its own supported version, independently of the
+  // package and installed contracts. Older callers omit it and fail closed.
+  function waitImports(rows, reader, observed = []) {
+    if (!rows.some(row => row.definition?.wait)) return [];
+    if (reader?.returningWait !== waitVersion)
+      fail('TARGET', 'This reader does not support the selected bounded returning wait.');
+    // Other provider features may independently select the optional probe.
+    return observed.some(matches(probe)) ? [...readiness, probe] : readiness;
+  }
   const target = freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native' });
   function assertTarget(value) {
     if (Object.keys(target).some(key => value[key] !== target[key]) || value.automaticFallback === true)
@@ -44,8 +63,17 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     });
     return { status: text(row.status), fields: unique(fields, f => f.name) };
   }
+  function normalizeWait(wait) {
+    record(wait, ['version', 'capMs', 'reserveMs']);
+    if (!Object.hasOwn(wait, 'version') || wait.version !== waitVersion) fail('PROTOCOL', 'Unsupported returning wait version.');
+    for (const key of ['capMs', 'reserveMs']) {
+      if (!Object.hasOwn(wait, key) || !Number.isInteger(wait[key]) || wait[key] < 0 || wait[key] > 30000)
+        fail('INVALID', 'Returning wait cap and reserve must be whole milliseconds from 0 to 30000.');
+    }
+    return { version: waitVersion, capMs: wait.capMs, reserveMs: wait.reserveMs };
+  }
   function normalize(def) {
-    record(def, ['id', 'operation', 'inputs', 'variants', 'imports', 'runtimeSha256']);
+    record(def, ['id', 'operation', 'inputs', 'variants', 'imports', 'runtimeSha256', 'wait']);
     if (!/^[a-z][a-z0-9.-]*\.v[1-9][0-9]*$/.test(text(def.id)))
       fail('PROTOCOL', 'Returning definitions require a versioned package service identifier.');
     const inputs = unique(list(def.inputs, 16).map(input), i => i.name);
@@ -54,6 +82,10 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     if (!inputs.length || !variants.length || !imports.length) fail('INVALID', 'Incomplete returning operation definition.');
     for (const item of imports) identifier(item.name);
     const result = { id: def.id, operation: identifier(def.operation), inputs, variants, imports };
+    if (Object.hasOwn(def, 'wait')) {
+      result.wait = normalizeWait(def.wait);
+      if (imports.some(providerOwned)) fail('CONFLICT', 'Returning wait imports belong to the provider.');
+    }
     if (Object.hasOwn(def, 'runtimeSha256')) {
       if (typeof def.runtimeSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(def.runtimeSha256))
         fail('SOURCE', 'Invalid returning implementation digest.');
@@ -73,7 +105,14 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     if (typeof entry !== 'string' || !/^__[A-Za-z][A-Za-z0-9_]{0,127}$/.test(entry) || /^__(?:pulse_|Pulse)/.test(entry))
       fail('SOURCE', 'Invalid returning declaration entry.');
     const definition = normalize(value);
-    if (runtime !== undefined) definition.runtimeSha256 = runtimeDigest(runtime);
+    if (runtime !== undefined) {
+      const digest = runtimeDigest(runtime);
+      if (definition.wait && definition.runtimeSha256 && definition.runtimeSha256 !== digest)
+        fail('SOURCE', 'Returning implementation does not match its declaration.');
+      definition.runtimeSha256 = digest;
+    }
+    if (definition.wait && !definition.runtimeSha256)
+      fail('SOURCE', 'A bounded returning wait requires a package implementation digest.');
     const declarations = definition.imports.map(({ module, name, parameters, results }, i) => {
       const args = parameters.map((type, index) => 'a' + index + ': ' + type).join(', ');
       return `@external("${module}", "${name}") declare function ${symbol(entry, name, i)}(${args}): ${results[0] || 'void'}`;
@@ -106,6 +145,8 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
       contributions: [...contributions].sort((a,b) => compare(a.id,b.id)) }));
   }
   function checkSet(rows) {
+    if (rows.some(row => row.definition.wait) && rows.some(row => row.definition.imports.some(providerOwned)))
+      fail('CONFLICT', 'Returning wait imports belong to the provider.');
     const symbols = new Set();
     for (const row of rows) {
       if (row.definition.id !== rows[0].definition.id) fail('CONFLICT', 'Cannot mix returning services.');
@@ -182,6 +223,6 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     }
     return references;
   }
-  return freeze({ service, target, binding, check, checkRuntime, grant, checkSet, checkPackageEffects, assertTarget, checkEffect,
+  return freeze({ service, target, binding, check, checkRuntime, grant, waitImports, checkSet, checkPackageEffects, assertTarget, checkEffect,
     implementation: 'fastly.native.returning.v1' });
 };
