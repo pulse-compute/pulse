@@ -105,6 +105,86 @@ reject('IMPORT',()=>contract.auditWasm(wasm([row]),{...onePolicy,permittedImport
 // The carrier, not just provider code, rejects forged contribution ownership.
 const result={artifact:{version:'outside.builder.v17',status:'ok',contractId:authority.contractId,package:authority.npmPackage},realizationArtifacts:[artifact]};
 assert.equal(normalizePackageBuilderResult(result,authority).contributions.realizationArtifacts[0].id,artifact.id);checks++;
+// CACHE-01: the operation defines the entire ABI even if an attacker
+// recomputes the outer import policy digest after changing its contents.
+{
+  const cache = contract.cacheText;
+  const make = operation => ({
+    ...artifact, id: authority.npmPackage + ':' + operation, data: cache.binding(operation, '__cache_' + operation)
+  });
+  const lookup = make('lookup'), fill = make('fill'), cancel = make('cancel');
+  const all = [lookup, fill, cancel];
+  const cacheTarget = { ...normalizedTarget, ...cache.target, hostExtensions: {
+    ...target.hostExtensions, services: [contract.TERMINAL_SERVICE, contract.CACHE_SERVICE]
+  }};
+  assert.deepEqual(normalizeProviderTargetDescriptor(cacheTarget).hostExtensions.services,
+    ['cache-text.v1', 'terminal-request-backend.v1']);
+  reject('TARGET', () => normalizeProviderTargetDescriptor({ ...cacheTarget, provider: 'node' }));
+  reject('TARGET', () => normalizeProviderTargetDescriptor({ ...cacheTarget, targetId: 'alternate' }));
+  const cachePolicy = contract.composeImportPolicy(baseline, all);
+  const functions = { transaction_lookup: 5, get_state: 2, get_body: 4, transaction_cancel: 1, close: 1, transaction_insert: 4 };
+  const rows = Object.entries(functions).map(([name,n]) => ({
+    module:'fastly_cache', name, parameters:Array(n).fill(127), results:[127]
+  }));
+  const bytes = wasm(rows);
+  assert.equal(cachePolicy.imports.length, 6);
+  assert.equal(contract.auditWasm(bytes, cachePolicy).observedImports.length, 6);
+  assert.deepEqual(cachePolicy, contract.composeImportPolicy(baseline, all.slice().reverse()));
+  const lookupOnly = contract.composeImportPolicy([], [lookup]);
+  assert.equal(lookupOnly.imports.length, 5);
+  reject('IMPORT', () => contract.auditWasm(bytes, lookupOnly));
+  for (const edit of [a => a.data.target.provider='node', a => a.data.target.targetId='wrong',
+    a => a.data.target.target='javascript']) {
+    const a = clone(lookup); edit(a); reject('TARGET', () => contract.normalizeContribution(a));
+  }
+  const bad = (code, edit) => { const a = clone(lookup); edit(a); reject(code, () => contract.normalizeContribution(a, authority)); };
+  bad('PROTOCOL', a => a.data.operation = 'toString');
+  bad('SOURCE', a => { a.data.source += ' '; a.data.sha256 = hash(a.data.source); });
+  for (const field of ['claim', 'text']) bad('SOURCE', a => {
+    a.data.source = a.data.source.replace('"' + field + '":"string"', '"' + field + '":"number"');
+    a.data.sha256 = hash(a.data.source);
+  });
+  bad('SIGNATURE', a => a.data.imports.pop());
+  bad('SIGNATURE', a => a.data.imports[0].parameters[0] = 'f32');
+  bad('OWNER', a => a.contractId = 'wrong');
+  bad('IMPORT', a => a.data.service = contract.TERMINAL_SERVICE);
+  reject('IMPORT', () => contract.composeImportPolicy([{module:'fastly_cache',name:'close',kind:'function'}], []));
+  reject('CONFLICT', () => contract.composeImportPolicy([], [artifact, lookup]));
+  reject('PLACEMENT', () => contract.composeImportPolicy([], [fill]));
+  reject('CONFLICT', () => contract.composeImportPolicy([], [lookup,
+    {...fill, data:cache.binding('fill',lookup.data.entry+'_close')}]));
+  reject('OWNER', () => contract.composeImportPolicy([], [lookup, {...fill,contractId:'other'}]));
+  reject('SIGNATURE', () => contract.auditWasm(wasm(rows.slice(1)), cachePolicy));
+  reject('SIGNATURE', () => contract.auditWasm(wasm([...rows.slice(1),{...rows[0],results:[126]}]),cachePolicy));
+  reject('IMPORT', () => contract.auditWasm(wasm([...rows,rows[1]]),cachePolicy));
+  reject('IMPORT', () => contract.auditWasm(wasm([...rows,{...rows[0],name:'purge'}]),cachePolicy));
+  reject('IMPORT', () => contract.auditWasm(wasm([{...rows[0],module:'\uFEFFfastly_cache'},...rows.slice(1)]),cachePolicy));
+  for (const [code, edit] of [
+    ['SIGNATURE', p => p.imports[0].parameters[0]='f32'],
+    ['SOURCE', p => p.contributions[0].sha256='f'.repeat(64)],
+    ['TARGET', p => p.contributions[0].target.provider='node'],
+    ['CONFLICT', p => p.contributions[0].service=contract.TERMINAL_SERVICE],
+    ['PROTOCOL', p => p.contributions[0].operation='other']
+  ]) {
+    const p = clone(cachePolicy); edit(p);
+    const {version, baselineSha256, contributions, imports} = p;
+    const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object'
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k,stable(v[k])])) : v;
+    p.sha256 = hash(JSON.stringify(stable({version, baselineSha256, contributions, imports})));
+    reject(code, () => contract.auditWasm(bytes,p));
+  }
+  const effect = { version:'pulse.canonical-package-effect.v1', package:lookup.package, contractId:lookup.contractId,
+    import:lookup.package, kind:'host.extension', providerKind:'host-extension', capability:'host.extension',
+    operation:'lookup', result:'object', placement:'variable', providerRequirements:['host.extension'], range:{start:1,end:2}, payload:{},
+    resource:{kind:'literal',value:cache.service},runtimeInputs:[{name:'key',argumentIndex:1,source:'package-call-argument'}] };
+  const builder = row => normalizePackageBuilderResult({ ...result, canonicalEffects:[row], realizationArtifacts:[lookup] }, authority);
+  builder(effect);
+  for (const edit of [e=>e.runtimeInputs[0].argumentIndex=0, e=>e.runtimeInputs[0].name='secret',
+    e=>e.payload.private=true,e=>e.result='host-terminal',e=>e.placement='return']) {
+    const changed=clone(effect); edit(changed); reject('PLACEMENT', () => builder(changed));
+  }
+  console.log('ok - CACHE-01 returning contract, runtime inputs and exact final Wasm audit');
+}
 const forged=clone(result);forged.realizationArtifacts[0].contractId='forged';
 reject('OWNER',()=>normalizePackageBuilderResult(forged,authority));
 // Reject structure before cloning: no getters run and no hidden metadata vanishes.

@@ -39,13 +39,18 @@ function list(value, maximum = 64) {
   }
   return value;
 }
-function normalizeAdmission(value) {
+const cacheText = require('./cache-text')({ fail, freeze, hash, identity, compare });
+const CACHE_SERVICE = cacheText.service;
+const supported = service => service === TERMINAL_SERVICE || service === CACHE_SERVICE;
+
+function normalizeAdmission(value, target) {
   record(value, ['version', 'protocols', 'services']);
   if (value.version !== ADMISSION_VERSION) fail('PROTOCOL', 'Unsupported host contribution admission version.');
   const unique = values => { const result = list(values).map(text); if (new Set(result).size !== result.length) fail('CONFLICT', 'Duplicate host contribution admission declaration.'); return result.sort(); };
   const protocols = unique(value.protocols), services = unique(value.services);
-  if (protocols.some(protocol => protocol !== VERSION) || services.some(service => service !== TERMINAL_SERVICE))
+  if (protocols.some(protocol => protocol !== VERSION) || services.some(service => !supported(service)))
     fail('PROTOCOL', 'Unsupported host contribution protocol or service.');
+  if (target && services.includes(CACHE_SERVICE)) cacheText.assertTarget(target);
   return freeze({ version: ADMISSION_VERSION, protocols, services });
 }
 function signature(value) {
@@ -74,9 +79,11 @@ function normalizeContribution(value, authority) {
     || /\b(?:import|export)\b|\b__(?:pulse_|Pulse)/.test(source)) fail('SOURCE', 'Host contribution source must be bounded and self-contained, without module imports, exports or provider-private identifiers.');
   if (data.sha256 !== hash(source)) fail('SOURCE', 'Host contribution source digest does not match.');
   if (typeof data.entry !== 'string' || !/^__[A-Za-z][A-Za-z0-9_]{0,127}$/.test(data.entry) || /^__(?:pulse_|Pulse)/.test(data.entry)) fail('SOURCE', 'Host contribution entry must be a package-owned static source symbol.');
-  if (data.service !== TERMINAL_SERVICE) fail('PROTOCOL', 'Unsupported host contribution service.');
+  if (!supported(data.service)) fail('PROTOCOL', 'Unsupported host contribution service.');
   const imports = list(data.imports).map(signature).sort((a,b) => compare(identity(a), identity(b)));
   if (!imports.length || new Set(imports.map(i => identity([i.module, i.name]))).size !== imports.length) fail('CONFLICT', 'Host contribution imports must have unique module/name identities.');
+  if (data.service === CACHE_SERVICE) cacheText.check(data, imports);
+  else if (imports.some(i => i.module === 'fastly_cache')) fail('IMPORT', 'Cache imports require the returning service.');
   return freeze({ version: VERSION, id, kind: KIND, mediaType: 'text/assemblyscript', package: owner, contractId,
     data: { target, operation: text(data.operation), service: text(data.service), source, sha256: data.sha256, entry: data.entry, imports } });
 }
@@ -119,7 +126,28 @@ function select(operations, artifacts, target = {}) {
   }
   const result = [...selected.values()].sort((a,b) => compare(a.id, b.id));
   if (new Set(result.map(a => a.data.entry)).size !== result.length) fail('CONFLICT', 'Selected host contribution source entry symbols collide.', used[0]);
+  checkServices(result.map(descriptorFor));
+  if (result[0].data.service === CACHE_SERVICE) {
+    cacheText.assertTarget(target);
+    for (const operation of used) cacheText.checkEffect(operation);
+  }
   return freeze(result);
+}
+function descriptorFor(a) {
+  const { operation, target, service, entry, sha256 } = a.data;
+  return { id: a.id, package: a.package, contractId: a.contractId, version: a.version,
+    operation, target, service, entry, sha256 };
+}
+function checkServices(rows) {
+  if (!rows.some(row => row.service === CACHE_SERVICE)) return;
+  if (rows.some(row => row.service !== CACHE_SERVICE))
+    fail('CONFLICT', 'Terminal and returning services cannot share one plan.');
+  const [owner] = rows;
+  if (rows.some(row => row.package !== owner.package || row.contractId !== owner.contractId))
+    fail('OWNER', 'Cache operations must share one package and contract owner.');
+  if (new Set(rows.map(row => row.operation)).size !== rows.length)
+    fail('CONFLICT', 'Only one contribution may own each cache operation.');
+  cacheText.checkSet(rows);
 }
 function baselineImport(value) {
   record(value, ['module', 'name', 'kind']);
@@ -135,8 +163,11 @@ function composeImportPolicy(baseline, selected) {
   if (new Set(selected.map(a => a.id)).size !== selected.length
     || new Set(selected.map(a => a.data.entry)).size !== selected.length)
     fail('CONFLICT', 'Selected host contribution identities and entry symbols must be unique.');
+  const contributions = selected.map(descriptorFor).sort((a,b) => compare(a.id, b.id));
+  checkServices(contributions);
   const baselineImports = list(baseline, 4096).map(baselineImport)
     .sort((a,b) => compare(identity(a), identity(b)));
+  if (baselineImports.some(i => i.module === 'fastly_cache')) fail('IMPORT', 'The provider baseline cannot authorize cache operations.');
   if (new Set(baselineImports.map(identity)).size !== baselineImports.length)
     fail('CONFLICT', 'Duplicate provider baseline import.');
   const ceiling = new Set(baselineImports.map(i => identity([i.module, i.name])));
@@ -150,8 +181,7 @@ function composeImportPolicy(baseline, selected) {
   }
   const descriptor = {
     version: POLICY_VERSION, baselineSha256: hash(identity(baselineImports)),
-    contributions: selected.map(a => ({ id:a.id, package:a.package, contractId:a.contractId, version:a.version,
-      operation:a.data.operation, target:a.data.target, service:a.data.service, entry:a.data.entry, sha256:a.data.sha256 })).sort((a,b)=>compare(a.id, b.id)),
+    contributions,
     imports: [...declarations.values()].sort((a,b)=>compare(identity(a), identity(b)))
   };
   return freeze({ ...descriptor, sha256: hash(identity(descriptor)), permittedImports: [
@@ -160,7 +190,7 @@ function composeImportPolicy(baseline, selected) {
 }
 // Validate actual binary signatures and the entire admitted ceiling. Declared
 // permission is computed before this function sees any observed import.
-function auditWasm(bytes, policy) {
+function validateImportPolicy(policy) {
   record(policy, ['version', 'baselineSha256', 'contributions', 'imports', 'sha256', 'permittedImports']);
   list(policy.imports, 16384).forEach(signature);
   list(policy.contributions, 256).forEach(value => {
@@ -168,8 +198,8 @@ function auditWasm(bytes, policy) {
     for (const key of ['id', 'package', 'contractId', 'operation', 'entry']) text(value[key]);
     record(value.target, ['provider', 'target', 'targetId']);
     for (const key of ['provider', 'target', 'targetId']) text(value.target[key]);
-    if (value.version !== VERSION || value.service !== TERMINAL_SERVICE || value.target.target !== 'native'
-      || !value.id.startsWith(value.package + ':') || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256))
+    if (value.version !== VERSION || !supported(value.service) || value.target.target !== 'native'
+      || !value.id.startsWith(value.package + ':') || value.id.length <= value.package.length + 1 || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256))
       fail('IMPORT', 'Invalid host contribution policy identity.');
   });
   list(policy.permittedImports, 20480).forEach(baselineImport);
@@ -180,6 +210,24 @@ function auditWasm(bytes, policy) {
   if (policy.version !== POLICY_VERSION || hash(identity(descriptor)) !== policy.sha256
     || hash(identity(baseline)) !== policy.baselineSha256 || identity(expected) !== identity(policy.permittedImports))
     fail('IMPORT', 'Host contribution import policy identity does not match its contents.');
+  if (baseline.some(i => i.module === 'fastly_cache') || new Set(baseline.map(identity)).size !== baseline.length
+    || keys.size !== policy.imports.length || ['id', 'entry'].some(field =>
+      new Set(policy.contributions.map(row => row[field])).size !== policy.contributions.length))
+    fail('IMPORT', 'Duplicate policy identity or reserved cache baseline import.');
+  checkServices(policy.contributions);
+  if (policy.contributions.some(row => row.service === CACHE_SERVICE)) {
+    const required = new Map();
+    for (const row of policy.contributions) {
+      for (const item of cacheText.check(row)) required.set(item.name, item);
+    }
+    const signatures = [...required.values()].sort((a,b) => compare(identity(a), identity(b)));
+    if (identity(signatures) !== identity(policy.imports)) fail('SIGNATURE', 'Cache import policy does not match the selected operations.');
+  } else if (policy.imports.some(i => i.module === 'fastly_cache')) {
+    fail('IMPORT', 'Cache imports require the returning service.');
+  }
+}
+function auditWasm(bytes, policy) {
+  validateImportPolicy(policy);
   if (!WebAssembly.validate(bytes)) fail('SIGNATURE', 'Host contribution artifact is not valid Wasm.');
   bytes = bytes instanceof ArrayBuffer ? new Uint8Array(bytes)
     : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -201,7 +249,7 @@ function auditWasm(bytes, policy) {
   const name = () => {
     const length = leb();
     if (length > limit - p) fail('SIGNATURE', 'Truncated Wasm import name.');
-    const value = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(p, p + length));
+    const value = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(p, p + length));
     p += length;
     return value;
   };
@@ -246,6 +294,7 @@ function auditWasm(bytes, policy) {
     const key = identity([row.module, row.name]);
     if (!permitted.has(identity([row.module, row.name, row.kind]))) fail('IMPORT', 'Emitted Wasm imports exceed the admitted host contribution ceiling.');
     if (row.kind !== 'function') continue;
+    if (row.module === 'fastly_cache' && observed.has(key)) fail('IMPORT', 'Duplicate cache function import.');
     if (observed.has(key) && identity(observed.get(key)) !== identity(row.signature)) {
       fail('SIGNATURE', 'Emitted imports have conflicting ABI signatures.');
     }
@@ -261,5 +310,5 @@ function auditWasm(bytes, policy) {
     observedImports: imports.map(row => ({ ...row })) });
 }
 
-module.exports = Object.freeze({ VERSION, ADMISSION_VERSION, POLICY_VERSION, TERMINAL_SERVICE, KIND,
-  normalizeAdmission, normalizeContribution, normalizeArtifacts, select, matches, composeImportPolicy, auditWasm, fail });
+module.exports = Object.freeze({ VERSION, ADMISSION_VERSION, POLICY_VERSION, TERMINAL_SERVICE, CACHE_SERVICE, cacheText, KIND,
+  normalizeAdmission, normalizeContribution, normalizeArtifacts, select, matches, composeImportPolicy, validateImportPolicy, auditWasm, fail });

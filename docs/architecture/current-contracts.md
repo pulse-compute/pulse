@@ -2518,8 +2518,9 @@ selection, and `pulse.host-extension-import-policy.v1` import audit. The existin
 provider toolchain subpath exposes this owner as `hostExtensions`; a target may
 advertise `pulse.host-extension-admission.v1` with exact protocols and services.
 The generic `host.extension` provider requirement is transport vocabulary, not
-permission to invoke arbitrary host imports. Fastly Native advertises the initial
-`terminal-request-backend.v1` service; Node and JavaScript targets do not.
+permission to invoke arbitrary host imports. Fastly Native advertises `terminal-request-backend.v1` and admits
+`cache-text.v1` for build-time validation. Node and JavaScript targets advertise
+neither service. Cache execution remains unavailable.
 
 Admission uses reachable trusted package discovery without package-name tables,
 registration, or npm-version equality. Each used owned operation selects exactly
@@ -3132,6 +3133,24 @@ resolves them through the current build default or invents compiler measurements
 Guest linking retains its independent final optimizer, retention and merging
 posture; bounded and shrink0 primary compilation both use `native-default`
 link posture. This does not change the guest prebuilt recipe.
+
+### Fastly Native returning cache admission
+
+The `cache-text.v1` service defines three returning package operations on
+`fastly-compute-native`. Only a direct, ungrouped local binding in a plain
+handler or Router route is admissible. A lookup may precede an ordinary
+awaited fetch. A fill or cancellation references the lookup local's claim
+in the same scope. The existing `fastly.maxDurationMs` must be explicit.
+The provider checks the effect, its statement, local and single-effect
+continuation together. The policy deduplicates repeated use sites and
+forbids mixing services or cache owners. No HTTP authority token or terminal
+hook is attached to a returning effect.
+
+This is an admission and audit contract only. There is no application cache
+package or execution binding in this revision. Native source generation
+rejects selected cache effects with `PULSE_HOST_EXTENSION_TARGET`. No
+JavaScript fallback, cache imports in unused builds or release support
+change accompanies admission. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service
 

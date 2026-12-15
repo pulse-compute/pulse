@@ -209,3 +209,4 @@ export function transfer(): void { __pulse_response_transferred() }
 
 // The terminal service binds to the same structural lifecycle and authority.
 require('./assert-fastly-host-extensions.cjs');
+require('./assert-fastly-cache-admission.cjs');
