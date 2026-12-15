@@ -17,7 +17,7 @@ async function run(req) {
     return result(200,remove.length);
   }
   if (!['transaction','simple','live','prepared'].includes(role) || ![1,2,12].includes(n)
-    || !/^\d{4}$/.test(id) || !/^[a-z]+$/.test(mode) || !/^[a-zA-Z0-9:._-]{1,118}$/.test(key))
+    || typeof id!=='string' || !/^\d{4}$/.test(id) || !/^[a-z]+$/.test(mode) || !/^[a-zA-Z0-9:._-]{1,118}$/.test(key))
     return result(400,null);
   const access = req.headers.get('x-access');
   await store.put('s!0000!active',['s',id,mode,key].join('!'));
@@ -34,7 +34,9 @@ async function run(req) {
       const ms=Date.now()-at;
       const text=new TextDecoder().decode(bytes);
       const code=['denied','changed','invalid','lookup failed','fill failed','Gateway Timeout'].includes(text)?text:'other';
-      const served=response.headers.get('x-served-by');
+      // Only release a single POP. A raw node name can contain private data.
+      const served=response.headers.get('x-served-by')||'';
+      const site=served.length<=160 && /^cache-[a-z0-9-]+-([A-Z0-9]{3,8})$/.exec(served.trim());
       // Classify unexpected bodies without retaining a prefix or a payload.
       const detail={};
       if (!match && code==='other') {
@@ -46,14 +48,15 @@ async function run(req) {
         detail.sha256=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
       }
       return {status:response.status,answer:match?'match':code,ms,at,...detail,
-        served:served && /^[a-zA-Z0-9, -]{1,160}$/.test(served)?served:null};
-    } catch { return {status:0,answer:'transport',at,ms:Date.now()-at,served:null}; }
+        pop:site?site[1]:null};
+    } catch { return {status:0,answer:'transport',at,ms:Date.now()-at,pop:null}; }
   }
   const group=(offset)=>Promise.all(Array.from({length:n},(_,i)=>sample(i+offset)));
   const first = mode==='wait'?await Promise.all([pause(455).then(()=>sample(0)),sample(1)]):
     mode==='follower'?await Promise.all([sample(0),pause(140).then(()=>sample(1))]):await group(0);
   const boundary=Date.now();
   const next=repeat?await group(n):[];
-  return result(200,{id,start,boundary,first,next,edge:env('FASTLY_POP')});
+  const edge=env('FASTLY_POP');
+  return result(200,{id,start,boundary,first,next,edge:edge && /^[A-Z0-9]{3,8}$/.test(edge)?edge:null});
 }
 addEventListener('fetch',event=>event.respondWith(run(event.request).catch(()=>result(503,null))));

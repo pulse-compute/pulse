@@ -14,7 +14,7 @@ assert.equal(classify([{pop:'DEN'},{}]),'unverified');
 assert.throws(()=>parseEvents(['unrecognized'],'1001'));
 const tests=schedule();
 assert.equal(new Set(tests.map(t=>t.id)).size,70);
-const sample=()=>({served:'cache-x1-DEN',status:200,answer:'match',ms:2});
+const sample=()=>({pop:'DEN',status:200,answer:'match',ms:2});
 const denied=check({mode:'deny',n:1,first:[sample()],next:[]});
 assert.equal(denied.errors,1);
 assert(denied.exposure);
@@ -35,26 +35,46 @@ assert.deepEqual(result().excluded,[row.id]);
 // Exercise the driver's byte classifier with synthetic fetches only.
 async function diagnostics() {
   const vm=require('node:vm');
-  let reply;
+  const control='private-control-token', access='private-access-token', url='https://private.test/trial';
+  let reply, served='cache-private-node-DEN', edge='DEN';
   const source=fs.readFileSync(path.join(__dirname,'driver.js'),'utf8')
-    .replace(/^import .*;$/gm,'').replace('CONTROL_SHA256',hash('test'));
+    .replace(/^import .*;$/gm,'').replace('CONTROL_SHA256',hash(control));
   const run=vm.runInNewContext(source+'\nrun',{
-    crypto,TextEncoder,TextDecoder,Response,addEventListener(){},env:()=>'DEN',
+    crypto,TextEncoder,TextDecoder,Response,addEventListener(){},env:()=>edge,
     KVStore:class { async put(){} },CacheOverride:class {},
-    fetch:async()=>new Response(reply)
+    fetch:async()=>{
+      if (reply instanceof Error) throw reply;
+      return new Response(reply,{headers:{'x-served-by':served}});
+    }
   });
-  for(const [shape,value] of [['empty',''],['prefix','edi'],['different','unrelated response']]){
+  async function probe(value) {
     reply=value;
-    const request=new Request('https://example.test',{method:'POST',headers:{'x-control':'test'},
-      body:JSON.stringify(coldWithKey())});
-    const {first}=await (await run(request)).json();
-    assert.equal(first[0].shape,shape);
-    assert.equal(first[0].sha256,hash(value));
-    assert.equal(first[0].length,Buffer.byteLength(value));
-    assert(!JSON.stringify(first).includes(key));
-    assert(!JSON.stringify(first).includes('unrelated response'));
+    const request=new Request(url,{method:'POST',headers:{'x-control':control,'x-access':access},
+      body:JSON.stringify({...cold,key,n:1,repeat:false})});
+    const response=await run(request);
+    assert.equal(response.status,200);
+    const raw=await response.text();
+    for (const canary of [key,control,access,url,'private-node','private-payload','private-error'])
+      assert(!raw.includes(canary),'Private canary in driver output');
+    const data=JSON.parse(raw);
+    assert.equal(data.edge,edge==='DEN'?'DEN':null);
+    return data.first[0];
   }
-  function coldWithKey(){return {...cold,key,n:1,repeat:false};}
+  for(const [shape,value] of [['empty',''],['prefix','edi'],['different','private-payload '+key+access+url]]){
+    const sample=await probe(value);
+    assert.equal(sample.pop,'DEN');
+    assert.equal(sample.shape,shape);
+    assert.equal(sample.sha256,hash(value));
+    assert.equal(sample.length,Buffer.byteLength(value));
+  }
+  served='cache-private-node-DEN, cache-x-SJC';
+  const match=await probe('edition·'+key+'·✓');
+  assert.equal(match.pop,null);
+  assert.equal(match.answer,'match');
+  served=access;
+  edge='private-node';
+  assert.equal((await probe('denied')).pop,null);
+  assert.equal((await probe(new Error('private-error '+key))).answer,'transport');
 }
 function replay(directory) {
   const read=name=>JSON.parse(fs.readFileSync(path.join(directory,name+'.json')));
@@ -62,7 +82,6 @@ function replay(directory) {
   assert.equal(report.digest,digest);
   for(const r of report.cases) if(!r.failure) {
     const copy=structuredClone(r);
-    for (const s of [...copy.first,...copy.next]) s.served=s.pop?'cache-local-'+s.pop:null;
     const recomputed=check(copy);
     assert.equal(recomputed.errors,r.errors);
     assert.equal(recomputed.exposure,r.exposure);

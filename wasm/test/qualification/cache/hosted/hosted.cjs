@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {setTimeout:sleep}=require('node:timers/promises');
-const {call,pop,roles,classify}=require('./matrix.cjs');
+const {call,roles,classify}=require('./matrix.cjs');
 const {digest,sha}=require('./build.cjs');
 
 function schedule() {
@@ -53,8 +53,7 @@ function check(row) {
       mode==='wait'&&i===1?[504,'Gateway Timeout']:[200,'match']);
     if (s.status!==status||s.answer!==answer) row.errors++;
     if (status!==200 && (s.answer==='match' || s.answer==='other' || s.status===200)) row.exposure=true;
-    s.pop=pop(s.served);
-    delete s.served;
+    assert(s.pop===null || (typeof s.pop==='string' && /^[A-Z0-9]{3,8}$/.test(s.pop)));
     assert(Number.isFinite(s.ms)&&s.ms>=0);
   }
   row.placement=classify(first);
