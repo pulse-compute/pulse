@@ -49,6 +49,34 @@ function main(){
  check('parallel-cohort',()=>{const r=run(group);assert.equal(r.response.body,'hellohello');assert.equal(r.trace.filter(x=>x.name==='close').length,4);const sends=r.trace.map((x,i)=>x.name==='send_async'?i:-1).filter(x=>x>=0),poll=r.trace.findIndex(x=>x.name==='pending_req_poll_v2');assert(sends.every(x=>x<poll));assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
  const opaque=compile(sources.opaque=`export default async function handler(ctx){const r=await ctx.fetch('${url}');return r}`);
  check('opaque-transfer-without-timeout',()=>{const r=run(opaque);assert.equal(r.response.body,'hello');assert(!r.trace.some(x=>x.name==='close'));assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
+ check('request-limited-waits-preserve-one-timeout-send',()=>{
+   // No operation timeout. The shared request budget must cover the response too.
+   const routes=compile(`import {Router} from '@pulse-compute/runtime';
+     const app=new Router();
+     app.get('/run',async ctx=>{
+       const {a,b}=await ctx.parallel({a:ctx.fetch('${url}').text(),b:ctx.fetch('${url}').text()});
+       const last=await ctx.fetch('${url}/verify').text();
+       return ctx.text(a+b+last);
+     });export default app;`);
+   const invoke=(first,last,extra={})=>run(routes,{},{
+     request:{path:'/run'},fixtures:{[url]:{body:'a',...first},[url+'/verify']:{body:'b',...last}},...extra
+   });
+   const healthy=invoke({delayMs:700},{delayMs:250});
+   assert.equal(healthy.response.body,'aab');
+   for(const [first,last,dispatches] of [
+     [{neverHeaders:true},{},2], [{delayMs:700},{delayMs:500},3],
+     [{bodyDelayMs:1100},{},2], [{delayMs:700},{bodyDelayMs:500},3]
+   ]) {
+     const r=invoke(first,last);
+     assert.equal(r.response.status,504);
+     assert.equal(r.response.body,'Gateway Timeout');
+     assert.equal(r.trace.filter(t=>t.name==='send_downstream').length,1);
+     assert.equal(r.outboundRequests.length,dispatches);
+     assert.equal(r.instance.exports.pulse_fastly_jwt_clock_calls(),504);
+     assert(r.monotonicMs>=950 && r.monotonicMs<1000);
+     assert(r.trace.filter(t=>t.name==='select').every(t=>t.timeout>0));
+   }
+ });
  const upload=compile(sources.upload=`export default async function handler(ctx){const r=await ctx.fetch('${url}',{method:'POST',body:'é雪😀',timeoutMs:500}).text();return ctx.text(r)}`);
  check('upload',()=>{const r=run(upload);assert.equal(r.response.body,'hello');assert.equal(r.outboundRequests[0].body,'é雪😀');assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
  const cached=compile(`export default async function handler(ctx){const r=await ctx.fetch('${url}',{timeoutMs:500});const alias=r;const a=r.json();const b=alias.json();return ctx.json({a,b,h:r.header('x-test'),again:alias.header('x-test'),s:r.status})}`,'require-json');
