@@ -822,6 +822,9 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
     }
   };
 
+  // Test-only host for externally defined ABI functions. No production resolver.
+  options.attachReturningHost?.({ imports, view, writeU32, readUtf8, readBytes, alloc, bodies, bodyBytes, trace });
+
   const kvEvidence = options.conditionalKv ? require('./conditional-kv-host.js').attachConditionalKvHost(imports, {
     view, writeU32, writeU64, readBytes, readUtf8, alloc, bodies, bodyBytes, trace,
     now: () => monotonicMs, advance: ms => { monotonicMs += ms; }

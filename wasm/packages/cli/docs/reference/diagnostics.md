@@ -234,7 +234,7 @@ A discriminated event test case is missing or violates the canonical bounded eve
 | [`PULSE_HOST_EXTENSION_SIGNATURE`](#pulse-host-extension-signature) | A host import has an invalid or mismatched ABI signature. | `3` |
 | [`PULSE_HOST_EXTENSION_IMPORT`](#pulse-host-extension-import) | The final Wasm import audit does not match the admitted policy. | `3` |
 | [`PULSE_HOST_EXTENSION_PLACEMENT`](#pulse-host-extension-placement) | The authored terminal handoff is outside its admitted placement. | `3` |
-| [`PULSE_HOST_EXTENSION_BINDING`](#pulse-host-extension-binding) | The authored terminal handoff has no valid static backend binding. | `3` |
+| [`PULSE_HOST_EXTENSION_BINDING`](#pulse-host-extension-binding) | The host extension is missing a valid target binding. | `3` |
 | [`PULSE_CALL_SOURCE_ENTRY`](#pulse-call-source-entry) | Computation calls need a selected project HTTP caller. | `3` |
 | [`PULSE_CALL_SOURCE_CONTEXT`](#pulse-call-source-context) | The computation caller context parameter is unsupported. | `3` |
 | [`PULSE_CALL_SOURCE_FORM`](#pulse-call-source-form) | Computation call syntax is not a direct static call. | `3` |
@@ -413,7 +413,7 @@ The authored terminal handoff is outside its admitted placement.
 <a id="pulse-host-extension-binding"></a>
 ### `PULSE_HOST_EXTENSION_BINDING` — Host Extension Binding
 
-The authored terminal handoff has no valid static backend binding.
+The host extension is missing a valid target binding.
 
 - **Category:** `compile`
 - **CLI exit class:** `3`
@@ -423,7 +423,7 @@ The authored terminal handoff has no valid static backend binding.
 
 **Remediation**
 
-1. Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning effects.
+1. Configure the literal backend for terminal handoff or fastly.maxDurationMs and a reviewed fastly.bindings.returningSha256 for returning execution.
 
 <a id="pulse-call-source-entry"></a>
 ### `PULSE_CALL_SOURCE_ENTRY` — Call Source Entry

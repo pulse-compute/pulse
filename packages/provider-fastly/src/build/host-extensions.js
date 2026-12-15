@@ -142,10 +142,13 @@ function selectPlan(plan, options = {}) {
 function slotSwitch(selected, slot, cases, fallback) {
   return selected.map((item, n) => `if (${slot} == ${n}) ${cases(item, n)}`).join('\n  ') + `\n  ${fallback}`;
 }
-function source(selected) {
+function isReturning(selected) {
+  return selected[0]?.artifact.data.service === contract.RETURNING_SERVICE;
+}
+function source(selected, bindings) {
   if (!selected.length) return '';
-  if (selected[0].artifact.data.service === contract.RETURNING_SERVICE)
-    contract.fail('TARGET', 'Returning service admission is available, but this provider has no returning execution binding.', selected[0].effect);
+  if (isReturning(selected))
+    return require('./returning-runtime').source(selected, bindings, policy(selected, []));
   const contributed = [...new Map(selected.map(item => [item.artifact.id, item.artifact.data.source])).values()].join('\n');
   return `
 ${contributed}
@@ -208,7 +211,9 @@ function __pulse_extension_begin(effectIndex: i32, payload: __PulseFastlyValue):
 // Bodies see parameters and module globals, never the caller's local variables.
 const OWNER = 'host-extension.terminal';
 function hooks(selected) {
-  if (!selected.length || selected[0].artifact.data.service === contract.RETURNING_SERVICE) return [];
+  if (!selected.length) return [];
+  if (isReturning(selected))
+    return require('./returning-runtime').hooks(selected);
   const mine = (effect) => `__pulse_extension_slot_of(${effect}) >= 0`;
   // The dispatched slot only; an undispatched terminal effect can never settle.
   const dispatched = (effect) => `__pulse_extension_slot_of(${effect}) == __pulse_extension_slot`;
@@ -260,4 +265,4 @@ function evidence(selected, lifecycle, importPolicy) {
     limits: returning ? { completionValues: 1 } : { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
     accounting: 'not-selected', importPolicy });
 }
-module.exports = { ADMISSION, TARGET, MAX_BACKEND_BYTES, validateBinding, select, matches, source, hooks, policy, evidence };
+module.exports = { ADMISSION, TARGET, MAX_BACKEND_BYTES, validateBinding, select, matches, isReturning, source, hooks, policy, evidence };

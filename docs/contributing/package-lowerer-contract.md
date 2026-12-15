@@ -626,7 +626,7 @@ of Pulse releases; exact protocol versions determine compatibility.
 | Record | Exact fields |
 | --- | --- |
 | Envelope | `version: pulse.host-extension.v1`, package-prefixed unique `id`, `kind: host-extension`, `mediaType: text/assemblyscript`, `package`, `contractId`, `data` |
-| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `returning.v1`), returning-only `definition`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
+| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `returning.v1`), returning-only `definition` and optional `runtime`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
 | Target | Exact `provider`, `target: native`, `targetId` |
 | Function import | `module`, `name`, ordered `parameters`, ordered `results` |
 | Optional provider target `hostExtensions` | `version: pulse.host-extension-admission.v1`, `protocols`, `services` |
@@ -664,6 +664,34 @@ placement, `object` result and consecutive `package-call-argument` indexes
 from 1 after the handler context. The package resolves calls by lexical
 symbol and retains authored locations. A field reference establishes lexical
 provenance only. Runtime ownership and consumption require an execution binding.
+
+For experimental Fastly Native execution, a trusted package can supply
+self-contained AssemblyScript as a third argument to `binding`. Each operation
+provides `<entry>_run(...inputs): PulseResult` and `<entry>_dispose(): void`.
+Inputs map to `string`, `f64` and `bool` in order. Return `new PulseResult(status)`
+and add fields with `.text(name, value)`, `.numeric(name, value)` or
+`.flag(name, value)`. Check `pulseReturningActive()` between calls. Dispose runs
+once per selected operation on ordinary invocation close even for untaken
+branches. Do not depend on cleanup after traps. The package must safely
+release outstanding resources and bound work within synchronous host calls.
+
+Runtime source is limited to 65,536 UTF-8 bytes per operation. No module
+syntax, decorators, external declarations or private provider references.
+The helper sets `definition.runtimeSha256`. Review code and imports together.
+Compute the profile pin from the distinct reviewed contributions selected
+for the application, excluding baseline imports.
+
+```js
+const policy = hostExtensions.composeImportPolicy([], reviewedContributions);
+const returningSha256 = hostExtensions.returning.grant(policy.contributions);
+```
+
+Store the reviewed literal in `fastly({ returningSha256, maxDurationMs })`
+or `fastly.bindings.returningSha256` with `fastly.maxDurationMs` in a profile.
+A changed operation set, owner, schema, ABI or runtime requires fresh review.
+Never derive approval automatically from whatever package is installed.
+The digest identifies trusted code. It provides no isolation within the
+generated module. Reports include only the definition and digests.
 
 The generated source digest commits the complete definition. The import policy
 and report retain that definition for source-free validation and comparison.

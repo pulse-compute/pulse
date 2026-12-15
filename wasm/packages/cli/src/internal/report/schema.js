@@ -52,7 +52,7 @@ const defs = {
     inputs: array(object({ name: text, type: en('string', 'number', 'boolean'), from: text, field: text }, ['from', 'field'])),
     variants: array(object({ status: text, fields: array(object({
       name: text, type: en('string', 'number', 'boolean'), values: array(text) }, ['values'])) })),
-    imports: array(ref('HostImport')) }),
+    imports: array(ref('HostImport')), runtimeSha256: hash }, ['runtimeSha256']),
   HostContribution: object({ id, contributionId: text, package: text, packageVersion: nullable(text), contractId: text, protocol: text, operation: text,
     service: text, implementation: text, target: ref('HostTarget'), sourceSha256: hash, entry: text,
     policySha256: hash, definition: ref('ReturningDefinition'), declaredImports: array(ref('HostImport')),

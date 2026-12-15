@@ -44,6 +44,7 @@ function fastly(options = {}) {
     ...(options.maxDurationMs === undefined ? {} : { maxDurationMs: require('@pulse-compute/runtime/host').normalizeRequestDuration(options.maxDurationMs) }),
     version: FASTLY_PROVIDER_API_VERSION,
     bindings: Object.freeze({
+      ...(options.returningSha256 === undefined ? {} : { returningSha256: require('./toolchain/returning-pin.js').normalizeReturningPin(options.returningSha256) }),
       ...(options.logEndpoint === undefined ? {} : { logEndpoint: normalizeFastlyLogEndpoint(options.logEndpoint) }),
       configStore: String(options.configStore ?? fastlyConfigDefault('fastly.configStore')),
       secretStore: String(options.secretStore ?? fastlyConfigDefault('fastly.secretStore')),

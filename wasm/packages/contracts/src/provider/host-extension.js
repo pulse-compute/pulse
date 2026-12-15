@@ -71,7 +71,7 @@ function normalizeContribution(value, authority) {
   if (!id.startsWith(owner + ':') || id.length <= owner.length + 1
     || authority && (owner !== authority.npmPackage || contractId !== authority.contractId)) fail('OWNER', 'Host contribution must belong to its selected package and contract authority.');
   const data = value.data;
-  record(data, ['target', 'operation', 'service', 'source', 'sha256', 'entry', 'imports', 'definition']);
+  record(data, ['target', 'operation', 'service', 'source', 'sha256', 'entry', 'imports', 'definition', 'runtime']);
   record(data.target, ['provider', 'target', 'targetId']);
   const target = { provider: text(data.target.provider), target: text(data.target.target), targetId: text(data.target.targetId) };
   if (target.target !== 'native') fail('TARGET', 'This host contribution protocol supports Native generated source only.');
@@ -86,12 +86,14 @@ function normalizeContribution(value, authority) {
   const imports = list(data.imports).map(signature).sort((a,b) => compare(identity(a), identity(b)));
   if (!imports.length || new Set(imports.map(i => identity([i.module, i.name]))).size !== imports.length) fail('CONFLICT', 'Host contribution imports must have unique module/name identities.');
   let definition;
-  if (data.service === RETURNING_SERVICE) definition = returning.check(data, imports);
-  else if (Object.hasOwn(data, 'definition')) fail('PROTOCOL', 'Only returning contributions carry a definition.');
+  if (data.service === RETURNING_SERVICE) {
+    definition = returning.check(data, imports);
+    returning.checkRuntime(data);
+  } else if (Object.hasOwn(data, 'definition') || Object.hasOwn(data, 'runtime')) fail('PROTOCOL', 'Only returning contributions carry a definition.');
   else if (imports.some(returningOnly)) fail('IMPORT', 'Reserved imports require the returning service.');
   return freeze({ version: VERSION, id, kind: KIND, mediaType: 'text/assemblyscript', package: owner, contractId,
     data: { target, operation: text(data.operation), service: text(data.service), source, sha256: data.sha256, entry: data.entry, imports,
-      ...(definition ? { definition } : {}) } });
+      ...(definition ? { definition } : {}), ...(data.runtime === undefined ? {} : { runtime: data.runtime }) } });
 }
 // Validate the reserved carrier before generic cloning can erase malformed
 // descriptors. Other artifact kinds retain their existing package contract.

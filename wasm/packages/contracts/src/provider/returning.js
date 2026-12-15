@@ -45,7 +45,7 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     return { status: text(row.status), fields: unique(fields, f => f.name) };
   }
   function normalize(def) {
-    record(def, ['id', 'operation', 'inputs', 'variants', 'imports']);
+    record(def, ['id', 'operation', 'inputs', 'variants', 'imports', 'runtimeSha256']);
     if (!/^[a-z][a-z0-9.-]*\.v[1-9][0-9]*$/.test(text(def.id)))
       fail('PROTOCOL', 'Returning definitions require a versioned package service identifier.');
     const inputs = unique(list(def.inputs, 16).map(input), i => i.name);
@@ -53,13 +53,27 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     const imports = unique(list(def.imports).map(signature), i => identity([i.module, i.name]));
     if (!inputs.length || !variants.length || !imports.length) fail('INVALID', 'Incomplete returning operation definition.');
     for (const item of imports) identifier(item.name);
-    return { id: def.id, operation: identifier(def.operation), inputs, variants, imports };
+    const result = { id: def.id, operation: identifier(def.operation), inputs, variants, imports };
+    if (Object.hasOwn(def, 'runtimeSha256')) {
+      if (typeof def.runtimeSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(def.runtimeSha256))
+        fail('SOURCE', 'Invalid returning implementation digest.');
+      result.runtimeSha256 = def.runtimeSha256;
+    }
+    return result;
   }
   const symbol = (entry, name, index) => index ? entry + '_' + name : entry;
-  function binding(value, entry) {
+  function runtimeDigest(source) {
+    if (typeof source !== 'string' || !source.trim() || source.length > 65536
+      || new TextEncoder().encode(source).length > 65536
+      || /\b(?:import|export|declare)\b|@|\b__(?:pulse_|Pulse)|\x00/.test(source))
+      fail('SOURCE', 'Returning code must be bounded self-contained AssemblyScript without external declarations or private provider references.');
+    return hash(source);
+  }
+  function binding(value, entry, runtime) {
     if (typeof entry !== 'string' || !/^__[A-Za-z][A-Za-z0-9_]{0,127}$/.test(entry) || /^__(?:pulse_|Pulse)/.test(entry))
       fail('SOURCE', 'Invalid returning declaration entry.');
     const definition = normalize(value);
+    if (runtime !== undefined) definition.runtimeSha256 = runtimeDigest(runtime);
     const declarations = definition.imports.map(({ module, name, parameters, results }, i) => {
       const args = parameters.map((type, index) => 'a' + index + ': ' + type).join(', ');
       return `@external("${module}", "${name}") declare function ${symbol(entry, name, i)}(${args}): ${results[0] || 'void'}`;
@@ -68,6 +82,7 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     if (new TextEncoder().encode(source).length > 65536 || /\b(?:import|export)\b|\b__(?:pulse_|Pulse)/.test(source))
       fail('SOURCE', 'Invalid returning declaration source.');
     return freeze({ service, target, operation: definition.operation, definition, entry, source, sha256: hash(source),
+      ...(runtime === undefined ? {} : { runtime }),
       imports: definition.imports.slice().sort((a,b) => compare(identity(a), identity(b))) });
   }
   function check(row, imports) {
@@ -79,10 +94,25 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
       fail('SIGNATURE', 'Returning operation requires its exact ABI declarations.');
     return expected.definition;
   }
+  function checkRuntime(data) {
+    const expected = data.definition.runtimeSha256;
+    if (Object.hasOwn(data, 'runtime') ? runtimeDigest(data.runtime) !== expected : expected !== undefined)
+      fail('SOURCE', 'Returning implementation does not match its declaration.');
+  }
+  // A project reviews the exact owner, operations, ABI and implementation set.
+  // No baseline imports, runtime arguments or use-site ordering in this pin.
+  function grant(contributions) {
+    return hash(identity({ version: 'pulse.returning-grant.v1',
+      contributions: [...contributions].sort((a,b) => compare(a.id,b.id)) }));
+  }
   function checkSet(rows) {
     const symbols = new Set();
     for (const row of rows) {
       if (row.definition.id !== rows[0].definition.id) fail('CONFLICT', 'Cannot mix returning services.');
+      if (row.definition.runtimeSha256) for (const suffix of ['_run','_dispose','_dispatch']) {
+        if (symbols.has(row.entry + suffix)) fail('CONFLICT', 'Returning execution symbols overlap.');
+        symbols.add(row.entry + suffix);
+      }
       for (const [index, item] of row.definition.imports.entries()) {
         const name = symbol(row.entry, item.name, index);
         if (symbols.has(name)) fail('CONFLICT', 'Returning declarations have overlapping source symbols.');
@@ -152,6 +182,6 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     }
     return references;
   }
-  return freeze({ service, target, binding, check, checkSet, checkPackageEffects, assertTarget, checkEffect,
+  return freeze({ service, target, binding, check, checkRuntime, grant, checkSet, checkPackageEffects, assertTarget, checkEffect,
     implementation: 'fastly.native.returning.v1' });
 };
