@@ -76,17 +76,17 @@ async function main(output) {
   fs.mkdirSync(output);
   const terminal = path.join(output,'terminal');
   await prepare(terminal);
-  const {data,sha256} = load(terminal);
+  const {data,sha256:terminalSha256} = load(terminal);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'pulse-cache-consumer-'));
   let result;
   try {
     assert(!fs.realpathSync(tmp).startsWith(root+path.sep));
     result = await install(terminal,output,tmp);
     assert.deepEqual(candidateIdentity(root),data.candidate);
-    assert.equal(load(terminal).sha256,sha256);
+    assert.equal(load(terminal).sha256,terminalSha256);
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
   const receipt = {version:'pulse.cache-installed.v1',status:'passed',candidate:data.candidate,
-    node:process.version,terminalSha256:sha256,packages:data.packages,consumerRemoved:!fs.existsSync(tmp),...result};
+    node:process.version,terminalSha256,packages:data.packages,consumerRemoved:!fs.existsSync(tmp),...result};
   fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify(receipt,null,2)+'\n');
   const sha256 = hash(fs.readFileSync(path.join(output,'receipt.json')));
   require('./verify.cjs')(output,sha256);
