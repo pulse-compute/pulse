@@ -299,7 +299,7 @@ function normalizeProviderTargetDescriptor(input, expected = {}) {
     ...(input.realizations !== undefined ? { realizations: dataClone(input.realizations, 'target realizations') } : {}),
     ...(input.jwt !== undefined ? { jwt: dataClone(input.jwt, 'target jwt') } : {}),
     ...(input.crypto !== undefined ? { crypto: dataClone(input.crypto, 'target crypto') } : {}),
-    ...(input.hostExtensions !== undefined ? { hostExtensions: require('./host-extension').normalizeAdmission(input.hostExtensions) } : {}),
+    ...(input.hostExtensions !== undefined ? { hostExtensions: require('./host-extension').normalizeAdmission(input.hostExtensions, { provider, target, targetId: input.targetId || input.id }) } : {}),
     ...(finalWasmPolicy ? { finalWasmPolicy } : {}),
     ...(input.reporting !== undefined ? { reporting: dataClone(input.reporting, 'target reporting') } : {}),
     commands: normalizedCommands

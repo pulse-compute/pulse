@@ -303,7 +303,7 @@ The host contribution protocol or service is unsupported.
 
 **Remediation**
 
-1. Use pulse.host-extension.v1 and the admitted terminal-request-backend.v1 service.
+1. Use pulse.host-extension.v1 with a service admitted by the selected target.
 
 <a id="pulse-host-extension-owner"></a>
 ### `PULSE_HOST_EXTENSION_OWNER` — Host Extension Owner
@@ -348,7 +348,7 @@ The selected target does not admit this host contribution.
 
 **Remediation**
 
-1. Select the admitted Fastly Native target; automatic fallback is not available.
+1. Select a Fastly Native provider with the required execution binding. Admission alone does not enable execution.
 
 <a id="pulse-host-extension-source"></a>
 ### `PULSE_HOST_EXTENSION_SOURCE` — Host Extension Source
@@ -408,7 +408,7 @@ The authored terminal handoff is outside its admitted placement.
 
 **Remediation**
 
-1. Return one direct handoff from a plain handler or selected Router route. Remove surrounding effects, middleware composition, parallel handoffs, escaped tokens and unsupported helpers.
+1. Return terminal handoffs directly. Bind returning effects to a local in the handler or selected Router route. Keep the services separate and ungrouped.
 
 <a id="pulse-host-extension-binding"></a>
 ### `PULSE_HOST_EXTENSION_BINDING` — Host Extension Binding
@@ -423,7 +423,7 @@ The authored terminal handoff has no valid static backend binding.
 
 **Remediation**
 
-1. Configure the literal backend key for the selected profile and target; do not pass dynamic backend values.
+1. Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning cache effects.
 
 <a id="pulse-call-source-entry"></a>
 ### `PULSE_CALL_SOURCE_ENTRY` — Call Source Entry

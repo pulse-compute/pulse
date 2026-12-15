@@ -626,10 +626,31 @@ of Pulse releases; exact protocol versions determine compatibility.
 | Record | Exact fields |
 | --- | --- |
 | Envelope | `version: pulse.host-extension.v1`, package-prefixed unique `id`, `kind: host-extension`, `mediaType: text/assemblyscript`, `package`, `contractId`, `data` |
-| Data | `target`, owned `operation`, `service: terminal-request-backend.v1`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
+| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `cache-text.v1`), inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
 | Target | Exact `provider`, `target: native`, `targetId` |
 | Function import | `module`, `name`, ordered `parameters`, ordered `results` |
 | Optional provider target `hostExtensions` | `version: pulse.host-extension-admission.v1`, `protocols`, `services` |
+
+For [returning cache admission](../architecture/current-contracts.md#fastly-native-returning-cache-admission),
+`hostExtensions.cacheText.binding(operation, entry)` produces the exact data
+record for a package-owned entry. The declaration source commits the operation,
+ordered inputs and status variants including their fields to its digest. Admission, final audit and
+report replay reconstruct this fixed ABI. The following numbers are i32
+argument counts. Each function returns one i32.
+
+| Operation | Runtime inputs after context | Object status | Required fastly_cache imports |
+| --- | --- | --- | --- |
+| `lookup` | `key` | hit, miss, bypass, error | transaction_lookup (5), get_state (2), get_body (4), transaction_cancel (1), close (1) |
+| `fill` | `key`, `claim`, `text`, `ttlSeconds` | filled, bypass, error | transaction_insert (4) |
+| `cancel` | `key`, `claim` | cancelled, error | transaction_cancel (1) |
+
+Use literal resource `cache-text.v1`, empty payload, `variable` placement,
+`object` result and consecutive `package-call-argument` indexes from 1.
+Key and text are strings, TTL is numeric and the claim is a direct property
+of a bound lookup. The lookup owns the cancellation import even without a
+cancel site. Shared imports are emitted once. Neither the provider baseline
+nor a terminal contribution may grant `fastly_cache` imports. Execution is
+unavailable until a provider binding exists.
 
 Records are plain data with no unknown, hidden, symbol, or accessor fields.
 Arrays are dense data arrays. Static identifiers use ASCII letters, digits,

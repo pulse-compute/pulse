@@ -1,13 +1,13 @@
 'use strict';
 
-// The provider owns the terminal service. Package selection and ABI admission
+// The provider owns placement and execution. Package selection and ABI admission
 // use the shared contribution contract; trusted source is not sandboxed.
 const contract = require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions;
 const { CANONICAL_NATIVE_VALUE_TRANSFER_MAX_BYTES } = require('@pulse-compute/wasm-contracts/handler/canonical-native-runtime');
 const MAX_BACKEND_BYTES = Math.min(1024, CANONICAL_NATIVE_VALUE_TRANSFER_MAX_BYTES);
 const { STATES } = require('./response-authority.js');
 const ADMISSION = contract.normalizeAdmission({ version: contract.ADMISSION_VERSION,
-  protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE] });
+  protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE, contract.CACHE_SERVICE] });
 const TARGET = Object.freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native', hostExtensions: ADMISSION });
 function fail(message, operation) { contract.fail('PLACEMENT', message, operation); }
 const matches = contract.matches;
@@ -37,6 +37,12 @@ function selectPlan(plan, options = {}) {
   const effects = plan.effects || [];
   const used = effects.filter(effect => effect.kind === 'host.extension');
   if (!used.length) return [];
+  const target = options.targetDescriptor ? { provider: 'fastly', ...options.targetDescriptor } : TARGET;
+  const artifacts = contract.select(used, options.realizationArtifacts || [], target);
+  const [artifact] = artifacts;
+  if (artifact.data.service === contract.CACHE_SERVICE) {
+    return require('./cache-placement').select(plan, options, artifacts);
+  }
   const reject = message => fail(message, used[0]);
   // Reuse the canonical Router dispatcher and private terminal-route bodies.
   // Admission bounds authored behavior; no new scheduler or package special case.
@@ -121,8 +127,6 @@ function selectPlan(plan, options = {}) {
     || inputs[0].value.entries.some(entry => entry.kind !== 'property' || entry.key?.kind !== 'literal'
       || !['kind', 'value'].includes(entry.key.value) || entry.value?.kind !== 'literal'
       || entry.value.value !== effect.resource?.[entry.key.value])) reject('The terminal service accepts only a static resource and empty payload.');
-  const target = options.targetDescriptor ? { provider: 'fastly', ...options.targetDescriptor } : TARGET;
-  const [artifact] = contract.select(used, options.realizationArtifacts || [], target);
   const data = artifact.data;
   if (data.service !== contract.TERMINAL_SERVICE || data.imports.length !== 1
     || JSON.stringify(data.imports[0].parameters) !== '["i32","i32","i32"]'
@@ -140,6 +144,8 @@ function slotSwitch(selected, slot, cases, fallback) {
 }
 function source(selected) {
   if (!selected.length) return '';
+  if (selected[0].artifact.data.service === contract.CACHE_SERVICE)
+    contract.fail('TARGET', 'Cache text admission is available, but this provider has no returning execution binding.', selected[0].effect);
   const contributed = [...new Map(selected.map(item => [item.artifact.id, item.artifact.data.source])).values()].join('\n');
   return `
 ${contributed}
@@ -202,7 +208,7 @@ function __pulse_extension_begin(effectIndex: i32, payload: __PulseFastlyValue):
 // Bodies see parameters and module globals, never the caller's local variables.
 const OWNER = 'host-extension.terminal';
 function hooks(selected) {
-  if (!selected.length) return [];
+  if (!selected.length || selected[0].artifact.data.service === contract.CACHE_SERVICE) return [];
   const mine = (effect) => `__pulse_extension_slot_of(${effect}) >= 0`;
   // The dispatched slot only; an undispatched terminal effect can never settle.
   const dispatched = (effect) => `__pulse_extension_slot_of(${effect}) == __pulse_extension_slot`;
@@ -236,19 +242,22 @@ function hooks(selected) {
   ];
 }
 function policy(selected, baseline) {
-  return contract.composeImportPolicy(baseline, selected.map(item => item.artifact));
+  // More than one site can select the same normalized contribution.
+  return contract.composeImportPolicy(baseline, [...new Set(selected.map(item => item.artifact))]);
 }
 function evidence(selected, lifecycle, importPolicy) {
   if (!selected.length) return undefined;
-  return Object.freeze({ version: 'pulse.fastly-terminal-service.v1', service: contract.TERMINAL_SERVICE,
-    implementation: require('../provider-contract.js').FASTLY_PROVIDER_DESCRIPTOR.lowering['host.extension'],
+  const service = selected[0].artifact.data.service;
+  const cache = service === contract.CACHE_SERVICE;
+  return Object.freeze({ version: cache ? 'pulse.fastly-cache-text-service.v1' : 'pulse.fastly-terminal-service.v1', service,
+    implementation: cache ? contract.cacheText.implementation : require('../provider-contract.js').FASTLY_PROVIDER_DESCRIPTOR.lowering['host.extension'],
     contributions: importPolicy.contributions,
     useSites: selected.map(({artifact,effect,index}) => ({ contributionId: artifact.id, effectId: effect.id, index,
       source: effect.source || null })),
     lifecycle: { executionVersion: lifecycle.plan.executionVersion, httpVersion: lifecycle.plan.httpVersion,
       selectedPoints: lifecycle.plan.sites.map(site => ({ site: site.id, points: site.points.map(point => ({ point: point.point, kind: point.kind, contributions: point.contributions })) })),
       coverage: 'selected-points; normal-return-only after/end/closed; no trap finalizer' },
-    limits: { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
+    limits: cache ? { outstandingClaims: 1 } : { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
     accounting: 'not-selected', importPolicy });
 }
 module.exports = { ADMISSION, TARGET, MAX_BACKEND_BYTES, validateBinding, select, matches, source, hooks, policy, evidence };
