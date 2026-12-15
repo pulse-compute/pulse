@@ -2,8 +2,7 @@
 
 // A disposable external package with independently reachable immediate and
 // pending measurements. Only the package knows the pending handle or tags.
-// The pending runtime sketches the call site for the next driver experiment.
-// This admission test never executes it or supplies a replacement wait helper.
+// The driver chooses the no-dispatch branch. The package maps it to a tag.
 const fixture = require('./cache-text-fixture.cjs');
 const abi = (module, name, ...parameters) => ({ module, name, parameters, results: ['i32'] });
 const input = { name: 'channel', type: 'number' };
@@ -23,6 +22,7 @@ function __fixture_sample_run(channel: f64): PulseResult {
 }
 function __fixture_sample_dispose(): void {}`,
   observe: `
+function __fixture_observe_skip(): PulseResult { return new PulseResult("skipped") }
 function __fixture_observe_run(channel: f64): PulseResult {
   const pending = __fixture_observe(i32(channel))
   if (pending < 0) return new PulseResult("error")
@@ -33,7 +33,7 @@ function __fixture_observe_run(channel: f64): PulseResult {
     return new PulseResult("ready").flag("ok", value > 0)
   }
   if (pulseReturningCleanup(__fixture_observe_release(pending)) != 0) return new PulseResult("error")
-  return new PulseResult(outcome)
+  return new PulseResult(outcome == "closed" ? "error" : outcome)
 }
 function __fixture_observe_dispose(): void {}`
 };

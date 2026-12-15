@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const contract = require('../../packages/contracts/src/provider/host-extension');
 const adapter = require('../../../packages/provider-fastly/src/build/host-extensions');
-const { sensor, wait, definitions, runtime, baseline, wasm } = require('../support/returning-sensor.cjs');
+const platform = require('../../../packages/provider-fastly/src/build/native-platform-capabilities');
+const { sensor, wait, definitions, runtime } = require('../support/returning-sensor.cjs');
 const report = '../../packages/cli/src/internal/report/';
 const host = require(report + 'host-evidence');
 const { sha256 } = require(report + 'data');
@@ -14,24 +15,24 @@ const { createCapsule, parseCapsule, serializeStoredCapsule } = require(report +
 
 module.exports = function checkWaitReport(template, dir, cli, rehash) {
   const fx = sensor();
-  const bytes = wasm(), finalWasmSha256 = sha256(bytes);
   const primary = template.artifacts.find(row => row.id === template.context.primaryArtifactId);
-  // Use a synthetic import-only binary with a normal capsule envelope. No
-  // readiness or execution observation is inferred from a successful audit.
+  // Capture the final compiled driver under a normal capsule envelope.
+  // Execution observations still belong to the separate provider tests.
   function capture(capMs) {
     const { plan, options } = fx.compile('const value = await observe(ctx, 7); return ctx.text(value.status);', false, 'observe');
     const [artifact] = options.realizationArtifacts;
     const data = contract.returning.binding({ ...definitions.observe, wait: { ...wait, capMs } }, artifact.data.entry, runtime.observe);
     const realizationArtifacts = [{ ...artifact, data }];
     const selected = adapter.select(plan, { ...options, realizationArtifacts });
-    const policy = adapter.policy(selected, baseline);
-    const evidence = adapter.evidence(selected, { plan: { executionVersion: 'fixture.v1', httpVersion: 'fixture.v1', sites: [] } }, policy);
-    const observed = contract.auditWasm(bytes, policy, adapter.READER);
+    const returningSha256 = contract.returning.grant(adapter.policy(selected, []).contributions);
+    const native = platform.compileFastlyNativePlatformCapabilitiesPlan(plan,
+      { ...options, realizationArtifacts, bindings: { returningSha256 } });
+    const bytes = native.wasm, evidence = native.manifest.hostExtensions;
+    const finalWasmSha256 = sha256(bytes);
     const capsule = JSON.parse(JSON.stringify(template).replaceAll(primary.sha256, finalWasmSha256));
     const artifactRow = capsule.artifacts.find(row => row.id === capsule.context.primaryArtifactId);
     artifactRow.bytes = bytes.length;
-    const hostEvidence = host.capture({ ...evidence, finalWasmSha256, observedImports: observed.observedImports },
-      realizationArtifacts, artifactRow, bytes);
+    const hostEvidence = host.capture(evidence, realizationArtifacts, artifactRow, bytes);
     host.addInventory(capsule, { hostEvidence, plan }, artifactRow.evidenceIds, () => null);
     return createCapsule(capsule);
   }
@@ -47,7 +48,7 @@ module.exports = function checkWaitReport(template, dir, cli, rehash) {
   const [row] = replay.hostContributions, [audit] = replay.hostAudits;
   assert.deepEqual(row.definition.wait, wait);
   assert.equal(row.definition.runtimeSha256, sha256(runtime.observe));
-  assert.equal(audit.returningGrantSha256, '7d18d7813a0dde4d1569ff8364ae100f8b34208f99c13c36e8e31bb9aa105fe3');
+  assert.equal(audit.returningGrantSha256, '573ecd6afa376762ec6d6a54fbad2496221d150483c28fade88079aad8d8cff0');
   assert.deepEqual(row.declaredImports.map(i => i.module), ['sensor', 'sensor', 'sensor']);
   assert.equal(audit.runtimeObservationCoverage.status, 'unavailable');
   assert.equal(compareCapsules(original, replay).sections.length, 0);

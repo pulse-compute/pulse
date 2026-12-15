@@ -150,7 +150,9 @@ module.exports = function returning({ fail, freeze, hash, identity, compare, rec
     const symbols = new Set();
     for (const row of rows) {
       if (row.definition.id !== rows[0].definition.id) fail('CONFLICT', 'Cannot mix returning services.');
-      if (row.definition.runtimeSha256) for (const suffix of ['_run','_dispose','_dispatch']) {
+      const suffixes = ['_run', '_dispose', '_dispatch'];
+      if (row.definition.wait) suffixes.push('_skip');
+      if (row.definition.runtimeSha256) for (const suffix of suffixes) {
         if (symbols.has(row.entry + suffix)) fail('CONFLICT', 'Returning execution symbols overlap.');
         symbols.add(row.entry + suffix);
       }

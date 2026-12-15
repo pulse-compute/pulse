@@ -9,7 +9,7 @@ const { STATES } = require('./response-authority.js');
 const ADMISSION = contract.normalizeAdmission({ version: contract.ADMISSION_VERSION,
   protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE, contract.RETURNING_SERVICE] });
 const TARGET = Object.freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native', hostExtensions: ADMISSION });
-// Admission and ABI audit only. Execution needs a separate driver check.
+// Explicit reader opt-in for selection and final Wasm audit.
 const READER = Object.freeze({ returningWait: 'bounded-wait.v1' });
 function fail(message, operation) { contract.fail('PLACEMENT', message, operation); }
 const matches = contract.matches;

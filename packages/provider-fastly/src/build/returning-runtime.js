@@ -10,8 +10,6 @@ function authorize(policy, bindings = {}) {
     contract.fail('TARGET', 'A selected returning operation has no execution binding.');
   if (normalizeReturningPin(bindings.returningSha256) !== contract.returning.grant(rows))
     contract.fail('BINDING', 'Returning execution requires the reviewed contribution set in fastly.bindings.returningSha256.');
-  if (rows.some(row => row.definition.wait))
-    contract.fail('TARGET', 'The Fastly Native driver cannot execute a bounded returning wait yet.');
 }
 
 const quote = JSON.stringify;
@@ -34,6 +32,13 @@ function bridge({ data: { entry, definition } }) {
   const a${i} = __pulse_fastly_value(__pulse_fastly_payload_field(args, ${quote(input.name)}))
   if (!(${valid(input,'a'+i)})) return 0`).join('');
   const args = definition.inputs.map(({type}, i) => types[type][1].replace('value', 'a'+i));
+  const call = `${entry}_run(${args.join(', ')})`;
+  const wait = definition.wait;
+  // The active check samples the original request clock after argument
+  // validation. Nothing in the package runs before the cutoff is frozen.
+  const dispatch = wait ? `const canStart = __pulse_returning_prepare_wait(${wait.capMs}, ${wait.reserveMs})
+  const result = (canStart ? ${call} : ${entry}_skip()).handle
+  __pulse_returning_cutoff = -1` : `const result = ${call}.handle`;
   const variants = definition.variants.map(({status, fields}) => `
   if (tag.text == ${quote(status)} && object.keys.length == ${fields.length+1}) {
     ${fields.map((field,i) => `const f${i} = __pulse_fastly_value(__pulse_fastly_payload_field(object, ${quote(field.name)}))
@@ -43,7 +48,7 @@ function bridge({ data: { entry, definition } }) {
   return `
 function ${entry}_dispatch(args: __PulseFastlyValue): i32 {${inputs}
   if (__pulse_fastly_last_error != 0 || !pulseReturningActive()) return 0
-  const result = ${entry}_run(${args.join(', ')}).handle
+  ${dispatch}
   if (result <= 0 || __pulse_fastly_last_error != 0) return 0
   const object = __pulse_fastly_value(result)
   if (object.kind != PULSE_VALUE_OBJECT) return 0
@@ -57,6 +62,8 @@ const unique = selected => [...new Set(selected.map(site => site.artifact))];
 function source(selected, bindings, policy) {
   authorize(policy, bindings);
   const artifacts = unique(selected).sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const bounded = artifacts.some(a => a.data.definition.wait);
+  const waitSource = bounded ? require('node:fs').readFileSync(require('node:path').join(__dirname, 'returning-wait.as.ts'), 'utf8') : '';
   return `
 class PulseResult {
   readonly handle: i32 = host_value_object()
@@ -127,7 +134,7 @@ function pulseReturningTake(key: string, reference: string): bool {
 function __pulse_returning_owns(i: i32): bool {
   return ${selected.map(s => 'i == ' + s.index).join(' || ')}
 }
-${artifacts.map(a => a.data.source + '\n' + a.data.runtime + '\n' + bridge(a)).join('\n')}
+${waitSource}${artifacts.map(a => a.data.source + '\n' + a.data.runtime + '\n' + bridge(a)).join('\n')}
 function __pulse_extension_begin(effectIndex: i32, payload: __PulseFastlyValue): void {
   const ticket = unchecked(__pulse_invocation_tickets[effectIndex])
   if (!__pulse_invocation_started || __pulse_invocation_closed || __pulse_returning_site >= 0 || ticket <= 0) {
@@ -144,7 +151,7 @@ function __pulse_extension_begin(effectIndex: i32, payload: __PulseFastlyValue):
   __pulse_returning_result = result
   __pulse_fastly_ready_effect(effectIndex, result)
 }
-function __pulse_returning_clear(): void {
+function __pulse_returning_clear(): void {${bounded ? '\n  __pulse_returning_cutoff = -1' : ''}
   __pulse_returning_site = -1
   __pulse_returning_ticket = 0
   __pulse_returning_result = 0
@@ -164,6 +171,8 @@ function __pulse_returning_close(): void {
 function hooks(selected) {
   if (selected.some(s => !s.artifact.data.runtime)) return [];
   const owner = 'host-extension.returning';
+  const checkDelivery = selected.some(s => s.artifact.data.definition.wait)
+    ? '!__pulse_returning_delivering || !pulseReturningActive()' : '!__pulse_returning_delivering';
   const guard = extra => `  if (!__pulse_returning_owns(effect)) return true
   if (effect != __pulse_returning_site || result <= 0 || result != __pulse_returning_result ||
       __pulse_invocation_closed || ${extra}) {
@@ -175,7 +184,7 @@ function hooks(selected) {
     { point:'effect.deliver', owner, order:0,
       before:'  __pulse_returning_delivering = __pulse_returning_owns(effect)',
       after:'  if (__pulse_returning_delivering) __pulse_returning_clear()' },
-    { point:'effect.result', owner, order:0, body:guard('!__pulse_returning_delivering') },
+    { point:'effect.result', owner, order:0, body:guard(checkDelivery) },
     { point:'invocation.close', owner, order:0, body:'  __pulse_returning_close()' }
   ];
 }

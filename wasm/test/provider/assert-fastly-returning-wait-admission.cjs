@@ -44,7 +44,7 @@ try {
   assert.deepEqual(policy.imports.map(i => i.name), ['acquire', 'begin', 'release']);
   assert(Object.isFrozen(policy.contributions[0].definition.wait));
   const returningSha256 = grant(policy.contributions);
-  assert.equal(returningSha256, '7d18d7813a0dde4d1569ff8364ae100f8b34208f99c13c36e8e31bb9aa105fe3');
+  assert.equal(returningSha256, '573ecd6afa376762ec6d6a54fbad2496221d150483c28fade88079aad8d8cff0');
   assert.equal(returningSha256, grant(adapter.policy(selected, []).contributions));
   for (const data of [
     bind({ wait: { ...wait, capMs: 151 } }), bind({ wait: { ...wait, reserveMs: 249 } }),
@@ -104,15 +104,17 @@ try {
   contract.auditWasm(wasm([...imports, probe]), timing, adapter.READER);
   reject('SIGNATURE', () => contract.auditWasm(wasm([...imports, { ...probe, parameters: [] }]), timing, adapter.READER));
 
-  // Both emission and acceptance of externally supplied bytes must refuse
-  // to execute through the old synchronous path, even after grant review.
+  // An import-only binary is still ineligible for execution after grant review.
   const hash = require('node:crypto').createHash('sha256').update(wasm()).digest('hex');
   const native = { version: platform.FASTLY_NATIVE_PLATFORM_CAPABILITIES_VERSION, wasm: wasm(),
     manifest: { wasm: { sha256: hash }, hostExtensions: { finalWasmSha256: hash, importPolicy: policy } } };
-  for (const [code, bindings] of [['BINDING', {}], ['BINDING', { returningSha256: '0'.repeat(64) }], ['TARGET', { returningSha256 }]]) {
-    reject(code, () => platform.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, { ...options, bindings }));
-    reject(code, () => assertExactProviderNative(native, bindings));
+  for (const bindings of [{}, { returningSha256: '0'.repeat(64) }]) {
+    reject('BINDING', () => platform.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, { ...options, bindings }));
+    reject('BINDING', () => assertExactProviderNative(native, bindings));
   }
+  reject('TARGET', () => assertExactProviderNative(native, { returningSha256 }));
+  const colliding = binding(definitions.sample, artifact.data.entry + '_skip', runtime.sample);
+  reject('CONFLICT', () => contract.composeImportPolicy([], [artifact, { ...sibling, data: colliding }]));
 
   const file = path.join(fx.root, 'types.ts');
   fs.writeFileSync(file, `import { observe } from '${fx.name}';
