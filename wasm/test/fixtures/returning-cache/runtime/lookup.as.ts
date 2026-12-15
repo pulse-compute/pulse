@@ -1,7 +1,6 @@
 // This fixture runs in a fresh instance per invocation.
 let attempted: bool = false
 let held: i32 = -1
-let heldKey: string = ""
 
 function failure(code: string, outcome: string = "not-written"): PulseResult {
   return new PulseResult("error").text("code", code).text("outcome", outcome)
@@ -24,16 +23,23 @@ function validKey(key: string): bool {
   }
   return separators == 7 && segment > 0
 }
-function releaseClaim(): i32 {
+function detach(): i32 {
   const h = held
-  if (h == -1) return 0
   held = -1
-  heldKey = ""
+  return h
+}
+function takeClaim(key: string, claim: string): i32 {
+  if (held == -1 || !pulseReturningTake(key, claim)) return -1
+  return detach()
+}
+function releaseClaim(h: i32): i32 {
   const status = __fixture_lookup_transaction_cancel(h)
   const closed = __fixture_lookup_close(h)
   return status | closed
 }
-function __fixture_lookup_dispose(): void { releaseClaim() }
+function __fixture_lookup_dispose(): void {
+  if (held != -1) releaseClaim(detach())
+}
 
 function decodeHit(bytes: Uint8Array, n: i32): PulseResult {
   // Validate before decoding, including overlong forms and surrogate code points.
@@ -91,9 +97,12 @@ function __fixture_lookup_run(key: string): PulseResult {
   else {
     const state = load<i32>(ptr+20)
     if ((state & 8) != 0) {
+      const claim = pulseReturningHold(key)
+      if (claim.length == 0) {
+        return releaseClaim(h) == 0 ? failure("claim") : failure("cancel", "unknown")
+      }
       held = h
-      heldKey = key
-      return new PulseResult("miss").text("claim", "first")
+      return new PulseResult("miss").text("claim", claim)
     }
     if ((state & 7) == 3) result = openHit(h, ptr)
     else result = bypass((state & 4) != 0 ? "stale" : "unavailable")

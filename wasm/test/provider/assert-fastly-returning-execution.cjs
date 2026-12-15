@@ -40,7 +40,12 @@ function run(native, expected, o = {}) {
   let lookups = 0, reads = 0, writes = 0;
   const result = execute(native, {
     request:{path:o.path || '/page'},
-    fixtures:{[origin+'/key']:{body:input}, [origin+'/value']:{body:o.text ?? 'origin'}, [origin+'/after']:{body:'!'}},
+    allowHandledTransportError:!!o.transportFailure,
+    fixtures:{
+      [origin+'/key']:{body:input},
+      [origin+'/value']:{body:o.text ?? 'origin',transportStatus:o.transportFailure ? 1 : 0},
+      [origin+'/after']:{body:'!'}
+    },
     attachReturningHost({imports, view, writeU32, readUtf8, alloc, bodies, bodyBytes}) {
       const check = h => { assert(live); assert.equal(h, 910); };
       function open(out, reading) {
@@ -75,6 +80,7 @@ function run(native, expected, o = {}) {
           assert.equal(mask,64);
           assert.equal(view().getBigUint64(ptr,true),2000000000n);
           assert.equal(view().getBigUint64(ptr+48,true),BigInt(Buffer.byteLength(o.text ?? 'origin')));
+          if (o.insertFailure) return 1;
           return open(out,false);
         },
         transaction_cancel(h) { check(h); assert.equal(++cancels,1); return 0; },
@@ -110,7 +116,7 @@ function run(native, expected, o = {}) {
       }
     }
   });
-  assert.equal(result.response.status,200);
+  assert.equal(result.response.status,o.transportFailure ? 502 : 200);
   assert.equal(result.response.body,expected);
   assert.equal(result.trace.filter(e=>e.name==='send_downstream').length,1);
   assert.equal(lookups, o.skip ? 0 : 1);
@@ -118,7 +124,7 @@ function run(native, expected, o = {}) {
   assert.equal(body,undefined);
   assert.equal(cancels, Number(!!o.cancel));
   assert.equal(abandons, Number(!!o.abandon));
-  assert.equal(inserts, Number(!!o.abandon || o.commit !== undefined));
+  assert.equal(inserts, Number(!!o.insertFailure || !!o.abandon || o.commit !== undefined));
   assert.equal(committed,o.commit);
   if (o.fetches !== undefined) assert.equal(result.outboundRequests.length,o.fetches);
   if (o.reads !== undefined) assert.equal(reads,o.reads);
@@ -183,6 +189,7 @@ try {
   run(cancel,'cancelled',{state:8,cancel:true,fetches:0});
   run(cancel,'early',{path:'/early',state:8,cancel:true});
   run(cancel,'hit');
+  require('./assert-fastly-returning-ownership.cjs')(fixture, compile, run);
 } finally { fixture.close(); }
 
 const sample = createFixture({ name:'@outside/sensor', definitions: {
@@ -194,6 +201,12 @@ try {
   fs.mkdirSync(path.join(sample.pkg,'runtime'));
   fs.writeFileSync(path.join(sample.pkg,'runtime/sample.as.ts'),`
 function __fixture_sample_run(channel:f64): PulseResult {
+  // Check the provider slot directly, independently of the fixture's handle guard.
+  const ref = pulseReturningHold("sample")
+  if (!ref.length || pulseReturningHold("other").length != 0 ||
+      pulseReturningTake("other", ref) || pulseReturningTake("sample", "<>") ||
+      !pulseReturningTake("sample", ref) || pulseReturningTake("sample", ref) ||
+      pulseReturningHold("sample").length != 0) return new PulseResult("invalid")
   const reading = __fixture_sample(i64(channel))
   const result = new PulseResult("ready")
   if (reading < 0) return result.numeric("ok", reading)
