@@ -69,3 +69,7 @@ keys, publication bodies and the private backend address stay out of receipts.
 This is local evidence only. CACHE-03B's synchronous waiter overrun remains
 open. Do not promote transactions, infer POP behavior or deploy this synthetic
 origin as an application from these measurements.
+
+See the [CACHE-05A operator and package-author guide](operators/README.md)
+for a separate executable example with authorization, integrity checks,
+bypass, rollback and bounded diagnostics.
