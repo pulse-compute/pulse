@@ -1,0 +1,225 @@
+{
+  "task": "BOUND-00",
+  "date": "2026-12-15",
+  "branch": "latest",
+  "sourceRevision": "f96987b0cb2cfa9910d6eca2ee4364bf8725a28c",
+  "sourceTree": "084ca961a3a059467ce9db8a361544e8dd2cf1c8",
+  "workingTree": "clean",
+  "scope": "Focused local development evidence. No provider implementation or hosted acceptance.",
+  "tools": {
+    "node": "v24.18.0",
+    "pnpm": "12.4.2",
+    "platform": "linux-x64",
+    "lockSha256": "c2f2f034698dc635f610e1b33f27228f9766fbef90b05d1605e4534b5ec92cb0",
+    "viceroy": "viceroy 0.22.0",
+    "viceroySha256": "f36b911a9ffd2c85816d62f5a56d347e40530f9b62cbeaa9bac128bc2eeb1c32"
+  },
+  "groups": [
+    {
+      "name": "lifecycle",
+      "reportSha256": "e87045968c2d18ad67e96250f3a105f59a31a5b21d44ab563acec77a3d7e68fa",
+      "exitCode": 0,
+      "status": "passed",
+      "completed": 4,
+      "cleanup": "passed",
+      "durationMsByTask": {
+        "fastly-lifecycle": 71674,
+        "lifecycle-contract": 225,
+        "native-lifecycle": 6628,
+        "lifecycle-foundation": 44965
+      }
+    },
+    {
+      "name": "controls",
+      "reportSha256": "64dd3b4146d86e6f6a845dfdab0dba06a3c36f1457e90f0f1078868bc587e68d",
+      "exitCode": 0,
+      "status": "passed",
+      "completed": 5,
+      "cleanup": "passed",
+      "durationMsByTask": {
+        "cli-report-host-extensions": 52318,
+        "fastly-router-terminal": 41986,
+        "terminal-qualification-contract": 685,
+        "config-secrets-kv-redaction": 736,
+        "grip-terminal": 23561
+      }
+    }
+  ],
+  "originalRace": {
+    "engine": "0.22.0",
+    "sha256": "42038f81b2442cca30d5cece3c0e93e9767178441469de596d9478fbe14bffe3",
+    "budget": 1000,
+    "reads": {
+      "trap": 2,
+      "expiry": 2,
+      "race": 1
+    },
+    "measurements": {
+      "trap": {
+        "status": 500,
+        "ms": 8,
+        "overrunMs": 0
+      },
+      "afterTrap": {
+        "status": 200,
+        "ms": 6,
+        "overrunMs": 0
+      },
+      "warmAfterTrap": {
+        "status": 200,
+        "ms": 2,
+        "overrunMs": 0
+      },
+      "expiredLeader": {
+        "status": 504,
+        "ms": 1004,
+        "overrunMs": 4
+      },
+      "afterExpiry": {
+        "status": 200,
+        "ms": 4,
+        "overrunMs": 0
+      },
+      "warmAfterExpiry": {
+        "status": 200,
+        "ms": 5,
+        "overrunMs": 0
+      },
+      "leader": {
+        "status": 200,
+        "ms": 767,
+        "overrunMs": 0
+      },
+      "waiter": {
+        "status": 504,
+        "ms": 1323,
+        "overrunMs": 323
+      },
+      "warmAfterWait": {
+        "status": 200,
+        "ms": 2,
+        "overrunMs": 0
+      }
+    }
+  },
+  "lateProbe": {
+    "archive": "Pulse-2000ms-and-bounded-waits.zip",
+    "archiveSha256": "c8ce02d1d7b5350fb6c8cc48debc001fe7dcf84e9ff63fa2a2da2d612fd114ed",
+    "scriptSha256": "c9468964db63ac897fc68d42460eece3c465668924f458c4eb35af69adccab8f",
+    "budgetMs": 2000,
+    "capMs": 150,
+    "reserveMs": 250,
+    "statusOrder": "optional, required",
+    "syncStatus": [
+      504,
+      504
+    ],
+    "boundedStatus": [
+      200,
+      503
+    ],
+    "sync": {
+      "wasmSha256": "834f1e7e7c90ec28fcc039d017660d5930eba37f7f7a1707007a366199d18ff2",
+      "reportSha256": "b40e0b9d048f3763e87cb2c23084c4291b72e69c2d58362403f9461846edc30b",
+      "exitCode": 0,
+      "rows": [
+        {
+          "priorDelayMs": 1100,
+          "ownerDelayMs": 1500,
+          "ownerMs": 1643,
+          "optionalMs": 2755,
+          "requiredMs": 2751,
+          "warmMs": 6,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1100,
+          "ownerDelayMs": 1500,
+          "ownerMs": 1524,
+          "optionalMs": 2625,
+          "requiredMs": 2628,
+          "warmMs": 6,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1650,
+          "ownerDelayMs": 700,
+          "ownerMs": 711,
+          "optionalMs": 2373,
+          "requiredMs": 2373,
+          "warmMs": 6,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1800,
+          "ownerDelayMs": 700,
+          "ownerMs": 712,
+          "optionalMs": 2520,
+          "requiredMs": 2519,
+          "warmMs": 3,
+          "reads": 1
+        }
+      ]
+    },
+    "bounded": {
+      "wasmSha256": "1656a94d7cc9db166ef99b2fbae569c02199e0d8b6293c90bad9047e223e1c21",
+      "reportSha256": "828ce5ee35d948435746217f69065d69bb561ba47b38e58fe6aa49a4a577b3e6",
+      "exitCode": 0,
+      "rows": [
+        {
+          "priorDelayMs": 1100,
+          "ownerDelayMs": 1500,
+          "ownerMs": 1507,
+          "optionalMs": 1292,
+          "requiredMs": 1285,
+          "warmMs": 5,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1100,
+          "ownerDelayMs": 1500,
+          "ownerMs": 1601,
+          "optionalMs": 1367,
+          "requiredMs": 1367,
+          "warmMs": 4,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1650,
+          "ownerDelayMs": 700,
+          "ownerMs": 705,
+          "optionalMs": 1757,
+          "requiredMs": 1756,
+          "warmMs": 2,
+          "reads": 1
+        },
+        {
+          "priorDelayMs": 1800,
+          "ownerDelayMs": 700,
+          "ownerMs": 740,
+          "optionalMs": 1815,
+          "requiredMs": 1815,
+          "warmMs": 14,
+          "reads": 1
+        }
+      ]
+    }
+  },
+  "priorPackedControls": {
+    "scope": "Reverified prior installed bundle from the same tree. No new pack.",
+    "sourceRevision": "5964808be4eb4e68637b266363d84aae79624669",
+    "receiptSha256": "99c0d35e5e5ff4aea3b9c1e3534331511fae0224c17d8c3c9074069c14bf3a25",
+    "wasmSha256": {
+      "fanout": "cd789e57b8b7be4c8ab2fd51cbff81eb7a409e015a72179c7c30f90cdab6175a",
+      "websocket": "a776b28019661b673fcb0faa96fa9b63946276245e0662000f6eb509158c208a",
+      "absent": "af970ab8e57e822cebf3c16c08a710b03f0db9bc211cf79c53c583c9cab31360",
+      "unused": "c072be3c3186cd450587e219615f9ec14fc1d6787b8e90816df6b2d4b3aa2b11",
+      "transaction": "b58e696a6c62fe1ce6af6d68bcefc625d249eea922279caa86bd2b502184ee5b",
+      "simple": "3304b4fb6319acd5b1280194083e56813cdc1c1e7700bcb759c0ed736e773aff",
+      "live": "936031c9f46d5798093c4b762514264be210810f7409bb5cb9cf255be8625f61",
+      "prepared": "d2adfe40184022b2810f91b2665425b1ee1642d7b7ec7a26362f43c0e2f88342",
+      "unused-cache": "bfb5a99f9427813557d227710f7d325948dae4cc7be5baff9cf45462d888a8ca",
+      "bare": "af970ab8e57e822cebf3c16c08a710b03f0db9bc211cf79c53c583c9cab31360"
+    }
+  }
+}
