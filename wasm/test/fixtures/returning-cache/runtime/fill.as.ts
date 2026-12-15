@@ -1,6 +1,7 @@
 function __fixture_fill_dispose(): void {}
 function rejectFill(h: i32, result: PulseResult): PulseResult {
-  return releaseClaim(h) == 0 ? result : failure("cancel", "unknown")
+  if (releaseClaim(h) != 0 && result.status != "error") return failure("cancel", "unknown")
+  return result
 }
 function completeWrite(writer: i32, bytes: ArrayBuffer, out: usize): bool {
   let offset = 0
@@ -33,13 +34,13 @@ function __fixture_fill_run(key: string, claim: string, text: string, ttl: f64):
   if (!pulseReturningActive()) return rejectFill(h, failure("budget"))
   if (__fixture_fill(h, 64, ptr, ptr+120) != 0) {
     // Ownership after dispatch is uncertain. Do not send a second mutation.
-    __fixture_lookup_close(h)
+    pulseReturningCleanup(__fixture_lookup_close(h))
     return failure("insert", "unknown")
   }
   const writer = load<i32>(ptr+120)
   const written = completeWrite(writer, bytes, ptr+124)
-  const status = written ? pulseBodyClose(writer) : pulseBodyAbandon(writer)
-  const closed = __fixture_lookup_close(h)
+  const status = pulseReturningCleanup(written ? pulseBodyClose(writer) : pulseBodyAbandon(writer))
+  const closed = pulseReturningCleanup(__fixture_lookup_close(h))
   if (!written || status != 0) return failure("write", "unknown")
   return closed == 0 ? new PulseResult("filled") : failure("close", "committed")
 }

@@ -3162,9 +3162,14 @@ Wasm instance. The original reference survives delivery and subsequent
 awaits independently of effect tickets. A matching take consumes it before
 the package acts. Wrong keys and copied values cannot consume it. Normal
 invocation close revokes any remaining reference before disposal. The package
-owns its host operations and retained resources, including cleanup on normal
-invocation close. Traps and blocking calls have no finalizer or preemption
-guarantee. This experimental path trusts the selected package with the
+owns its host operations and retained resources. A reported cleanup failure
+sets a separate per-invocation diagnostic bit. It cannot replace the primary
+driver error, reopen a ticket or claim response authority.
+
+Traps can skip disposal. A synchronous host call can block beyond the request
+budget. The driver rejects late results when execution returns to it. A 504
+does not establish that the wait was bounded or a mutation rolled back.
+This experimental path trusts the selected package with the
 module's privileges. Pulse ships no cache implementation. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service

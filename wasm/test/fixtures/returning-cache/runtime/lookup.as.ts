@@ -35,7 +35,7 @@ function takeClaim(key: string, claim: string): i32 {
 function releaseClaim(h: i32): i32 {
   const status = __fixture_lookup_transaction_cancel(h)
   const closed = __fixture_lookup_close(h)
-  return status | closed
+  return pulseReturningCleanup(status | closed)
 }
 function __fixture_lookup_dispose(): void {
   if (held != -1) releaseClaim(detach())
@@ -71,6 +71,10 @@ function readHit(body: i32, expected: i32): PulseResult {
   }
   return failure("read")
 }
+function finishRead(result: PulseResult, status: i32): PulseResult {
+  if (pulseReturningCleanup(status) != 0 && result.status != "error") return failure("close")
+  return result
+}
 function openHit(h: i32, ptr: usize): PulseResult {
   if (!pulseReturningActive()) return failure("budget")
   const status = __fixture_lookup_get_length(h, ptr+32)
@@ -81,7 +85,7 @@ function openHit(h: i32, ptr: usize): PulseResult {
   if (__fixture_lookup_get_body(h, 0, ptr, ptr+24) != 0) return failure("read")
   const body = load<i32>(ptr+24)
   const result = readHit(body, status == 0 ? i32(length) : -1)
-  return pulseBodyClose(body) == 0 ? result : failure("close")
+  return finishRead(result, pulseBodyClose(body))
 }
 function __fixture_lookup_run(key: string): PulseResult {
   if (attempted) return failure("claim")
@@ -99,7 +103,8 @@ function __fixture_lookup_run(key: string): PulseResult {
     if ((state & 8) != 0) {
       const claim = pulseReturningHold(key)
       if (claim.length == 0) {
-        return releaseClaim(h) == 0 ? failure("claim") : failure("cancel", "unknown")
+        releaseClaim(h)
+        return failure("claim")
       }
       held = h
       return new PulseResult("miss").text("claim", claim)
@@ -107,5 +112,5 @@ function __fixture_lookup_run(key: string): PulseResult {
     if ((state & 7) == 3) result = openHit(h, ptr)
     else result = bypass((state & 4) != 0 ? "stale" : "unavailable")
   }
-  return __fixture_lookup_close(h) == 0 ? result : failure("close")
+  return finishRead(result, __fixture_lookup_close(h))
 }
