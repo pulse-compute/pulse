@@ -675,6 +675,24 @@ once per selected operation on ordinary invocation close even for untaken
 branches. Do not depend on cleanup after traps. The package must safely
 release outstanding resources and bound work within synchronous host calls.
 
+A package that must hold a host resource across an awaited effect may use
+the following optional Fastly Native helpers.
+
+- Call `pulseReturningHold(key)` after the host assigns the resource.
+  Supply the validated canonical key. An empty string means refusal. Release
+  any newly acquired resource in that case. One successful hold is allowed
+  per invocation, including after consumption.
+- Pass the returned reference unchanged through a string field of
+  `PulseResult` and a matching `from` / `field` input. Only the original
+  reference in this Wasm instance carries authority. Copying or serializing
+  the text cannot transfer it. Never persist the reference or expose it as
+  an application credential.
+- Call `pulseReturningTake(key, reference)` before dispatch. A mismatch
+  returns false and leaves the original right intact. Success consumes
+  it immediately. Detach the package's resource before using or closing it.
+  The driver revokes an unconsumed reference before calling the package's
+  dispose functions. Dispose must release the resource without another take.
+
 Runtime source is limited to 65,536 UTF-8 bytes per operation. No module
 syntax, decorators, external declarations or private provider references.
 The helper sets `definition.runtimeSha256`. Review code and imports together.

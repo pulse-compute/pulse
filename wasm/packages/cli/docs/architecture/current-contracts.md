@@ -3155,7 +3155,13 @@ For execution, pin the reviewed contribution set with
 before emitting package code and when accepting provider-built bytes.
 The provider validates scalar arguments and tagged results, authenticates
 settlement against the active site, ticket and result, and resumes via the
-existing ready slot. Only the handler decides the HTTP response. The package
+existing ready slot. Only the handler decides the HTTP response.
+
+A trusted returning package may hold one key-bound right in a single-start
+Wasm instance. The original reference survives delivery and subsequent
+awaits independently of effect tickets. A matching take consumes it before
+the package acts. Wrong keys and copied values cannot consume it. Normal
+invocation close revokes any remaining reference before disposal. The package
 owns its host operations and retained resources, including cleanup on normal
 invocation close. Traps and blocking calls have no finalizer or preemption
 guarantee. This experimental path trusts the selected package with the

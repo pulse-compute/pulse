@@ -80,8 +80,33 @@ let __pulse_returning_result: i32 = 0
 let __pulse_returning_delivering: bool = false
 let __pulse_returning_disposed: bool = false
 function pulseReturningActive(): bool {
-  return __pulse_returning_site >= 0 && !__pulse_invocation_closed && __pulse_fastly_last_error == 0 &&
+  return __pulse_returning_site >= 0 && !__pulse_returning_disposed && !__pulse_invocation_closed && __pulse_fastly_last_error == 0 &&
     __pulse_fetch_request_check(__pulse_returning_site)
+}
+// One optional right per invocation. The driver permits a single start per
+// instance. Keep this slot across ticket settlement and revoke it before dispose.
+// The package retains its own resource and chooses its canonical key.
+let __pulse_returning_issued: bool = false
+let __pulse_returning_key: string = ""
+let __pulse_returning_reference: string = ""
+function pulseReturningHold(key: string): string {
+  if (__pulse_returning_issued || !pulseReturningActive()) return ""
+  __pulse_returning_issued = true
+  __pulse_returning_key = key
+  // Allocate a fresh two-unit string outside the single-character intern
+  // table. Only this reference is authority. Serializing it yields inert "<>".
+  __pulse_returning_reference = String.fromCharCode(60, 62)
+  return __pulse_returning_reference
+}
+function __pulse_returning_revoke(): void {
+  __pulse_returning_reference = ""
+  __pulse_returning_key = ""
+}
+function pulseReturningTake(key: string, reference: string): bool {
+  if (!pulseReturningActive() || !__pulse_returning_reference.length || key != __pulse_returning_key ||
+      changetype<usize>(reference) != changetype<usize>(__pulse_returning_reference)) return false
+  __pulse_returning_revoke()
+  return true
 }
 function __pulse_returning_owns(i: i32): bool {
   return ${selected.map(s => 'i == ' + s.index).join(' || ')}
@@ -112,6 +137,7 @@ function __pulse_returning_clear(): void {
 function __pulse_returning_close(): void {
   if (__pulse_returning_disposed) return
   __pulse_returning_disposed = true
+  __pulse_returning_revoke()
   __pulse_returning_clear()
   ${artifacts.map(a => a.data.entry + '_dispose()').join('\n  ')}
 }
