@@ -43,6 +43,9 @@ function rehash(c) {
 }
 try {
   const fanout = build(author('handoffFanout'));
+  check('BOUND-01 synthetic wait evidence and source-free replay', () => {
+    require('./returning-wait-report.cjs')(fanout.capsule, fanout.dir, cli, rehash);
+  });
   check('CACHE-01 returning ABI capture and source-free report replay', () => {
     require('./cache-text-report.cjs')(fanout.capsule, fanout.dir, cli, rehash);
   });

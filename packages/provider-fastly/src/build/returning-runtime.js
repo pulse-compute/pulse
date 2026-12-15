@@ -10,6 +10,8 @@ function authorize(policy, bindings = {}) {
     contract.fail('TARGET', 'A selected returning operation has no execution binding.');
   if (normalizeReturningPin(bindings.returningSha256) !== contract.returning.grant(rows))
     contract.fail('BINDING', 'Returning execution requires the reviewed contribution set in fastly.bindings.returningSha256.');
+  if (rows.some(row => row.definition.wait))
+    contract.fail('TARGET', 'The Fastly Native driver cannot execute a bounded returning wait yet.');
 }
 
 const quote = JSON.stringify;

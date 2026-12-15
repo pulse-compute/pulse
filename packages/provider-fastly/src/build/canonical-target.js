@@ -88,7 +88,8 @@ function assertExactProviderNative(native, bindings) {
     const evidence = native.manifest.hostExtensions;
     if (evidence.finalWasmSha256 !== observedSha256) throw providerBuildError(
       'PULSE_HOST_EXTENSION_IMPORT', 'Host extension evidence does not identify the packaged Wasm.', { automaticFallback: false });
-    require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(native.wasm, evidence.importPolicy);
+    require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(native.wasm, evidence.importPolicy,
+      require('./host-extensions').READER);
     require('./returning-runtime').authorize(evidence.importPolicy, bindings);
   }
   if (native.guestLink) {
