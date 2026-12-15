@@ -5,9 +5,15 @@ const { npmPackage, contractId } = require('./pulse.package.json');
 const definitions = require('./definitions.cjs');
 
 function contribution(operation) {
+  const fs = require('node:fs');
+  const file = require('node:path').join(__dirname, 'runtime', operation + '.as.ts');
+  const runtime = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
+  const base = definitions[operation];
+  const definition = runtime && operation === 'lookup' ? { ...base, imports: [...base.imports,
+    { module: 'fastly_cache', name: 'get_length', parameters: ['i32','i32'], results: ['i32'] }] } : base;
   return { id: npmPackage + ':' + operation, version: hostExtensions.VERSION, kind: 'host-extension',
     mediaType: 'text/assemblyscript', package: npmPackage, contractId,
-    data: hostExtensions.returning.binding(definitions[operation], '__fixture_' + operation) };
+    data: hostExtensions.returning.binding(definition, '__fixture_' + operation, runtime) };
 }
 function build({ typescript: ts, sourceFile: source }) {
   const effects = [], diagnostics = [], used = new Set(), bindings = new Map();

@@ -2337,6 +2337,10 @@
             "$ref": "#/$defs/HostImport"
           },
           "maxItems": 100000
+        },
+        "runtimeSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       },
       "required": [

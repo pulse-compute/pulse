@@ -6,12 +6,13 @@ const path = require('node:path');
 const compiler = require('../../packages/compiler/src/canonical-project-compiler');
 const { buildCanonicalNativePlan } = require('../../packages/compiler/src/canonical-native-plan');
 
-module.exports = function cacheFixture(alternate) {
+module.exports = function cacheFixture(alternate, execute = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-returning-'));
   const dir = path.resolve(__dirname, '../fixtures/returning-cache');
   const name = alternate?.name || require(dir + '/package.json').name;
   const pkg = path.join(root, 'node_modules', name);
   fs.cpSync(dir, pkg, { recursive: true });
+  if (!execute || alternate) fs.rmSync(path.join(pkg,'runtime'), { recursive:true, force:true });
   if (alternate) {
     const symbols = Object.keys(alternate.definitions);
     const write = (file, value) => fs.writeFileSync(path.join(pkg,file),value);

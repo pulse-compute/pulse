@@ -2179,6 +2179,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   if (packageDuration !== undefined) options = { ...options, maxDurationMs: Math.min(options.maxDurationMs ?? packageDuration, packageDuration) };
   const bindings = resolveCapabilityBindings(plan, options);
   const selectedExtensions = hostExtensions.select(plan, options);
+  const returningSource = hostExtensions.isReturning(selectedExtensions);
   const extensionPolicy = selectedExtensions.length ? hostExtensions.policy(selectedExtensions,
     (options.targetDescriptor?.finalWasmPolicy?.permittedImports || FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS.map(([module, name]) => ({ module, name, kind: 'function' })))) : undefined;
   const forwardingAccounting = require('./native-forwarding-accounting.js').profile(plan, bindings);
@@ -2212,7 +2213,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
       es256KeyRecords
     }),
     jwtSource ? jwtSource.source : '',
-    ...(selectedExtensions.length ? [hostExtensions.source(selectedExtensions)] : []),
+    ...(selectedExtensions.length && !returningSource ? [hostExtensions.source(selectedExtensions)] : []),
     ((plan.effects || []).some(effect => ['fetch', 'grip.publish', 'grip.broadcast'].includes(effect.kind)) || bindings.s3.length > 0)
       ? fs.readFileSync(path.join(__dirname, 'native-send-error-detail.as.ts'), 'utf8') : '',
     require('./s3-native.js').s3NativeSource(plan, bindings),
@@ -2259,6 +2260,8 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   }
   lifecycle.assertSites();
   if (lifecycle.supportSource) source += '\n' + lifecycle.supportSource;
+  // Keep reviewed package code outside the provider's source instrumentation.
+  if (returningSource) source += '\n' + hostExtensions.source(selectedExtensions, options.bindings);
   const effectKinds = Object.freeze((plan.effects || []).reduce((output, effect) => {
     output[effect.kind] = (output[effect.kind] || 0) + 1;
     return output;

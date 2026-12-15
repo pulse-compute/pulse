@@ -2519,7 +2519,7 @@ provider toolchain subpath exposes this owner as `hostExtensions`; a target may
 advertise `pulse.host-extension-admission.v1` with exact protocols and services.
 The generic `host.extension` provider requirement is transport vocabulary, not
 permission to invoke arbitrary host imports. Fastly Native advertises
-`terminal-request-backend.v1` and admits `returning.v1` for build-time validation.
+`terminal-request-backend.v1` and opt-in `returning.v1` execution.
 Node and JavaScript targets advertise neither service.
 
 Admission uses reachable trusted package discovery without package-name tables,
@@ -3147,11 +3147,19 @@ ordinary fetch. The existing `fastly.maxDurationMs` must be explicit.
 
 One plan selects one service and one returning owner. No groups, terminal
 handoff, response authority hooks or automatic target changes are allowed
-in a returning plan. Unused declarations grant no imports. The provider
-still rejects returning source generation with `PULSE_HOST_EXTENSION_TARGET`.
-The current contract covers admission and audit only. A future execution
-binding must independently authorize host operations and manage resource
-lifetimes. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
+in a returning plan. Unused declarations grant no imports. Declaration-only
+contributions still fail execution with `PULSE_HOST_EXTENSION_TARGET`.
+
+For execution, pin the reviewed contribution set with
+`fastly.bindings.returningSha256`. Fastly Native checks the selected digest
+before emitting package code and when accepting provider-built bytes.
+The provider validates scalar arguments and tagged results, authenticates
+settlement against the active site, ticket and result, and resumes via the
+existing ready slot. Only the handler decides the HTTP response. The package
+owns its host operations and retained resources, including cleanup on normal
+invocation close. Traps and blocking calls have no finalizer or preemption
+guarantee. This experimental path trusts the selected package with the
+module's privileges. Pulse ships no cache implementation. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service
 

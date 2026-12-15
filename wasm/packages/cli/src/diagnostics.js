@@ -25,7 +25,7 @@ const DIAGNOSTIC_DEFINITIONS = Object.freeze({
   PULSE_HOST_EXTENSION_SIGNATURE: entry('compile', { exitCode: 3, remediation: ['Align the declared MVP scalar signature with the exact final Wasm import.'] }),
   PULSE_HOST_EXTENSION_IMPORT: entry('compile', { exitCode: 3, remediation: ['Rebuild with the selected contribution and complete provider baseline; do not alter the policy or artifact.'] }),
   PULSE_HOST_EXTENSION_PLACEMENT: entry('compile', { exitCode: 3, remediation: ['Return terminal handoffs directly. Bind returning effects to a local in the handler or selected Router route. Keep the services separate and ungrouped.'] }),
-  PULSE_HOST_EXTENSION_BINDING: entry('compile', { exitCode: 3, remediation: ['Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning effects.'] }),
+  PULSE_HOST_EXTENSION_BINDING: entry('compile', { exitCode: 3, remediation: ['Configure the literal backend for terminal handoff or fastly.maxDurationMs and a reviewed fastly.bindings.returningSha256 for returning execution.'] }),
 
   PULSE_CALL_SOURCE_ENTRY: entry('compile', { exitCode: 3, remediation: ["Place the call in a named plain handler, a reachable Router handler, or a selected managed operation."] }),
   PULSE_CALL_SOURCE_CONTEXT: entry('compile', { exitCode: 3, remediation: ["Use a simple named context parameter at the selected caller position."] }),
@@ -237,7 +237,7 @@ const DIAGNOSTIC_SUMMARIES = Object.freeze({
   PULSE_HOST_EXTENSION_SIGNATURE: 'A host import has an invalid or mismatched ABI signature.',
   PULSE_HOST_EXTENSION_IMPORT: 'The final Wasm import audit does not match the admitted policy.',
   PULSE_HOST_EXTENSION_PLACEMENT: 'The authored terminal handoff is outside its admitted placement.',
-  PULSE_HOST_EXTENSION_BINDING: 'The authored terminal handoff has no valid static backend binding.',
+  PULSE_HOST_EXTENSION_BINDING: 'The host extension is missing a valid target binding.',
 
   PULSE_CALL_SOURCE_ENTRY: "Computation calls need a selected project HTTP caller.",
   PULSE_CALL_SOURCE_CONTEXT: "The computation caller context parameter is unsupported.",
