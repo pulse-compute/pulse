@@ -626,31 +626,51 @@ of Pulse releases; exact protocol versions determine compatibility.
 | Record | Exact fields |
 | --- | --- |
 | Envelope | `version: pulse.host-extension.v1`, package-prefixed unique `id`, `kind: host-extension`, `mediaType: text/assemblyscript`, `package`, `contractId`, `data` |
-| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `cache-text.v1`), inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
+| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `returning.v1`), returning-only `definition`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
 | Target | Exact `provider`, `target: native`, `targetId` |
 | Function import | `module`, `name`, ordered `parameters`, ordered `results` |
 | Optional provider target `hostExtensions` | `version: pulse.host-extension-admission.v1`, `protocols`, `services` |
 
-For [returning cache admission](../architecture/current-contracts.md#fastly-native-returning-cache-admission),
-`hostExtensions.cacheText.binding(operation, entry)` produces the exact data
-record for a package-owned entry. The declaration source commits the operation,
-ordered inputs and status variants including their fields to its digest. Admission, final audit and
-report replay reconstruct this fixed ABI. The following numbers are i32
-argument counts. Each function returns one i32.
+For [returning effects](../architecture/current-contracts.md#fastly-native-returning-effect-admission),
+use the existing `@pulse-compute/wasm-contracts/provider/toolchain` export.
+The trusted external lowerer supplies the following data to
+`hostExtensions.returning.binding(definition, entry)`. Use its return value
+as the contribution's entire `data` record.
 
-| Operation | Runtime inputs after context | Object status | Required fastly_cache imports |
-| --- | --- | --- | --- |
-| `lookup` | `key` | hit, miss, bypass, error | transaction_lookup (5), get_state (2), get_body (4), transaction_cancel (1), close (1) |
-| `fill` | `key`, `claim`, `text`, `ttlSeconds` | filled, bypass, error | transaction_insert (4) |
-| `cancel` | `key`, `claim` | cancelled, error | transaction_cancel (1) |
+```js
+const definition = {
+  id: 'sensor.v1',
+  operation: 'sample',
+  inputs: [{ name: 'channel', type: 'number' }],
+  variants: [{ status: 'ready', fields: [{ name: 'ok', type: 'boolean' }] }],
+  imports: [{ module: 'sensor', name: 'measure', parameters: ['i64'], results: ['f32'] }]
+};
+const data = hostExtensions.returning.binding(definition, '__sensor_sample');
+```
 
-Use literal resource `cache-text.v1`, empty payload, `variable` placement,
-`object` result and consecutive `package-call-argument` indexes from 1.
-Key and text are strings, TTL is numeric and the claim is a direct property
-of a bound lookup. The lookup owns the cancellation import even without a
-cancel site. Shared imports are emitted once. Neither the provider baseline
-nor a terminal contribution may grant `fastly_cache` imports. Execution is
-unavailable until a provider binding exists.
+The example tests admission with a synthetic ABI. It carries no host
+execution grant. The selected package owns its manifest, declarations,
+import binding, diagnostics and effect ranges. No registry change is needed.
+
+| Definition | Rules |
+| --- | --- |
+| `id`, `operation` | Versioned package service such as `sensor.v1` and its exact operation. One package, contract and service per returning plan. |
+| `inputs` | 1–16 ordered, unique names typed `string`, `number` or `boolean`. An optional paired `from` operation and `field` require a direct reference to a previously bound result with a matching field type. |
+| `variants` | 1–16 distinct status tags with up to 16 additional named scalar fields each. String fields may constrain `values` to 1–32 distinct literals. |
+| `imports` | Ordered ABI declarations. The first uses the entry symbol. Subsequent declarations append an underscore and the import name. |
+
+Use a literal resource equal to `definition.id`, empty payload, `variable`
+placement, `object` result and consecutive `package-call-argument` indexes
+from 1 after the handler context. The package resolves calls by lexical
+symbol and retains authored locations. A field reference establishes lexical
+provenance only. Runtime ownership and consumption require an execution binding.
+
+The generated source digest commits the complete definition. The import policy
+and report retain that definition for source-free validation and comparison.
+Keep values and secrets out of all declaration fields. The preliminary
+`cache-text.v1` service from CACHE-01 is now a package definition ID under
+`returning.v1`. Rebuild experimental fixtures with the new definition. Old
+terminal contributions and reports retain their format.
 
 Records are plain data with no unknown, hidden, symbol, or accessor fields.
 Arrays are dense data arrays. Static identifiers use ASCII letters, digits,

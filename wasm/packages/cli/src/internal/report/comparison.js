@@ -196,7 +196,7 @@ function projector(c, maps, rank) {
     }));
   }
   return (collection, row) => {
-    if (collection === 'hostContributions') return pick(row, ['contributionId', 'package', 'packageVersion', 'contractId', 'protocol', 'operation', 'service', 'implementation', 'target', 'sourceSha256', 'entry', 'policySha256', 'declaredImports']);
+    if (collection === 'hostContributions') return pick(row, ['contributionId', 'package', 'packageVersion', 'contractId', 'protocol', 'operation', 'service', 'implementation', 'target', 'sourceSha256', 'entry', 'policySha256', 'definition', 'declaredImports']);
     if (collection === 'hostUseSites') return { ...pick(row, ['canonicalId', 'source', 'sourceBasis']), contribution: refs([row.contributionId]), consumers: refs(row.entryIds) };
     if (collection === 'hostAudits') return pick(row, ['policyVersion', 'policySha256', 'baselineSha256', 'permittedImports', 'observedImports', 'importCoverage', 'lifecycle', 'runtimeObservationCoverage']);
     const common = pick(row, ['name', 'kind', 'source']);

@@ -2161,6 +2161,9 @@
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },
+        "definition": {
+          "$ref": "#/$defs/ReturningDefinition"
+        },
         "declaredImports": {
           "type": "array",
           "items": {
@@ -2222,6 +2225,126 @@
         "provider",
         "target",
         "targetId"
+      ],
+      "additionalProperties": false
+    },
+    "ReturningDefinition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 1048576,
+          "minLength": 1
+        },
+        "operation": {
+          "type": "string",
+          "maxLength": 1048576,
+          "minLength": 1
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 1048576,
+                "minLength": 1
+              },
+              "type": {
+                "enum": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "from": {
+                "type": "string",
+                "maxLength": 1048576,
+                "minLength": 1
+              },
+              "field": {
+                "type": "string",
+                "maxLength": 1048576,
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100000
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "maxLength": 1048576,
+                "minLength": 1
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 1048576,
+                      "minLength": 1
+                    },
+                    "type": {
+                      "enum": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1048576,
+                        "minLength": 1
+                      },
+                      "maxItems": 100000
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 100000
+              }
+            },
+            "required": [
+              "status",
+              "fields"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100000
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostImport"
+          },
+          "maxItems": 100000
+        }
+      },
+      "required": [
+        "id",
+        "operation",
+        "inputs",
+        "variants",
+        "imports"
       ],
       "additionalProperties": false
     },

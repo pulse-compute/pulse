@@ -423,7 +423,7 @@ The authored terminal handoff has no valid static backend binding.
 
 **Remediation**
 
-1. Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning cache effects.
+1. Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning effects.
 
 <a id="pulse-call-source-entry"></a>
 ### `PULSE_CALL_SOURCE_ENTRY` — Call Source Entry

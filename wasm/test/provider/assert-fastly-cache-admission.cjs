@@ -7,19 +7,20 @@ const contract = require('../../packages/contracts/src/provider/host-extension')
 const fixture = require('../support/cache-text-fixture.cjs')();
 const terminal = require('../support/host-extension-fixture.cjs')();
 const read = `const key = 'px:' + ctx.req.path;
-  const lookup = await transfer(ctx, key);
-  if (lookup.status === 'hit') return ctx.text(lookup.text);`;
+  const found = await lookup(ctx, key);
+  if (found.status === 'hit') return ctx.text(found.text);`;
 const load = read + `
   const text = await ctx.fetch('https://origin.test/data').text();
-  if (lookup.status === 'miss') {
-    const filled = await transfer(ctx, key, lookup.claim, text, 2);
+  if (found.status === 'miss') {
+    const filled = await fill(ctx, key, found.claim, text, 2);
     if (filled.status === 'filled') return ctx.text(text);
   }
   return ctx.text(text);`;
 const reject = (code, fn) => assert.throws(fn, {code:'PULSE_HOST_EXTENSION_' + code});
 
 try {
-  assert.deepEqual(adapter.ADMISSION.services, ['cache-text.v1', 'terminal-request-backend.v1']);
+  require('./assert-fastly-returning-package.cjs')(fixture);
+  assert.deepEqual(adapter.ADMISSION.services, ['returning.v1', 'terminal-request-backend.v1']);
   for (const routed of [false, true]) {
     const { plan, options } = fixture.compile(load, routed);
     const selected = adapter.select(plan, options);
@@ -61,8 +62,8 @@ try {
   }
 
   const cancel = fixture.compile(read + `
-    if (lookup.status === 'miss') {
-      const released = await transfer(ctx, key, lookup.claim);
+    if (found.status === 'miss') {
+      const released = await cancel(ctx, key, found.claim);
       return ctx.text(released.status);
     }
     return ctx.text('bypass');`);
@@ -71,9 +72,9 @@ try {
   assert(!policy.imports.some(i => i.name === 'transaction_insert'));
 
   const repeated = fixture.compile(`if (ctx.req.path === '/a') {
-    const first = await transfer(ctx, 'a'); return ctx.text(first.status);
+    const first = await lookup(ctx, 'a'); return ctx.text(first.status);
   }
-  const second = await transfer(ctx, 'b'); return ctx.text(second.status);`);
+  const second = await lookup(ctx, 'b'); return ctx.text(second.status);`);
   const sites = adapter.select(repeated.plan, repeated.options);
   assert.equal(sites.length, 2);
   assert.equal(adapter.policy(sites, []).contributions.length, 1);
@@ -94,7 +95,7 @@ try {
   assert.deepEqual(unused.inspection.imports, absent.inspection.imports);
   assert(!WebAssembly.Module.imports(new WebAssembly.Module(unused.wasm)).some(i => i.module === 'fastly_cache'));
   assert.equal(unused.manifest.hostExtensions, undefined);
-  assert.equal(contract.CACHE_SERVICE,'cache-text.v1');
+  assert.equal(contract.RETURNING_SERVICE,'returning.v1');
   console.log('ok - CACHE-01 Fastly local binding, Router placement, terminal isolation and unused bytes');
 } finally {
   fixture.close();

@@ -7,7 +7,7 @@ const { CANONICAL_NATIVE_VALUE_TRANSFER_MAX_BYTES } = require('@pulse-compute/wa
 const MAX_BACKEND_BYTES = Math.min(1024, CANONICAL_NATIVE_VALUE_TRANSFER_MAX_BYTES);
 const { STATES } = require('./response-authority.js');
 const ADMISSION = contract.normalizeAdmission({ version: contract.ADMISSION_VERSION,
-  protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE, contract.CACHE_SERVICE] });
+  protocols: [contract.VERSION], services: [contract.TERMINAL_SERVICE, contract.RETURNING_SERVICE] });
 const TARGET = Object.freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native', hostExtensions: ADMISSION });
 function fail(message, operation) { contract.fail('PLACEMENT', message, operation); }
 const matches = contract.matches;
@@ -40,8 +40,8 @@ function selectPlan(plan, options = {}) {
   const target = options.targetDescriptor ? { provider: 'fastly', ...options.targetDescriptor } : TARGET;
   const artifacts = contract.select(used, options.realizationArtifacts || [], target);
   const [artifact] = artifacts;
-  if (artifact.data.service === contract.CACHE_SERVICE) {
-    return require('./cache-placement').select(plan, options, artifacts);
+  if (artifact.data.service === contract.RETURNING_SERVICE) {
+    return require('./returning-placement').select(plan, options, artifacts);
   }
   const reject = message => fail(message, used[0]);
   // Reuse the canonical Router dispatcher and private terminal-route bodies.
@@ -144,8 +144,8 @@ function slotSwitch(selected, slot, cases, fallback) {
 }
 function source(selected) {
   if (!selected.length) return '';
-  if (selected[0].artifact.data.service === contract.CACHE_SERVICE)
-    contract.fail('TARGET', 'Cache text admission is available, but this provider has no returning execution binding.', selected[0].effect);
+  if (selected[0].artifact.data.service === contract.RETURNING_SERVICE)
+    contract.fail('TARGET', 'Returning service admission is available, but this provider has no returning execution binding.', selected[0].effect);
   const contributed = [...new Map(selected.map(item => [item.artifact.id, item.artifact.data.source])).values()].join('\n');
   return `
 ${contributed}
@@ -208,7 +208,7 @@ function __pulse_extension_begin(effectIndex: i32, payload: __PulseFastlyValue):
 // Bodies see parameters and module globals, never the caller's local variables.
 const OWNER = 'host-extension.terminal';
 function hooks(selected) {
-  if (!selected.length || selected[0].artifact.data.service === contract.CACHE_SERVICE) return [];
+  if (!selected.length || selected[0].artifact.data.service === contract.RETURNING_SERVICE) return [];
   const mine = (effect) => `__pulse_extension_slot_of(${effect}) >= 0`;
   // The dispatched slot only; an undispatched terminal effect can never settle.
   const dispatched = (effect) => `__pulse_extension_slot_of(${effect}) == __pulse_extension_slot`;
@@ -248,16 +248,16 @@ function policy(selected, baseline) {
 function evidence(selected, lifecycle, importPolicy) {
   if (!selected.length) return undefined;
   const service = selected[0].artifact.data.service;
-  const cache = service === contract.CACHE_SERVICE;
-  return Object.freeze({ version: cache ? 'pulse.fastly-cache-text-service.v1' : 'pulse.fastly-terminal-service.v1', service,
-    implementation: cache ? contract.cacheText.implementation : require('../provider-contract.js').FASTLY_PROVIDER_DESCRIPTOR.lowering['host.extension'],
+  const returning = service === contract.RETURNING_SERVICE;
+  return Object.freeze({ version: returning ? 'pulse.fastly-returning-service.v1' : 'pulse.fastly-terminal-service.v1', service,
+    implementation: returning ? contract.returning.implementation : require('../provider-contract.js').FASTLY_PROVIDER_DESCRIPTOR.lowering['host.extension'],
     contributions: importPolicy.contributions,
     useSites: selected.map(({artifact,effect,index}) => ({ contributionId: artifact.id, effectId: effect.id, index,
       source: effect.source || null })),
     lifecycle: { executionVersion: lifecycle.plan.executionVersion, httpVersion: lifecycle.plan.httpVersion,
       selectedPoints: lifecycle.plan.sites.map(site => ({ site: site.id, points: site.points.map(point => ({ point: point.point, kind: point.kind, contributions: point.contributions })) })),
       coverage: 'selected-points; normal-return-only after/end/closed; no trap finalizer' },
-    limits: cache ? { outstandingClaims: 1 } : { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
+    limits: returning ? { completionValues: 1 } : { backendBytes: MAX_BACKEND_BYTES, completionValues: 1 },
     accounting: 'not-selected', importPolicy });
 }
 module.exports = { ADMISSION, TARGET, MAX_BACKEND_BYTES, validateBinding, select, matches, source, hooks, policy, evidence };

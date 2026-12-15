@@ -35,9 +35,9 @@ module.exports = function checkCacheReport(template, dir, cli, rehash) {
   const fixture = require('../support/cache-text-fixture.cjs')();
   try {
     const { plan, options } = fixture.compile(`const key = 'PRIVATE_CACHE_KEY' + ctx.req.path;
-      const found = await transfer(ctx,key);
+      const found = await lookup(ctx,key);
       if (found.status === 'miss') {
-        const stored = await transfer(ctx,key,found.claim,'PRIVATE_CACHE_VALUE',2);
+        const stored = await fill(ctx,key,found.claim,'PRIVATE_CACHE_VALUE',2);
         return ctx.text(stored.status);
       }
       return ctx.text(found.status);`);
@@ -63,11 +63,13 @@ module.exports = function checkCacheReport(template, dir, cli, rehash) {
     assert.equal(parseComparison(serializeComparison(compareCapsules(replay,replay))).sections.length,0);
     assert(compareCapsules(template,replay).sections.some(section => section.collection === 'hostContributions'));
     assert.equal(replay.hostContributions.length,2);
-    assert(replay.hostContributions.every(c=>c.service===contract.CACHE_SERVICE));
+    assert(replay.hostContributions.every(c=>c.service===contract.RETURNING_SERVICE && c.definition.id === 'cache-text.v1'));
     assert.equal(replay.hostAudits[0].observedImports.length,6);
     assert(!stored.includes('PRIVATE_CACHE_'));
     for (const edit of [
       row=>row.target.targetId='another-native', row=>row.implementation='fastly.native.terminal-request-backend.v1',
+      row=>row.definition.variants[0].status='changed', row=>row.definition.inputs[0].type='number',
+      row=>row.definition.imports[0].parameters[0]='f32', row=>delete row.definition,
       row=>row.operation='unknown', row=>row.service=contract.TERMINAL_SERVICE,
       row=>row.contractId='wrong.owner', row=>row.sourceSha256='0'.repeat(64)
     ]) {

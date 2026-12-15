@@ -1,0 +1,157 @@
+'use strict';
+
+// The package owns the vocabulary. The carrier enforces a bounded, replayable
+// data contract and reconstructs declarations without executing package code.
+module.exports = function returning({ fail, freeze, hash, identity, compare, record, list, text, signature }) {
+  const service = 'returning.v1';
+  const target = freeze({ provider: 'fastly', target: 'native', targetId: 'fastly-compute-native' });
+  function assertTarget(value) {
+    if (Object.keys(target).some(key => value[key] !== target[key]) || value.automaticFallback === true)
+      fail('TARGET', 'Returning effects require the exact Fastly Native target.');
+  }
+  function identifier(value) {
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(text(value))) fail('INVALID', 'Invalid returning operation identifier.');
+    return value;
+  }
+  function unique(rows, key) {
+    if (new Set(rows.map(key)).size !== rows.length) fail('CONFLICT', 'Duplicate returning definition field.');
+    return rows;
+  }
+  function scalar(type) {
+    if (!['string', 'number', 'boolean'].includes(type)) fail('INVALID', 'Unsupported returning scalar.');
+    return type;
+  }
+  function input(row) {
+    record(row, ['name', 'type', 'from', 'field']);
+    const value = { name: identifier(row.name), type: scalar(row.type) };
+    if (Object.hasOwn(row, 'from') || Object.hasOwn(row, 'field')) {
+      value.from = identifier(row.from);
+      value.field = identifier(row.field);
+    }
+    return value;
+  }
+  function variant(row) {
+    record(row, ['status', 'fields']);
+    const fields = list(row.fields, 16).map(field => {
+      record(field, ['name', 'type', 'values']);
+      const value = { name: identifier(field.name), type: scalar(field.type) };
+      if (value.name === 'status') fail('INVALID', 'The discriminator cannot be redeclared.');
+      if (Object.hasOwn(field, 'values')) {
+        value.values = unique(list(field.values, 32).map(text), v => v);
+        if (!value.values.length || value.type !== 'string') fail('INVALID', 'Expected a nonempty string enumeration.');
+      }
+      return value;
+    });
+    return { status: text(row.status), fields: unique(fields, f => f.name) };
+  }
+  function normalize(def) {
+    record(def, ['id', 'operation', 'inputs', 'variants', 'imports']);
+    if (!/^[a-z][a-z0-9.-]*\.v[1-9][0-9]*$/.test(text(def.id)))
+      fail('PROTOCOL', 'Returning definitions require a versioned package service identifier.');
+    const inputs = unique(list(def.inputs, 16).map(input), i => i.name);
+    const variants = unique(list(def.variants, 16).map(variant), v => v.status);
+    const imports = unique(list(def.imports).map(signature), i => identity([i.module, i.name]));
+    if (!inputs.length || !variants.length || !imports.length) fail('INVALID', 'Incomplete returning operation definition.');
+    for (const item of imports) identifier(item.name);
+    return { id: def.id, operation: identifier(def.operation), inputs, variants, imports };
+  }
+  const symbol = (entry, name, index) => index ? entry + '_' + name : entry;
+  function binding(value, entry) {
+    if (typeof entry !== 'string' || !/^__[A-Za-z][A-Za-z0-9_]{0,127}$/.test(entry) || /^__(?:pulse_|Pulse)/.test(entry))
+      fail('SOURCE', 'Invalid returning declaration entry.');
+    const definition = normalize(value);
+    const declarations = definition.imports.map(({ module, name, parameters, results }, i) => {
+      const args = parameters.map((type, index) => 'a' + index + ': ' + type).join(', ');
+      return `@external("${module}", "${name}") declare function ${symbol(entry, name, i)}(${args}): ${results[0] || 'void'}`;
+    });
+    const source = `// ${service} ${identity(definition)}\n${declarations.join('\n')}\n`;
+    if (new TextEncoder().encode(source).length > 65536 || /\b(?:import|export)\b|\b__(?:pulse_|Pulse)/.test(source))
+      fail('SOURCE', 'Invalid returning declaration source.');
+    return freeze({ service, target, operation: definition.operation, definition, entry, source, sha256: hash(source),
+      imports: definition.imports.slice().sort((a,b) => compare(identity(a), identity(b))) });
+  }
+  function check(row, imports) {
+    assertTarget(row.target);
+    const expected = binding(row.definition, row.entry);
+    if (row.operation !== expected.operation) fail('PROTOCOL', 'Operation differs from its package definition.');
+    if (row.sha256 !== expected.sha256) fail('SOURCE', 'Returning declaration digest does not match its operation.');
+    if (imports && identity(imports) !== identity(expected.imports))
+      fail('SIGNATURE', 'Returning operation requires its exact ABI declarations.');
+    return expected.definition;
+  }
+  function checkSet(rows) {
+    const symbols = new Set();
+    for (const row of rows) {
+      if (row.definition.id !== rows[0].definition.id) fail('CONFLICT', 'Cannot mix returning services.');
+      for (const [index, item] of row.definition.imports.entries()) {
+        const name = symbol(row.entry, item.name, index);
+        if (symbols.has(name)) fail('CONFLICT', 'Returning declarations have overlapping source symbols.');
+        symbols.add(name);
+      }
+      for (const input of row.definition.inputs) if (input.from) {
+        const producer = rows.find(r => r.operation === input.from);
+        if (!producer || producer === row || !producer.definition.variants.some(v =>
+          v.fields.some(f => f.name === input.field && f.type === input.type)))
+          fail('PLACEMENT', 'Returning input requires a matching producer field.');
+      }
+    }
+  }
+  function checkPackageEffects(effects, artifacts) {
+    for (const artifact of artifacts) {
+      if (artifact.kind !== 'host-extension' || artifact.data.service !== service) continue;
+      const { operation, definition } = artifact.data;
+      const inputs = definition.inputs.map(({ name }, i) => ({
+        name, argumentIndex: i + 1, source: 'package-call-argument'
+      }));
+      for (const e of effects) {
+        if (e.kind !== 'host.extension' || e.package !== artifact.package || e.contractId !== artifact.contractId
+          || e.operation !== operation) continue;
+        if (e.providerKind !== 'host-extension' || e.capability !== 'host.extension'
+          || identity(e.providerRequirements) !== identity(['host.extension'])
+          || e.result !== 'object' || e.placement !== 'variable' || identity(e.runtimeInputs) !== identity(inputs)
+          || identity(e.resource) !== identity({ kind: 'literal', value: definition.id }) || identity(e.payload) !== '{}')
+          fail('PLACEMENT', 'Returning package effects require the declared runtime arguments and a bound object result.');
+      }
+    }
+  }
+  // The compiler has replaced argument indices by ordered expressions here.
+  // Check both the static resource and the exact runtime channel.
+  function checkEffect(effect, definition) {
+    const reject = () => fail('PLACEMENT', 'Returning calls require ordered runtime inputs and an ungrouped local object result.', effect);
+    const result = effect.result;
+    if (effect.kind !== 'host.extension' || effect.providerKind !== 'host-extension'
+      || effect.capability !== 'host.extension' || effect.grouped !== false || effect.groupIndex != null
+      || effect.declaredResult !== 'object' || effect.decoder != null || result?.mode !== 'bind'
+      || typeof result.localId !== 'string' || !result.localId || typeof result.localName !== 'string' || !result.localName
+      || !['unknown', 'object'].includes(result.valueKind) || result.decoder != null
+      || effect.operation !== definition.operation
+      || identity(effect.resource) !== identity({ kind: 'literal', value: definition.id })
+      || !Array.isArray(effect.inputs) || effect.inputs.length !== 3) reject();
+    function fields(index, name, keys) {
+      const input = effect.inputs[index];
+      const entries = input?.value?.entries;
+      if (input?.name !== name || input.value?.kind !== 'object' || !Array.isArray(entries)
+        || entries.length !== keys.length) reject();
+      return keys.map((key, i) => {
+        const field = entries[i];
+        if (field?.kind !== 'property' || field.key?.kind !== 'literal' || field.key.value !== key || !field.value) reject();
+        return field.value;
+      });
+    }
+    const [kind, value] = fields(0, 'resource', ['kind', 'value']);
+    if (kind.kind !== 'literal' || kind.value !== 'literal' || value.kind !== 'literal' || value.value !== definition.id) reject();
+    fields(1, 'payload', []);
+    const args = fields(2, 'invocation', definition.inputs.map(i => i.name));
+    const references = [];
+    for (const [i, { type, from, field }] of definition.inputs.entries()) {
+      const arg = args[i];
+      if (from) {
+        if (arg.kind !== 'property' || arg.property !== field || arg.object?.kind !== 'local') reject();
+        references.push({ operation: from, localId: arg.object.id });
+      } else if (!arg.kind || arg.valueKind !== type || (arg.kind === 'literal' && typeof arg.value !== type)) reject();
+    }
+    return references;
+  }
+  return freeze({ service, target, binding, check, checkSet, checkPackageEffects, assertTarget, checkEffect,
+    implementation: 'fastly.native.returning.v1' });
+};
