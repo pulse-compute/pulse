@@ -25,7 +25,7 @@ const DIAGNOSTIC_DEFINITIONS = Object.freeze({
   PULSE_HOST_EXTENSION_SIGNATURE: entry('compile', { exitCode: 3, remediation: ['Align the declared MVP scalar signature with the exact final Wasm import.'] }),
   PULSE_HOST_EXTENSION_IMPORT: entry('compile', { exitCode: 3, remediation: ['Rebuild with the selected contribution and complete provider baseline; do not alter the policy or artifact.'] }),
   PULSE_HOST_EXTENSION_PLACEMENT: entry('compile', { exitCode: 3, remediation: ['Return terminal handoffs directly. Bind returning effects to a local in the handler or selected Router route. Keep the services separate and ungrouped.'] }),
-  PULSE_HOST_EXTENSION_BINDING: entry('compile', { exitCode: 3, remediation: ['Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning cache effects.'] }),
+  PULSE_HOST_EXTENSION_BINDING: entry('compile', { exitCode: 3, remediation: ['Configure the literal backend for terminal handoff or fastly.maxDurationMs for returning effects.'] }),
 
   PULSE_CALL_SOURCE_ENTRY: entry('compile', { exitCode: 3, remediation: ["Place the call in a named plain handler, a reachable Router handler, or a selected managed operation."] }),
   PULSE_CALL_SOURCE_CONTEXT: entry('compile', { exitCode: 3, remediation: ["Use a simple named context parameter at the selected caller position."] }),

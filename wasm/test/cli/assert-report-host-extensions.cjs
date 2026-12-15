@@ -35,7 +35,7 @@ const author = op => `import { ${op} } from '@pulse-compute/grip/experimental';\
 function rehash(c) {
   const a = c.hostAudits[0];
   const contributions = c.hostContributions.map(r => ({ id:r.contributionId, package:r.package, contractId:r.contractId, version:r.protocol,
-    operation:r.operation, target:r.target, service:r.service, entry:r.entry, sha256:r.sourceSha256 })).sort((a,b)=>a.id.localeCompare(b.id));
+    operation:r.operation, target:r.target, service:r.service, entry:r.entry, sha256:r.sourceSha256, ...(r.definition ? {definition:r.definition} : {}) })).sort((a,b)=>a.id.localeCompare(b.id));
   const imports = [...new Map(c.hostContributions.flatMap(r=>r.declaredImports).map(i=>[json(i),i])).values()].sort((a,b)=>json(a)<json(b)?-1:1);
   a.policySha256 = sha256(json({ version:a.policyVersion, baselineSha256:a.baselineSha256, contributions, imports }));
   c.hostContributions.forEach(r=>r.policySha256=a.policySha256);

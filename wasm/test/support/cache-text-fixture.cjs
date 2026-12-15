@@ -1,52 +1,45 @@
 'use strict';
 
-// Test-only trusted package. Reuse the external-package harness and compile
-// real call arguments through the normal package operation seam.
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const contract = require('../../packages/contracts/src/provider/host-extension');
 const compiler = require('../../packages/compiler/src/canonical-project-compiler');
 const { buildCanonicalNativePlan } = require('../../packages/compiler/src/canonical-native-plan');
 
-module.exports = function cacheFixture() {
-  const f = require('./host-extension-fixture.cjs')({ name: '@outside/cache-fixture' });
-  const { binding, operations } = contract.cacheText;
-  const artifacts = Object.keys(operations).map(operation => ({
-    id: f.name + ':' + operation, package: f.name, contractId: f.contractId,
-    version: contract.VERSION, kind: 'host-extension', mediaType: 'text/assemblyscript',
-    data: binding(operation, '__fixture_' + operation)
-  }));
-  f.write('contributions.json', artifacts);
-  f.write('builder.cjs', `exports.build = ({ typescript: ts, sourceFile: source }) => {
-    const effects = [], artifacts = require('./contributions.json');
-    const inputs = ${JSON.stringify(Object.values(operations).map(op => op.inputs))};
-    function visit(node) {
-      if (ts.isCallExpression(node) && node.expression.getText(source) === 'transfer') {
-        const index = node.arguments.length === 2 ? 0 : node.arguments.length === 5 ? 1 : 2;
-        const a = artifacts[index], offset = node.getStart(source), pos = source.getLineAndCharacterOfPosition(offset);
-        effects.push({ version:'pulse.canonical-package-effect.v1', package:a.package, contractId:a.contractId,
-          import:a.package, kind:'host.extension', providerKind:'host-extension', operation:a.data.operation,
-          capability:'host.extension', providerRequirements:['host.extension'], result:'object', placement:'variable',
-          loc:{file:source.fileName,start:{line:pos.line+1,column:pos.character+1,offset}}, range:{start:offset,end:node.getEnd()}, resource:{kind:'literal',value:a.data.service},payload:{},
-          runtimeInputs:inputs[index].map((name,i)=>({name,argumentIndex:i+1,source:'package-call-argument'})) });
-      }
-      ts.forEachChild(node,visit);
-    }
-    visit(source);
-    return {artifact:{version:'fixture.v1',status:'ok',contractId:artifacts[0].contractId,package:artifacts[0].package},
-      canonicalEffects:effects, realizationArtifacts:artifacts, diagnostics:[],hasErrors:false};
-  };`);
-  function compile(body, router = false) {
+module.exports = function cacheFixture(alternate) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-returning-'));
+  const dir = path.resolve(__dirname, '../fixtures/returning-cache');
+  const name = alternate?.name || require(dir + '/package.json').name;
+  const pkg = path.join(root, 'node_modules', name);
+  fs.cpSync(dir, pkg, { recursive: true });
+  if (alternate) {
+    const symbols = Object.keys(alternate.definitions);
+    const write = (file, value) => fs.writeFileSync(path.join(pkg,file),value);
+    const product = require(dir + '/pulse.package.json');
+    write('package.json',JSON.stringify({ ...require(dir + '/package.json'),name }));
+    write('pulse.package.json',JSON.stringify({ ...product,npmPackage:name,contractId:'outside.sensor',ownership:{...product.ownership,profileFragment:'sensor'},
+      authoring:{namespace:'sensor',import:name,symbols},targets:{...product.targets,
+        native:{...product.targets.native,lowerableSubpath:name}} }));
+    write('definitions.cjs','module.exports = ' + JSON.stringify(alternate.definitions));
+    write('index.js','export function sample() { throw Error("unavailable"); }');
+    write('index.d.ts','export function sample(ctx: object, channel: number): Promise<{status:"ready", ok:boolean}>;');
+  }
+  fs.mkdirSync(path.join(root, 'node_modules/@pulse-compute'), { recursive: true });
+  fs.symlinkSync(path.resolve(__dirname,'../../packages/contracts'), path.join(root,'node_modules/@pulse-compute/wasm-contracts'), 'junction');
+  const builder = require(path.join(pkg, 'builder.cjs'));
+  const artifacts = Object.keys(require(path.join(pkg, 'definitions.cjs'))).map(builder.contribution);
+  function compile(body, router = false, imports = 'lookup, fill, cancel') {
     const app = router
       ? `import { Router } from '@pulse-compute/runtime'; const app = new Router();
          app.get('/health',async ctx=>ctx.text('ok'));
          app.get('/page',async ctx=>{ ${body} }); export default app;`
       : `export default async function handler(ctx) { ${body} }`;
-    const file = path.join(f.root, 'app.ts');
-    require('node:fs').writeFileSync(file, `import { transfer } from '${f.name}';\n${app}`);
-    const compiled = compiler.compileCanonicalProject(file, { rootDir: f.root, workspaceRoot: path.resolve(__dirname,'../../..'),
-      packageDirs: [f.pkg], strict: false });
+    const file = path.join(root, 'app.ts');
+    fs.writeFileSync(file, `import { ${imports} } from '${name}';\n${app}`);
+    const compiled = compiler.compileCanonicalProject(file, { rootDir: root, workspaceRoot: path.resolve(__dirname,'../../..'),
+      packageDirs: [pkg], strict: true });
     return { plan: buildCanonicalNativePlan(compiled), options: { maxDurationMs: 1000,
       realizationArtifacts: compiler.packageRealizationArtifactsForCompiled(compiled) } };
   }
-  return { compile, artifacts, name: f.name, close: f.close };
+  return { root, pkg, builder, compile, artifacts, name, close: () => fs.rmSync(root,{recursive:true,force:true}) };
 };

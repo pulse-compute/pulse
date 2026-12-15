@@ -2518,9 +2518,9 @@ selection, and `pulse.host-extension-import-policy.v1` import audit. The existin
 provider toolchain subpath exposes this owner as `hostExtensions`; a target may
 advertise `pulse.host-extension-admission.v1` with exact protocols and services.
 The generic `host.extension` provider requirement is transport vocabulary, not
-permission to invoke arbitrary host imports. Fastly Native advertises `terminal-request-backend.v1` and admits
-`cache-text.v1` for build-time validation. Node and JavaScript targets advertise
-neither service. Cache execution remains unavailable.
+permission to invoke arbitrary host imports. Fastly Native advertises
+`terminal-request-backend.v1` and admits `returning.v1` for build-time validation.
+Node and JavaScript targets advertise neither service.
 
 Admission uses reachable trusted package discovery without package-name tables,
 registration, or npm-version equality. Each used owned operation selects exactly
@@ -3134,23 +3134,24 @@ Guest linking retains its independent final optimizer, retention and merging
 posture; bounded and shrink0 primary compilation both use `native-default`
 link posture. This does not change the guest prebuilt recipe.
 
-### Fastly Native returning cache admission
+### Fastly Native returning effect admission
 
-The `cache-text.v1` service defines three returning package operations on
-`fastly-compute-native`. Only a direct, ungrouped local binding in a plain
-handler or Router route is admissible. A lookup may precede an ordinary
-awaited fetch. A fill or cancellation references the lookup local's claim
-in the same scope. The existing `fastly.maxDurationMs` must be explicit.
-The provider checks the effect, its statement, local and single-effect
-continuation together. The policy deduplicates repeated use sites and
-forbids mixing services or cache owners. No HTTP authority token or terminal
-hook is attached to a returning effect.
+`returning.v1` describes how an external package binds a tagged object to an
+awaited local. The package owns its versioned domain identifier, operations,
+ordered inputs, result fields, import signatures and authoring API. The
+shared contract validates their structure and identity. Fastly Native checks
+that the effect, statement, local and single-effect continuation agree in a
+plain HTTP handler or ordinary Router route. A referenced result field must
+come from the declared producer in the same lexical path, even across an
+ordinary fetch. The existing `fastly.maxDurationMs` must be explicit.
 
-This is an admission and audit contract only. There is no application cache
-package or execution binding in this revision. Native source generation
-rejects selected cache effects with `PULSE_HOST_EXTENSION_TARGET`. No
-JavaScript fallback, cache imports in unused builds or release support
-change accompanies admission. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
+One plan selects one service and one returning owner. No groups, terminal
+handoff, response authority hooks or automatic target changes are allowed
+in a returning plan. Unused declarations grant no imports. The provider
+still rejects returning source generation with `PULSE_HOST_EXTENSION_TARGET`.
+The current contract covers admission and audit only. A future execution
+binding must independently authorize host operations and manage resource
+lifetimes. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service
 

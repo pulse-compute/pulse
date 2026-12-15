@@ -108,20 +108,25 @@ assert.equal(normalizePackageBuilderResult(result,authority).contributions.reali
 // CACHE-01: the operation defines the entire ABI even if an attacker
 // recomputes the outer import policy digest after changing its contents.
 {
-  const cache = contract.cacheText;
+  const cache = contract.returning;
+  const definitions = require(installed ? './definitions.cjs' : '../fixtures/returning-cache/definitions.cjs');
   const make = operation => ({
-    ...artifact, id: authority.npmPackage + ':' + operation, data: cache.binding(operation, '__cache_' + operation)
+    ...artifact, id: authority.npmPackage + ':' + operation, data: cache.binding(definitions[operation], '__cache_' + operation)
   });
   const lookup = make('lookup'), fill = make('fill'), cancel = make('cancel');
   const all = [lookup, fill, cancel];
   const cacheTarget = { ...normalizedTarget, ...cache.target, hostExtensions: {
-    ...target.hostExtensions, services: [contract.TERMINAL_SERVICE, contract.CACHE_SERVICE]
+    ...target.hostExtensions, services: [contract.TERMINAL_SERVICE, contract.RETURNING_SERVICE]
   }};
   assert.deepEqual(normalizeProviderTargetDescriptor(cacheTarget).hostExtensions.services,
-    ['cache-text.v1', 'terminal-request-backend.v1']);
+    ['returning.v1', 'terminal-request-backend.v1']);
   reject('TARGET', () => normalizeProviderTargetDescriptor({ ...cacheTarget, provider: 'node' }));
   reject('TARGET', () => normalizeProviderTargetDescriptor({ ...cacheTarget, targetId: 'alternate' }));
   const cachePolicy = contract.composeImportPolicy(baseline, all);
+  const invalidPolicy = clone(cachePolicy);
+  Object.defineProperty(invalidPolicy.contributions[0].definition.inputs[0], 'type',
+    {get(){ throw Error('nested accessor executed'); }});
+  reject('INVALID', () => contract.validateImportPolicy(invalidPolicy));
   const functions = { transaction_lookup: 5, get_state: 2, get_body: 4, transaction_cancel: 1, close: 1, transaction_insert: 4 };
   const rows = Object.entries(functions).map(([name,n]) => ({
     module:'fastly_cache', name, parameters:Array(n).fill(127), results:[127]
@@ -141,18 +146,27 @@ assert.equal(normalizePackageBuilderResult(result,authority).contributions.reali
   bad('PROTOCOL', a => a.data.operation = 'toString');
   bad('SOURCE', a => { a.data.source += ' '; a.data.sha256 = hash(a.data.source); });
   for (const field of ['claim', 'text']) bad('SOURCE', a => {
-    a.data.source = a.data.source.replace('"' + field + '":"string"', '"' + field + '":"number"');
+    a.data.source = a.data.source.replace('"name":"' + field + '"', '"name":"forged"');
     a.data.sha256 = hash(a.data.source);
   });
   bad('SIGNATURE', a => a.data.imports.pop());
   bad('SIGNATURE', a => a.data.imports[0].parameters[0] = 'f32');
   bad('OWNER', a => a.contractId = 'wrong');
-  bad('IMPORT', a => a.data.service = contract.TERMINAL_SERVICE);
+  bad('PROTOCOL', a => a.data.service = contract.TERMINAL_SERVICE);
+  bad('IMPORT', a => { delete a.data.definition; a.data.service = contract.TERMINAL_SERVICE; });
+  bad('CONFLICT', a => a.data.definition.inputs.push({name:'key',type:'string'}));
+  bad('CONFLICT', a => a.data.definition.variants.push(a.data.definition.variants[0]));
+  bad('INVALID', a => a.data.definition.variants[0].fields[0].name = 'status');
+  bad('INVALID', a => Object.defineProperty(a.data.definition.inputs[0],'type',{get(){throw Error('accessor ran');}}));
+  bad('SOURCE', a => a.data.definition.variants[0].fields[0].type = 'number');
+  bad('INVALID', a => a.data.definition.imports[0].name = 'line()');
+  bad('INVALID', a => delete a.data.definition);
+  bad('PROTOCOL', a => a.data.definition.id = 'unversioned');
   reject('IMPORT', () => contract.composeImportPolicy([{module:'fastly_cache',name:'close',kind:'function'}], []));
   reject('CONFLICT', () => contract.composeImportPolicy([], [artifact, lookup]));
   reject('PLACEMENT', () => contract.composeImportPolicy([], [fill]));
   reject('CONFLICT', () => contract.composeImportPolicy([], [lookup,
-    {...fill, data:cache.binding('fill',lookup.data.entry+'_close')}]));
+    {...fill, data:cache.binding(definitions.fill,lookup.data.entry+'_close')}]));
   reject('OWNER', () => contract.composeImportPolicy([], [lookup, {...fill,contractId:'other'}]));
   reject('SIGNATURE', () => contract.auditWasm(wasm(rows.slice(1)), cachePolicy));
   reject('SIGNATURE', () => contract.auditWasm(wasm([...rows.slice(1),{...rows[0],results:[126]}]),cachePolicy));
@@ -163,7 +177,7 @@ assert.equal(normalizePackageBuilderResult(result,authority).contributions.reali
     ['SIGNATURE', p => p.imports[0].parameters[0]='f32'],
     ['SOURCE', p => p.contributions[0].sha256='f'.repeat(64)],
     ['TARGET', p => p.contributions[0].target.provider='node'],
-    ['CONFLICT', p => p.contributions[0].service=contract.TERMINAL_SERVICE],
+    ['PROTOCOL', p => p.contributions[0].service=contract.TERMINAL_SERVICE],
     ['PROTOCOL', p => p.contributions[0].operation='other']
   ]) {
     const p = clone(cachePolicy); edit(p);
@@ -176,14 +190,23 @@ assert.equal(normalizePackageBuilderResult(result,authority).contributions.reali
   const effect = { version:'pulse.canonical-package-effect.v1', package:lookup.package, contractId:lookup.contractId,
     import:lookup.package, kind:'host.extension', providerKind:'host-extension', capability:'host.extension',
     operation:'lookup', result:'object', placement:'variable', providerRequirements:['host.extension'], range:{start:1,end:2}, payload:{},
-    resource:{kind:'literal',value:cache.service},runtimeInputs:[{name:'key',argumentIndex:1,source:'package-call-argument'}] };
+    resource:{kind:'literal',value:definitions.lookup.id},runtimeInputs:[{name:'key',argumentIndex:1,source:'package-call-argument'}] };
   const builder = row => normalizePackageBuilderResult({ ...result, canonicalEffects:[row], realizationArtifacts:[lookup] }, authority);
   builder(effect);
   for (const edit of [e=>e.runtimeInputs[0].argumentIndex=0, e=>e.runtimeInputs[0].name='secret',
     e=>e.payload.private=true,e=>e.result='host-terminal',e=>e.placement='return']) {
     const changed=clone(effect); edit(changed); reject('PLACEMENT', () => builder(changed));
   }
-  console.log('ok - CACHE-01 returning contract, runtime inputs and exact final Wasm audit');
+  // Unrelated service, different operation, types and ABI. No registration.
+  const other = { ...lookup, id: lookup.package + ':sample', data: cache.binding({
+    id: 'sensor.v1', operation: 'sample', inputs: [{name:'channel',type:'number'}],
+    variants: [{status:'ready',fields:[{name:'ok',type:'boolean'}]}],
+    imports: [{module:'sensor',name:'measure',parameters:['i64'],results:['f32']}]
+  }, '__sensor') };
+  const otherPolicy = contract.composeImportPolicy([], [other]);
+  contract.auditWasm(wasm([{module:'sensor',name:'measure',parameters:[126],results:[125]}]),otherPolicy);
+  reject('CONFLICT', () => contract.composeImportPolicy([], [lookup,other]));
+  console.log('ok - CACHE-02A external returning contract, runtime inputs and exact final Wasm audit');
 }
 const forged=clone(result);forged.realizationArtifacts[0].contractId='forged';
 reject('OWNER',()=>normalizePackageBuilderResult(forged,authority));

@@ -9,8 +9,9 @@ const complete = count => ({ status: 'complete', observed: count, expected: coun
 const unknown = () => ({ status: 'unavailable', observed: 0, expected: null, reason: 'not-recorded' });
 const sort = rows => rows.sort((a, b) => json(a) < json(b) ? -1 : json(a) > json(b) ? 1 : 0);
 const key = row => json([row.module, row.name]);
+const definition = row => Object.hasOwn(row, 'definition') ? { definition: row.definition } : {};
 const descriptor = row => ({ id: row.contributionId, package: row.package, contractId: row.contractId,
-  version: row.protocol, operation: row.operation, target: row.target, service: row.service, entry: row.entry, sha256: row.sourceSha256 });
+  version: row.protocol, operation: row.operation, target: row.target, service: row.service, entry: row.entry, sha256: row.sourceSha256, ...definition(row) });
 function capture(input, artifacts, artifact, bytes) {
   const data = copyData(input);
   if (data.finalWasmSha256 !== artifact.sha256 || sha256(bytes) !== artifact.sha256) fail('REPORT_HOST_IDENTITY');
@@ -22,10 +23,10 @@ function capture(input, artifacts, artifact, bytes) {
     if (candidates.length !== 1) fail('REPORT_HOST_IDENTITY');
     const a = contract.normalizeContribution(candidates[0]);
     const actual = { id: a.id, package: a.package, contractId: a.contractId, version: a.version,
-      operation: a.data.operation, target: a.data.target, service: a.data.service, entry: a.data.entry, sha256: a.data.sha256 };
+      operation: a.data.operation, target: a.data.target, service: a.data.service, entry: a.data.entry, sha256: a.data.sha256, ...definition(a.data) };
     if (json(actual) !== json(row) || data.service !== row.service
-      || (row.service === contract.CACHE_SERVICE && (data.version !== 'pulse.fastly-cache-text-service.v1'
-        || data.implementation !== contract.cacheText.implementation))) fail('REPORT_HOST_IDENTITY');
+      || (row.service === contract.RETURNING_SERVICE && (data.version !== 'pulse.fastly-returning-service.v1'
+        || data.implementation !== contract.returning.implementation))) fail('REPORT_HOST_IDENTITY');
     return { ...row, declaredImports: a.data.imports };
   });
   const scalar = { 127: 'i32', 126: 'i64', 125: 'f32', 124: 'f64' };
@@ -51,7 +52,7 @@ function addInventory(capsule, prepared, evidenceIds, source) {
     packageVersion: packageVersion(row.package),
     protocol: row.version, operation: row.operation, service: row.service, implementation: data.implementation,
     target: row.target, sourceSha256: row.sha256, entry: row.entry, policySha256: data.importPolicy.sha256,
-    declaredImports: row.declaredImports, artifactId, evidenceIds
+    ...definition(row), declaredImports: row.declaredImports, artifactId, evidenceIds
   });
   if (data.useSites.length !== used.length) fail('REPORT_HOST_IDENTITY');
   const seen = new Set();
@@ -62,8 +63,8 @@ function addInventory(capsule, prepared, evidenceIds, source) {
       || effect.operation !== contribution.operation) fail('REPORT_HOST_IDENTITY');
     if (seen.has(effect.id) || effects[site.index] !== effect) fail('REPORT_HOST_IDENTITY');
     seen.add(effect.id);
-    if (contribution.service === contract.CACHE_SERVICE) {
-      try { contract.cacheText.checkEffect(effect); }
+    if (contribution.service === contract.RETURNING_SERVICE) {
+      try { contract.returning.checkEffect(effect, contribution.definition); }
       catch { fail('REPORT_HOST_IDENTITY'); }
     }
     const owner = capsule.entries.find(row => row.canonicalId === (effect.applicationEntryStableId || effect.routerEntryStableId || 'default'));
@@ -111,9 +112,9 @@ function check(c, maps, { ensure, coverage, same, stableReportId: id }) {
         && row.target.provider === c.context.host && row.target.target === c.context.target
         && row.evidenceIds.length > 0 && row.declaredImports.length > 0
         && c.hostUseSites.some(site => site.contributionId === row.id), 'REPORT_HOST_IDENTITY');
-      if (row.service === contract.CACHE_SERVICE) {
-        ensure(row.implementation === contract.cacheText.implementation, 'REPORT_HOST_IDENTITY');
-        try { contract.cacheText.check(descriptor(row), row.declaredImports); }
+      if (row.service === contract.RETURNING_SERVICE) {
+        ensure(row.implementation === contract.returning.implementation, 'REPORT_HOST_IDENTITY');
+        try { contract.returning.check(descriptor(row), row.declaredImports); }
         catch { fail('REPORT_HOST_IDENTITY'); }
       }
       const unique = new Set();
@@ -122,7 +123,7 @@ function check(c, maps, { ensure, coverage, same, stableReportId: id }) {
         ensure(!declarations.has(key(imported)) || same(declarations.get(key(imported)), imported), 'REPORT_HOST_IMPORT');
         declarations.set(key(imported), imported);
         const observed = audit.observedImports.filter(i => key(i) === key(imported));
-        ensure(observed.length > 0 && (row.service !== contract.CACHE_SERVICE || observed.length === 1)
+        ensure(observed.length > 0 && (row.service !== contract.RETURNING_SERVICE || observed.length === 1)
           && observed.every(i => i.kind === 'function'
           && same(i.parameters, imported.parameters) && same(i.results, imported.results)), 'REPORT_HOST_IMPORT');
       }
