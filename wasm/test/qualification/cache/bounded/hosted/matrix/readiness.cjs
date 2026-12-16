@@ -45,6 +45,7 @@ async function ready(state,save,config,budget) {
       n=accepted(batch)?n+1:0;
       if (!n) await sleep(3000);
     }
+    assert.equal(n,2,'Application readiness incomplete');
   }
   check(rows);
 }

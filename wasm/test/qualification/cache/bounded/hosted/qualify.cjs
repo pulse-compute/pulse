@@ -31,7 +31,7 @@ function deployments(state,config,budget,phase) {
   return result;
 }
 
-async function hosted(config,state,tests,save,validate,interval=1100) {
+async function waitForHelpers(config,state) {
   for (let i=0;;i++) {
     assert(i<30,'Propagation timeout');
     try {
@@ -40,6 +40,8 @@ async function hosted(config,state,tests,save,validate,interval=1100) {
     } catch { /* No measured request is retried. */ }
     await sleep(3000);
   }
+}
+async function hosted(config,state,tests,save,validate,interval=1100) {
   let failures = 0;
   for (const t of tests) {
     const start = Date.now();
@@ -137,6 +139,9 @@ async function main(mode,bundle,output,isolate=false) {
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
         if (suite.checkSwitch && budget===1000) await sleep(60000);
+        // The driver itself needs propagation before it can measure any
+        // application readiness. Keep transport checks out of scored bursts.
+        await waitForHelpers(config,state());
         if (suite.readiness) await suite.readiness.ready(state(),rows=>save('readiness-'+budget,rows),config,budget);
         if (suite.checkSwitch && budget===1000) {
           switchRows=[];
