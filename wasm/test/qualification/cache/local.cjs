@@ -166,4 +166,4 @@ async function local(out,privateValues) {
     results.push(await exercise(id,path.join(out,id+'.wasm'),launcher,privateValues));
   return results;
 }
-module.exports = {local,access,initial,content};
+module.exports = {local,access,initial,content,exercise};

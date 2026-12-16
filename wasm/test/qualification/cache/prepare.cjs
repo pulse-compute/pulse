@@ -12,25 +12,33 @@ const {verifyClosure} = require('../../release/assert-request-deadline-packages.
 const {createReadOnlyRegistry,catalogFromTarballs} = require('../../release/read-only-npm-registry.cjs');
 const root = path.resolve(__dirname,'../../../..');
 
-async function install(terminal, output, consumer) {
+function stageSimple(source, dir) {
+  const simple = path.join(dir,'simple');
+  require('./simple.cjs')(source,simple);
+  return [source,simple];
+}
+
+async function install(terminal, output, consumer, {
+  timeout = 300000, stage = stageSimple, files = ['worker.cjs','routes.cjs','local.cjs','cleanup.cjs']
+} = {}) {
   const pack = path.join(terminal,'packages');
   const manifest = require(path.join(pack,'pulse-release-manifest.json'));
   const deps = Object.fromEntries(manifest.packages.map(p=>[p.name,p.version]));
   const registry = createReadOnlyRegistry(catalogFromTarballs(manifest.packages.map(p=>path.join(pack,p.tarball))));
   const env = {...process.env, npm_config_ignore_scripts:'true'};
   for (const key of ['NODE_PATH','NODE_OPTIONS','npm_config_registry','NPM_CONFIG_REGISTRY']) delete env[key];
-  const run = (command,args,cwd=consumer) => exec(command,args,{cwd,env,timeout:300000,maxBuffer:16*1024*1024});
+  const run = (command,args,cwd=consumer) => exec(command,args,{cwd,env,timeout,maxBuffer:16*1024*1024});
   const fixture = path.resolve(__dirname,'../../fixtures/returning-cache');
-  const simple = path.join(consumer,'simple');
-  require('./simple.cjs')(fixture,simple);
+  const staging = path.join(consumer,'fixtures');
+  fs.mkdirSync(staging);
   const fixtures = [];
-  for (const dir of [fixture,simple]) {
+  for (const dir of stage(fixture,staging)) {
     const [pkg] = JSON.parse((await run('npm',['pack','--json','--ignore-scripts','--pack-destination',output],dir)).stdout);
     const file = path.join(output,pkg.filename);
     deps[pkg.name] = 'file:'+file;
     fixtures.push({name:pkg.name,version:pkg.version,file:pkg.filename,sha256:hash(fs.readFileSync(file))});
   }
-  fs.rmSync(simple,{recursive:true});
+  fs.rmSync(staging,{recursive:true});
   fs.writeFileSync(path.join(consumer,'package.json'),JSON.stringify({private:true,dependencies:deps}));
   await new Promise(resolve=>registry.server.listen(0,'127.0.0.1',resolve));
   try {
@@ -60,8 +68,8 @@ replace-registry-host=never
     }
   };
   verify();
-  for (const file of ['worker.cjs','routes.cjs','local.cjs','cleanup.cjs'])
-    fs.copyFileSync(path.join(__dirname,file),path.join(consumer,file));
+  for (const file of ['signatures.cjs', ...files])
+    fs.copyFileSync(path.join(__dirname,file),path.join(consumer,path.basename(file)));
   const {stdout} = await run(process.execPath,['--experimental-wasm-type-reflection','worker.cjs',output]);
   verify();
   return {fixtures,...JSON.parse(stdout)};
@@ -93,3 +101,4 @@ async function main(output) {
   console.log(JSON.stringify({status:'passed',sha256}));
 }
 if (require.main===module) main(process.argv[2]).catch(e=>{console.error(e.message); process.exitCode=1;});
+module.exports = {install};

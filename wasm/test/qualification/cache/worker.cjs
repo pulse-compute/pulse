@@ -22,50 +22,13 @@ const artifacts = [], evidence = [], traces = {};
 const output = file => path.join(out,file);
 const read = file => fs.readFileSync(output(file));
 const ordinary = "export default async function handler(ctx){return ctx.text('ordinary response');}";
-const order = rows => rows.toSorted((a,b)=>(a.module+'.'+a.name).localeCompare(b.module+'.'+b.name));
+const {signatures, order} = require('./signatures.cjs');
 function pulse(...args) {
   const r = spawnSync(process.execPath,[cli+'/bin/pulse.js',...args,'--json'],
     {encoding:'utf8',timeout:90000,maxBuffer:16*1024*1024});
   assert.equal(r.status,0,args[0]+' failed: '+r.stderr);
   evidence.push(r.stdout,r.stderr);
   return r.stdout;
-}
-
-// Independent final-binary oracle via pinned Node's Wasm type reflection.
-// Exact module, field, multiplicity, parameter types and result for each import.
-function signatures(id,wasm) {
-  const actual = order(WebAssembly.Module.imports(new WebAssembly.Module(wasm))
-    .map(({module,name,kind,type})=>({module,name,kind,...type})));
-  const expected = [];
-  function add(module,fields) {
-    for (const [name,arity] of Object.entries(fields)) expected.push({module,name,kind:'function',
-      parameters:Array.isArray(arity)?arity:Array(arity).fill('i32'),results:['i32']});
-  }
-  add('fastly_abi',{init:['i64']});
-  add('fastly_http_req',{body_downstream_get:2,method_get:4,uri_get:4});
-  add('fastly_http_body',{new:1,write:5});
-  add('fastly_http_resp',{new:1,header_append:5,send_downstream:3,status_set:2});
-  const grip = id==='fanout' || id==='websocket';
-  if (grip || ['live','prepared','transaction','simple'].includes(id)) {
-    add('fastly_http_req',{close:1});
-    add('fastly_http_body',{close:1});
-    if (grip) add('fastly_http_req',{[id==='fanout'?'redirect_to_grip_proxy_v2':'redirect_to_websocket_proxy_v2']:3});
-    else {
-      add('fastly_http_req',{header_append:5,header_values_get:8,method_set:3,new:1,
-        pending_req_poll_v2:5,pending_req_wait_v2:4,send_async:5,uri_set:3});
-      add('fastly_http_body',{read:4});
-      add('fastly_http_resp',{close:1,header_values_get:8,status_get:2});
-      add('fastly_async_io',{select:4});
-      add('wasi_snapshot_preview1',{clock_time_get:['i32','i64','i32'],fd_write:4});
-    }
-  }
-  if (pins[id]) {
-    add('fastly_http_body',{abandon:1});
-    add('fastly_cache',{close:1,get_body:4,get_length:2,get_state:2});
-    add('fastly_cache',id==='simple'?{lookup:5,insert:5}:{transaction_cancel:1,transaction_insert:4,transaction_lookup:5});
-  }
-  assert.deepEqual(actual,order(expected),id+' binary imports');
-  return actual;
 }
 
 function audit(id,prefix='') {
