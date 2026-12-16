@@ -11,7 +11,7 @@ const check = require('../support/bounded-cache-host.cjs');
 const bounded = require('../fixtures/returning-cache-bounded/create.cjs');
 const createFixture = require('../support/cache-text-fixture.cjs');
 
-function compile({ plan, options }, duration = 2000) {
+function compile({ plan, options }, duration = 2000, lifecycleServices = []) {
   const rows = adapter.policy(adapter.select(plan, options), []).contributions;
   const returningSha256 = contract.returning.grant(rows);
   assert.equal(returningSha256, rows.some(row => row.definition.operation === 'cancel')
@@ -20,7 +20,7 @@ function compile({ plan, options }, duration = 2000) {
   const lookup = rows.find(row => row.definition.operation === 'lookup');
   assert.deepEqual(lookup.definition.wait, bounded.wait);
   const bindings = { returningSha256, backends: { 'https://origin.test': 'origin' } };
-  const native = platform.compileFastlyNativePlatformCapabilitiesPlan(plan, { ...options, bindings, maxDurationMs: duration });
+  const native = platform.compileFastlyNativePlatformCapabilitiesPlan(plan, { ...options, bindings, maxDurationMs: duration, lifecycleServices });
   assertExactProviderNative(native, bindings);
   const cache = WebAssembly.Module.imports(new WebAssembly.Module(native.wasm))
     .filter(row => row.module === 'fastly_cache').map(row => row.name);
@@ -96,9 +96,10 @@ function examples(fx) {
 async function main() {
   const fx = createFixture(bounded);
   try {
-    const hit = 'start select acquire hit read close';
-    const owner = 'start select acquire owner ';
-    const publish = owner + 'insert publish close';
+    await require('./assert-fastly-returning-bounded-faults.cjs')(fx, compile);
+    const hit = 'start select acquire state length body read read read read readerClose close';
+    const owner = 'start select acquire state ';
+    const publish = owner + 'insert write publish close';
     for (const file of examples(fx)) {
       const native = compile(fx.compileSource(fs.readFileSync(file, 'utf8')));
       const optional = path.basename(file) === 'optional.ts';
@@ -109,7 +110,7 @@ async function main() {
       check(native, { dispatch: 150 }, ...soft, 'start drop');
       check(native, { leader: 'fill' }, 200, content, hit);
       check(native, { leader: 'cancel' }, 200, content, publish);
-      check(native, { leader: 'fill', value: 'other' }, 502, 'Invalid value', hit);
+      check(native, { leader: 'fill', value: 'Poisoned' }, 502, 'Invalid value', hit);
     }
     const race = compile(competition(fx));
     check(race, { leader: 'hold' }, 200, 'timeout', 'start select drop');
