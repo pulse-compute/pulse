@@ -39,5 +39,6 @@ function install(source, dest) {
   const reader = original.indexOf('function openHit(');
   assert(reader >= 0 && end > reader, 'Shared lookup helpers changed');
   write('runtime/lookup.as.ts', original.slice(0, end) + fs.readFileSync(path.join(__dirname, 'lookup.as.ts'), 'utf8'));
+  return definitions;
 }
 module.exports = { name, wait, install };

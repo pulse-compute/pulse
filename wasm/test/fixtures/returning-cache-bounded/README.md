@@ -21,6 +21,11 @@ revision, `optional.ts` omits the highlight on skip or timeout and
 `required.ts` returns 503. Only the claim holder can publish the prepared
 bytes. Both examples check hit contents. Neither reads a fallback origin.
 
+For the separately granted observed build, see the
+[BOUND-04A operator guide](../../qualification/cache/operators/README.md).
+It covers direct readiness counters, application response choices,
+emergency bypass and a prepared-only rollback.
+
 Set `PULSE_VICEROY_BIN` to run the local competition as well. Its backend
 coordinates handler entry and owner release only. A leader stays gated
 until two abandoned waiters have responded. Separate runs release the

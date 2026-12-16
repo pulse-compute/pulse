@@ -1,12 +1,75 @@
-# CACHE-05A · Operating the external transaction fixture
+# Operating the external transaction fixture
 
 **Experimental, synthetic data only.** The [hosted pilot](../hosted/README.md)
-remains a no-go for PX. A synchronous lookup can outlast the deadline.
-The later fetch timeout fix does not bound this call. This example adds an
-operator-controlled path to a separate test application. Neither the
-CACHE-04A binaries nor the published Pulse API acquire a cache.
+remains a no-go for PX. Both examples keep cache behavior in private test
+packages. The synchronous CACHE-05A lookup can outlast the deadline.
+BOUND-04A bounds readiness only. Acquisition, body I/O and cleanup can
+still block. Neither example changes the CACHE-04A binaries or public API.
 
-## Run and inspect
+## BOUND-04A · Direct outcomes
+
+Run `node wasm/test/provider/assert-fastly-bounded-operators.cjs` from the
+repository root. The `fastly-lifecycle` suite includes the same checks.
+Set `PULSE_VICEROY_BIN` to Viceroy 0.22.0 for the [HTTP replay](bounded-local.cjs).
+Both paths use synthetic data and require no account. The script type-checks
+and compiles [bounded.ts](bounded.ts) and [prepared.ts](prepared.ts) and
+prints their individual Wasm hashes.
+
+The [observed package build](../../../fixtures/returning-cache-bounded/observed.cjs)
+extends the [bounded fixture](../../../fixtures/returning-cache-bounded/README.md)
+with closed result fields. Use strict Fastly Native, info reporting, the
+`origin` and `cache-ops` bindings below, and a 2,000 ms request deadline.
+The observed lookup, fill and cancel set has its own reviewed grant
+`43dc00a5f706cae8cf61d0e438517d7130beb1541fb6979695ca449bf4181ecd`.
+The 150 ms readiness cap and 250 ms continuation reserve are test inputs.
+Time spent authorizing consumes the original request budget.
+
+Pass complete endpoint writes to `waitCounters().observe(message)` in
+[counters.cjs](counters.cjs). Use one collector per window. It accepts only
+exact records such as `[pulse:info] cache.wait.v1 timeout\n` and stores nine
+saturating unsigned 32-bit counts. Partial, combined, unknown and legacy
+records are ignored. The handler emits at most three fixed records.
+
+| Counter | Meaning |
+| --- | --- |
+| `ready` | Readiness signalled. Acquisition, integrity checks or a write can still fail. |
+| `timeout` | The helper reached the soft cutoff and the caller relinquished its pending wait. |
+| `skipped` | No wait allowance remained. Dispatch can skip even starting the operation. |
+| `failed` | Lookup could not start or the readiness call failed. |
+| `cleanup-failed` | The invocation's sticky cleanup bit was set on a returned operation. Preserve the original wait outcome. |
+| `omitted` | Application chose 200 without the optional value. |
+| `unavailable` | Application chose 503, including rejected fallback admission. |
+| `fallback` | Application chose a verified 200 from the alternate path. |
+| `bypass` | Trusted policy routed around cache before lookup. |
+
+Count one wait outcome per delivered lookup. Count cleanup and response
+decisions separately. A failed close can yield both `timeout` and
+`cleanup-failed`, followed by `unavailable`. A 300 ms post-ready stall
+still counts as `ready`. Never add CACHE-05A's elapsed `wait` to these
+totals. Handler events describe decisions, and client receipts establish
+delivery. Hard expiry, a trap or final disposal can occur outside observable
+handler code. Check the cleanup export after settlement where available.
+
+Only the application can decide that a value is optional. On `timeout` or
+`skipped`, trusted policy may select `x-wait-policy: optional` for a public
+omission. Required, missing and unknown policies fail closed. No waiter
+gets a claim or takes the miss path. Operation errors fail closed even
+when the value is optional.
+
+The separate `fallback` policy exercises one request to a private endpoint
+with one active content read at the synthetic origin. A concurrent request
+gets 503 before reading. Check the complete bytes, reauthorize and confirm
+the winner, enabled mode and fallback permission before returning content.
+Never retry or publish that result. The local slot provides no distributed
+admission guarantee. Keep fallback disabled for the BOUND-05 contention runs.
+
+The injected host checks raw writes, collected messages and counters with
+canaries for keys, handles, claims, credentials, payloads and private URLs.
+Endpoint failure, failed writes, short writes and zero-byte writes must
+preserve host operation order, status, headers, body and a single send.
+Keep raw traces private. Missing telemetry cannot establish success.
+
+## CACHE-05A · Synchronous control
 
 From the repository root with workspace dependencies installed, run
 `node wasm/test/provider/assert-fastly-returning-operators.cjs`. It compiles
@@ -55,6 +118,9 @@ Fastly Native, `fastly.maxDurationMs` of 1000, and these bindings.
 
 ## Bypass and rollback
 
+- For an emergency, disable fallback at the origin and set policy to bypass.
+  Check origin capacity before shifting traffic. If safe direct reads are
+  unavailable, deny access. Do not serve an unchecked winner.
 - Set the trusted policy response to `x-cache-mode: off` on both checks.
   Only exact `enabled` opts in. Missing and unknown values also bypass.
   Confirm a previously warm request reads `/value` and rechecks policy,
@@ -69,8 +135,14 @@ Fastly Native, `fastly.maxDurationMs` of 1000, and these bindings.
   imports, origin receipts, byte equality and denied access before admitting
   traffic. Removing a grant alone makes the extension build fail. Do not retry
   an uncertain mutation. Require fresh qualification before re-enabling.
+- [prepared.ts](prepared.ts) is the executable rollback control. Build it
+  with the trusted backend alone, without the returning grant or log binding.
+  Verify the selected extension list is empty and the Wasm has no
+  `fastly_cache` or `fastly_log` imports. Exercise it even while policy says
+  enabled. The replay checks a direct read, fresh authorization and denial.
+  Preserve independently reviewed artifact digests for real rollbacks.
 
-## Counters and redaction
+## CACHE-05A counters and redaction
 
 Feed each complete named-stream message to `counters().observe(message)` on
 one [collector](counters.cjs) per reporting window, then read `snapshot()`.
@@ -110,6 +182,10 @@ Keep this driver synthetic. Never export raw host traces or request objects.
 | Surface | Boundary |
 | --- | --- |
 | Fastly Native | One returning owner in a plain HTTP handler or ordinary Router route. Bind each awaited call to a local. |
+| Synchronous CACHE-05A | Original grant and `cache.v1` elapsed signal. No readiness deadline. |
+| Bounded BOUND-03 | Opt-in `bounded-wait.v1`. Requires async lookup, select, consuming wait and pending close. Existing examples and grants are unchanged. |
+| Observed BOUND-04A | Separate grant and `cache.wait.v1` records. Keep wait and cleanup fields in the external package. |
+| Prepared only | Backend reads and policy checks. No cache authority or telemetry dependency. |
 | Terminal backend / GRIP | Separate plan. No handoff or response authority in a returning operation. |
 | Parallel groups, streaming, multiple claims | Unsupported by this fixture. One lookup per fresh invocation. |
 | JavaScript, Node, browser | No executable binding from this fixture. No implicit fallback. |
@@ -138,3 +214,8 @@ and [lowerer contract](../../../../../docs/contributing/package-lowerer-contract
    report cleanup failure independently. Distinguish not-written, committed
    and unknown outcomes. Test wrong owners, late delivery, partial I/O,
    traps, uncertain writes and unused-package imports before qualification.
+5. For bounded lookup, declare the cap and reserve on the operation. Capture
+   the helper result before acquiring or closing. Handle the pre-dispatch
+   skip separately. Drop only the pending handle on abandonment. After
+   transfer never close it again. Expose a closed outcome and a cleanup
+   flag to the handler. Keep policy and fixed log messages in the application.

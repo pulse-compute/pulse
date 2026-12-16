@@ -217,6 +217,7 @@ require('./assert-fastly-returning-operators.cjs');
 async function returningChecks() {
   await require('./assert-fastly-returning-faults.cjs').main();
   await require('./assert-fastly-returning-bounded-cache.cjs').main();
+  await require('./assert-fastly-bounded-operators.cjs').main();
 }
 returningChecks().catch(error => {
   console.error(error);
