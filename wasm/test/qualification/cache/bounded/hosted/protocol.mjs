@@ -79,7 +79,7 @@ export async function origin(req,store,pop,accept,retain) {
   return reply(200,op==='value' ? parts.join('') : parts['abcd'.indexOf(op)]);
 }
 
-export async function trial(t,store,fetchApp,access,edge,{leadMs=100,single=false,launch=sleep}={}) {
+export async function trial(t,store,fetchApp,access,edge,{leadMs=100,single=false,launch=sleep,afterOwner}={}) {
   const {id,kind,budget,mode} = t;
   const winner = mode==='4028' ? key(id).replace(':schema:',':revoke:') : key(id);
   await store.put('s!0000!active',JSON.stringify({...t,winner}));
@@ -108,6 +108,7 @@ export async function trial(t,store,fetchApp,access,edge,{leadMs=100,single=fals
     launch(budget-Number(mode.slice(9))-leadMs).then(()=>sample(0)),sample(1),sample(2)]);
   else if (burst || mode==='4028') {
     const owner = sample(0);
+    if (afterOwner) await afterOwner();
     const others = await Promise.all(Array.from({length:burst?11:2},(_,i)=>sample(i+1)));
     if (mode==='slow' && kind==='probe' && others.every(x=>x.trace?.[2]===0 && x.trace[7]===1))
       await store.put(flag(id,'dropped'),'1');

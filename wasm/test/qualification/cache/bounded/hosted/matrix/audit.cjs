@@ -8,15 +8,17 @@ function validate(t,r) {
   if (r.failure) {
     assert.equal(t.id,r.id);
     assert.equal(r.failure,'driver');
-    assert(['setup','active-write','prime','sample','launch','dropped'].includes(r.stage));
+    assert(['setup','active-write','prime','sample','launch','dropped','held'].includes(r.stage));
     return {...t,failure:'driver',stage:r.stage};
   }
   const a=r.admission;
   assert(Array.isArray(a) && a.length>=1 && a.length<=6 && a.at(-1)===200);
   assert(a.slice(0,-1).every(n=>[0,409,429,503,504].includes(n)));
-  return {...sample(t,r),admission:a};
+  const needsHold=['prompt','slow','4028'].includes(t.mode);
+  assert(needsHold?Number.isInteger(r.held) && r.held>=0 && r.held<=599:r.held===null);
+  return {...sample(t,r),admission:a,held:r.held};
 }
-function application({admission,stage,...row}) {return withoutPhases(row);}
+function application({admission,held,stage,...row}) {return withoutPhases(row);}
 
 // Use only the 20 earlier owner dispatches. No follower timings feed back.
 function calibration(rows) {
@@ -40,6 +42,7 @@ function audit(budget,rows,events,local) {
   for (const [i,row] of rows.entries()) {
     const t=result.trials[i], group=result.scenarios[t.kind+'/'+t.mode];
     const extra=phaseIssues(row);
+    if (!row.failure && row.held!==null && row.held!==200) extra.push('unconfirmed-owner-start');
     if (!row.failure && row.kind==='probe' && row.mode==='remaining350' &&
         row.cold.slice(1).some(s=>!s.trace || s.trace[4]<75 || s.trace[4]>125))
       extra.push('unconfirmed-ticks');
@@ -61,7 +64,7 @@ function audit(budget,rows,events,local) {
     t.verdict=t.issues.some(s=>!s.startsWith('unconfirmed-'))?'fail':'inconclusive';
     if (group.verdict!=='fail') group.verdict=t.verdict;
   }
-  return {series:'bound-05-matrix-v3',calibration:cal,...result};
+  return {series:'bound-05-matrix-v4',calibration:cal,...result};
 }
 // Distinguish a confirmed one-second expiry from a generic failure or
 // the previous two-second version still filling a 1,450 ms request.
@@ -90,4 +93,14 @@ function checkSwitch(rows,events) {
   assert.equal(result.verdict,'observed');
   return measured;
 }
-module.exports={audit,schedule,plan,experiment,probePins,validate,checkSwitch,readiness:require('./readiness.cjs')};
+function activationIds(budget,rows) {
+  const extra=budget===1000?experiment.preflight:[];
+  return [...extra,...rows].map(t=>t.id);
+}
+function activations(budget,rows,keys) {
+  const observed=keys.filter(k=>k.startsWith('s!'));
+  const ids=activationIds(budget,rows);
+  assert.deepEqual(ids,ids.toSorted());
+  assert.deepEqual(observed,ids.map(id=>'s!'+id+'!active'));
+}
+module.exports={audit,schedule,plan,experiment,probePins,validate,checkSwitch,activationIds,activations,readiness:require('./readiness.cjs')};

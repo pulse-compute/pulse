@@ -155,6 +155,7 @@ async function main(mode,bundle,output,isolate=false) {
         await hosted(config,state(),tests,append,suite.validate,suite.checkSwitch?1500:1100);
         const snapshot = async ()=>(await list(state())).sort();
         const first = await snapshot();
+        if (suite.activations) suite.activations(budget,records,first);
         logs = receipts(first);
         save('receipts-'+budget,logs);
         control('after');

@@ -28,7 +28,7 @@ export async function trial(t,store,fetchApp,access,edge) {
     const response=await fetch('https://origin.test/'+op,{backend:'origin',
       cacheOverride:new CacheOverride('pass'),headers:{'x-access':access+'.'+t.id+'.00'}});
     await response.arrayBuffer();
-    if (op==='prime') {
+    if (op==='prime' || op==='held') {
       if (response.status===200) stage='sample';
       return response.status;
     }

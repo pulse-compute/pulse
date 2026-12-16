@@ -101,7 +101,10 @@ function verify(directory,bundle,local,isolate=false) {
     verdicts[budget] = result.verdict;
     if (!local) {
       if (suite.readiness) suite.readiness.check(read('readiness-'+budget));
-      snapshots(read('snapshots-'+budget),events);
+      const pins=read('snapshots-'+budget);
+      snapshots(pins,events);
+      if (suite.activationIds) assert.equal(pins[0].count,
+        Object.values(events).flat().length+suite.activationIds(budget,records).length);
       const before = read('before-'+budget);
       packages(before,read('after-'+budget),identity,budget,primary);
       primary ||= before;

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {schedule,audit,experiment,checkSwitch}=require('./audit.cjs');
+const {schedule,audit,experiment,checkSwitch,activations,activationIds}=require('./audit.cjs');
 const original=require('../schedule.cjs');
 const diagnostic=require('../isolation/audit.cjs');
 
@@ -19,14 +19,21 @@ async function signals(budget) {
   assert.deepEqual(await experiment.admit(async()=>403),[403]);
   assert.deepEqual(await experiment.admit(async()=>409),Array(6).fill(409));
   const rows=schedule(budget);
-  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+500)})));
+  const markersForRun=activationIds(budget,rows).map(id=>'s!'+id+'!active');
+  activations(budget,rows,markersForRun);
+  assert.throws(()=>activations(budget,rows,markersForRun.slice(1)));
+  assert.throws(()=>activations(budget,rows,['s!0000!active',...markersForRun]));
+  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+800)})));
   const prior=new Set(diagnostic.schedule(budget).map(t=>t.id));
   assert(rows.every(t=>!prior.has(t.id)));
   assert.equal(audit(budget,[],{},true).verdict,'blocked');
   const find=mode=>rows.find(t=>t.kind==='probe' && t.mode===mode).id;
   const slow=find('slow'),revoked=find('4028');
   let active;
-  const state={get:()=>active && new Response(JSON.stringify(rows.find(t=>t.id===active))),put:k=>events.push(k)};
+  const state={list:async o=>{
+    assert.deepEqual(o,{prefix:'s!',noSync:false,limit:1000});
+    return {list:active?['s!'+active+'!active','s!'+rows[0].id+'!active']:[]};
+  },put:k=>events.push(k)};
   const flags=new Map(),events=[];
   const markers={has:k=>flags.has(k),set:k=>flags.set(k,'1')};
   const call=(op,id,who='00',token='test')=>experiment.origin(new Request('https://origin.test/'+op,
@@ -82,6 +89,7 @@ function replay(budget,dir) {
   assert.equal(report.attempts,170);
   assert.equal(report.totals.n,1805);
   for (const [mode,edit,issue] of [
+    ['prompt',r=>r.held=503,'unconfirmed-owner-start'],
     ['slow',(r,e)=>e.splice(e.findIndex(x=>x.op==='barrier'),1),'unconfirmed-owner-barrier'],
     ['4028',r=>r.cold[1].trace[11]=0,'unconfirmed-overlap'],
     ['remaining350',r=>r.cold[1].trace[4]=126,'unconfirmed-ticks'],

@@ -2,10 +2,10 @@ import { schedule as original } from '../schedule.mjs';
 import { trial as run, key, reply, sleep } from '../protocol.mjs';
 
 // One serial schedule per isolated origin. Preserve all historical pairings.
-export const schedule = budget=>original(budget,500);
+export const schedule = budget=>original(budget,800);
 // Separate keys for a one-shot check after the hosted version switch.
 export const preflight = schedule(1000).filter(t=>t.mode==='4029' && t.trial===1)
-  .map(t=>({...t,id:String(Number(t.id)+1000),calibration:0}));
+  .map(t=>({...t,id:String(Number(t.id)-500),calibration:0}));
 const tests = new Map([...schedule(2000),...schedule(1000),...preflight].map(t=>[t.id,t]));
 const flag = (id,stage)=>'s!'+id+'!'+stage;
 const active = 's!0000!active';
@@ -21,22 +21,20 @@ async function until(markers,k,limit) {
 export async function origin(req,store,pop,accept,retain,markers) {
   const start=Date.now(), op=new URL(req.url).pathname.slice(1);
   if (op==='ready') return reply(200,'bound-05');
-  const policy=['current','pending','verify','launch','dropped','prime'].includes(op);
+  const policy=['current','pending','verify','launch','dropped','prime','held'].includes(op);
   if (!policy && !['value','a','b','c','d'].includes(op)) return reply(404);
   const [access,epoch,who,adjust='0']=(req.headers.get('x-access')||'').split('.');
   if (policy && (!await accept(access) || !/^\d{2}$/.test(who) ||
       !/^\d{1,3}$/.test(adjust) || Number(adjust)>100)) return reply(403);
-  // Content requests have no epoch header. Check the dedicated KV row
-  // before admission and read it again for each unmodified content fetch.
-  // Ephemeral markers are unique to one epoch and never route content.
+  // The candidate sends no epoch header on content reads. Use one
+  // immutable activation key per trial. The driver runs in ascending ID
+  // order and drains between budgets. The largest schedule uses 173 keys in one page.
   let id=epoch;
   if (!policy || op==='prime') {
-    const state=await store.get(active);
-    if (!state) return reply(409);
-    const current=JSON.parse(await state.text());
-    id=current.id;
-    const expected=tests.get(id);
-    if (!expected || ['kind','mode','budget'].some(k=>expected[k]!==current[k])) return reply(409);
+    const {list,cursor}=await store.list({prefix:'s!',noSync:false,limit:1000});
+    if (cursor || !list.length || list.length>173 ||
+        list.some(k=>!/^s!\d{4}!active$/.test(k) || !tests.has(k.slice(2,6)))) return reply(409);
+    id=list.sort().at(-1).slice(2,6);
     if (op==='prime') return reply(who==='00' && id===epoch?200:409);
   }
   const t=tests.get(id);
@@ -44,6 +42,10 @@ export async function origin(req,store,pop,accept,retain,markers) {
   const {mode,budget,kind}=t;
   const revoke=mode==='4028', remaining=mode.startsWith('remaining');
   const burst=mode==='prompt'||mode==='slow';
+  if (op==='held') {
+    if (who!=='00' || !(burst || revoke)) return reply(403);
+    return reply(await until(markers,flag(id,'held'),700)?200:503);
+  }
   if (op==='launch') {
     if (who!=='00' || !(remaining || mode==='4031')) return reply(403);
     await sleep(remaining?budget-Number(mode.slice(9))-275:455);
@@ -141,14 +143,20 @@ export async function trial(input,store,fetchApp,access,edge,signal) {
     return response;
   };
   let admission;
-  const state={async put(k,v) {
+  const state={async put(k) {
     if (k===flag(t.id,'dropped')) return signal('dropped');
     if (k!==active) throw Error('Unknown driver state');
-    await store.put(k,v);
+    await store.put(flag(t.id,'active'),'1');
     admission=await admit(signal);
     if (admission.at(-1)!==200) throw Error('Active trial unavailable');
   }};
-  const r=await run(t,state,capture,access,edge,{leadMs:275,launch:()=>signal('launch')});
+  // Launch only the owner initially. Waiting followers must not occupy
+  // all origin connections before the owner reaches the content handler.
+  let held=null;
+  const afterOwner=async()=>{
+    try {held=await signal('held');} catch {held=0;}
+  };
+  const r=await run(t,state,capture,access,edge,{leadMs:275,launch:()=>signal('launch'),afterOwner});
   for (const s of [...r.cold,...r.recovery,...r.warm]) s.phases=stages.get(s.index)||null;
-  return {...r,admission};
+  return {...r,admission,held};
 }

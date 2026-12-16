@@ -25,7 +25,7 @@ addEventListener('fetch',event=>{
   const receipts=new KVStore('receipts'), pending=[];
   // Capture the event at observation time. Do not even start durable writes
   // until the response is sent. A lost write still invalidates the trial.
-  const store={get:k=>receipts.get(k),put:k=>pending.push(k)};
+  const store={list:o=>receipts.list(o),put:k=>pending.push(k)};
   const result=origin(event.request,store,env('FASTLY_POP')||'UNKNOWN',accept,()=>{},markers)
     .catch(()=>new Response('',{status:503}));
   event.respondWith(result);

@@ -12,6 +12,7 @@ module.exports = async function local(config,budget,tests,save,experiment) {
   const markers = {has:k=>signals.has(k),set:k=>signals.add(k)};
   const rows = new Map();
   const store = {
+    async list({prefix}) { return {list:[...rows.keys()].filter(k=>k.startsWith(prefix))}; },
     async get(k) { return rows.has(k) ? new Response(rows.get(k)) : null; },
     async put(k,v) { rows.set(k,v); }
   };
@@ -36,7 +37,7 @@ module.exports = async function local(config,budget,tests,save,experiment) {
         const response=await fetch('http://127.0.0.1:'+backend.address().port+'/'+op,
           {headers:{'x-access':config.access+'.'+t.id+'.00'},signal:AbortSignal.timeout(6000)});
         await response.arrayBuffer();
-        if (op==='prime') return response.status;
+        if (op==='prime' || op==='held') return response.status;
         if (response.status!==200) throw Error('Unconfirmed local signal');
       };
       save(t,await trial(t,store,fetchApp,config.access,'LOCAL',config.launch?signal:undefined));
