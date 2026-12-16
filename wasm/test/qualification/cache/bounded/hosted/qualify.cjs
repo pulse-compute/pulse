@@ -128,7 +128,7 @@ async function main(mode,bundle,output,isolate=false) {
         records.push(row);
         console.log(budget,row.id,row.kind,row.mode,row.failure||'recorded');
       };
-      let logs;
+      let logs,switchRows;
       if (local) {
         logs = receipts(await require('./local.cjs')(config,budget,tests,(t,r)=>append(suite.validate(t,r)),suite.experiment));
       } else {
@@ -136,6 +136,16 @@ async function main(mode,bundle,output,isolate=false) {
         if (!staged || budget!==2000) control('before');
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
+        if (suite.checkSwitch && budget===1000) {
+          await sleep(60000);
+          switchRows=[];
+          await hosted(config,state(),suite.experiment.preflight,row=>{
+            switchRows.push(row);
+            save('switch-1000',switchRows);
+          },suite.validate);
+          suite.checkSwitch(switchRows);
+          console.log('Verified stress expiry, refill and hit on distinct preflight keys');
+        }
         await hosted(config,state(),tests,append,suite.validate);
         const snapshot = async ()=>(await list(state())).sort();
         const first = await snapshot();
@@ -151,7 +161,8 @@ async function main(mode,bundle,output,isolate=false) {
         assert.deepEqual(pins[0],pins[1],'Strong snapshots differ');
       }
       save('receipts-'+budget,logs);
-      const report = suite.audit(budget,records,logs,local);
+      const measured = switchRows ? suite.checkSwitch(switchRows,logs) : logs;
+      const report = suite.audit(budget,records,measured,local);
       save('report-'+budget,report);
       verdicts.push(report.verdict);
       console.log(budget,report.verdict,report.attempts,'trials',report.totals.n,'responses');

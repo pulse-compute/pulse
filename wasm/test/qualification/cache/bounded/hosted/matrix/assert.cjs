@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {schedule,audit,experiment}=require('./audit.cjs');
+const {schedule,audit,experiment,checkSwitch}=require('./audit.cjs');
 const original=require('../schedule.cjs');
 const diagnostic=require('../isolation/audit.cjs');
 
@@ -42,8 +42,18 @@ async function signals(budget) {
 function replay(budget,dir) {
   const read=(n,ext='json')=>fs.readFileSync(path.join(dir,n+'-'+budget+'.'+ext),'utf8');
   const rows=read('attempts','jsonl').trim().split('\n').map(JSON.parse);
-  const events=JSON.parse(read('receipts'));
+  let events=JSON.parse(read('receipts'));
   const report=JSON.parse(read('report'));
+  if (budget===1000) {
+    const preflight=report.lane==='hosted'?JSON.parse(read('switch')):
+      experiment.preflight.map(t=>({...rows.find(r=>r.mode===t.mode && r.kind===t.kind),id:t.id}));
+    checkSwitch(preflight);
+    if (report.lane==='hosted') events=checkSwitch(preflight,events);
+    const stale=structuredClone(preflight);
+    stale[0].cold[0].status=200;
+    assert.throws(()=>checkSwitch(stale));
+    assert.throws(()=>checkSwitch(preflight.slice(1)));
+  }
   const check=(r,e)=>audit(budget,r,e,report.lane==='local');
   assert.deepEqual(check(rows,events),report);
   assert.equal(report.attempts,170);

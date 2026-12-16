@@ -50,4 +50,31 @@ function audit(budget,rows,events,local) {
   }
   return {series:'bound-05-matrix-v1',calibration:cal,...result};
 }
-module.exports={audit,schedule,plan,experiment,probePins,validate};
+// Distinguish a confirmed one-second expiry from a generic failure or
+// the previous two-second version still filling a 1,450 ms request.
+function checkSwitch(rows,events) {
+  const tests=experiment.preflight;
+  assert.equal(rows.length,tests.length);
+  for (const [i,r] of rows.entries()) {
+    const t=tests[i];
+    assert.deepEqual(r,validate(t,r));
+    assert.equal(r.cold[0].status,504);
+    assert.equal(r.cold[0].answer,'Gateway Timeout');
+    assert.equal(r.recovery[0].label,'filled');
+    assert.equal(r.warm[0].label,'hit');
+    if (r.kind==='probe') {
+      const s=r.cold[0];
+      assert(s.trace[10]>=1e9 && s.trace[10]<1450e6);
+      assert(s.phases[2]>=0 && s.phases[3]===-1 && s.phases[7]===-1);
+      assert.deepEqual(phaseIssues(r),[]);
+    }
+  }
+  if (!events) return;
+  const checks={},measured={};
+  for (const [id,group] of Object.entries(events))
+    (tests.some(t=>t.id===id)?checks:measured)[id]=group;
+  const result=original.audit(1000,rows.map(withoutPhases),checks,false,tests);
+  assert.equal(result.verdict,'observed');
+  return measured;
+}
+module.exports={audit,schedule,plan,experiment,probePins,validate,checkSwitch};

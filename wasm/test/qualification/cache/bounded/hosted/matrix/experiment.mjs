@@ -3,7 +3,10 @@ import { trial as run, key, reply, sleep } from '../protocol.mjs';
 
 // One serial schedule per isolated origin. Preserve all historical pairings.
 export const schedule = budget=>original(budget,2000);
-const tests = new Map([...schedule(2000),...schedule(1000)].map(t=>[t.id,t]));
+// Separate keys for a one-shot check after the hosted version switch.
+export const preflight = schedule(1000).filter(t=>t.mode==='4029' && t.trial===1)
+  .map(t=>({...t,id:String(Number(t.id)+1000),calibration:0}));
+const tests = new Map([...schedule(2000),...schedule(1000),...preflight].map(t=>[t.id,t]));
 const flag = (id,stage)=>'s!'+id+'!'+stage;
 const active = 's!0000!active';
 async function until(markers,k,limit) {

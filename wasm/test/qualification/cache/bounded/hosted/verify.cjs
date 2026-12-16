@@ -94,7 +94,9 @@ function verify(directory,bundle,local,isolate=false) {
     assert.equal(records.length,suite.schedule(budget).length);
     const events = read('receipts-'+budget);
     ledger(events,local);
-    const result = suite.audit(budget,records,events,local);
+    const measured = !local && suite.checkSwitch && budget===1000
+      ? suite.checkSwitch(read('switch-1000'),events) : events;
+    const result = suite.audit(budget,records,measured,local);
     assert.deepEqual(read('report-'+budget),result);
     verdicts[budget] = result.verdict;
     if (!local) {
