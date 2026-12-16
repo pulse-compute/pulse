@@ -2,7 +2,7 @@ import { schedule as original } from '../schedule.mjs';
 import { trial as run, key, reply, sleep } from '../protocol.mjs';
 
 // One serial schedule per isolated origin. Preserve all historical pairings.
-export const schedule = budget=>original(budget,800);
+export const schedule = budget=>original(budget,2300);
 // Separate keys for a one-shot check after the hosted version switch.
 export const preflight = schedule(1000).filter(t=>t.mode==='4029' && t.trial===1)
   .map(t=>({...t,id:String(Number(t.id)-500),calibration:0}));
@@ -31,7 +31,9 @@ export async function origin(req,store,pop,accept,retain,markers) {
   // order and drains between budgets. The largest schedule uses 173 keys in one page.
   let id=epoch;
   if (!policy || op==='prime') {
-    const {list,cursor}=await store.list({prefix:'s!',noSync:false,limit:1000});
+    // The hosted JS binding rejected a prefix ending in '!'. Query the
+    // single-letter namespace, then require the exact key shape below.
+    const {list,cursor}=await store.list({prefix:'s',noSync:false,limit:200});
     if (cursor || !list.length || list.length>173 ||
         list.some(k=>!/^s!\d{4}!active$/.test(k) || !tests.has(k.slice(2,6)))) return reply(409);
     id=list.sort().at(-1).slice(2,6);

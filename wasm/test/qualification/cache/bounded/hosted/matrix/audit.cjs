@@ -64,7 +64,7 @@ function audit(budget,rows,events,local) {
     t.verdict=t.issues.some(s=>!s.startsWith('unconfirmed-'))?'fail':'inconclusive';
     if (group.verdict!=='fail') group.verdict=t.verdict;
   }
-  return {series:'bound-05-matrix-v4',calibration:cal,...result};
+  return {series:'bound-05-matrix-v5',calibration:cal,...result};
 }
 // Distinguish a confirmed one-second expiry from a generic failure or
 // the previous two-second version still filling a 1,450 ms request.

@@ -23,7 +23,7 @@ async function signals(budget) {
   activations(budget,rows,markersForRun);
   assert.throws(()=>activations(budget,rows,markersForRun.slice(1)));
   assert.throws(()=>activations(budget,rows,['s!0000!active',...markersForRun]));
-  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+800)})));
+  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+2300)})));
   const prior=new Set(diagnostic.schedule(budget).map(t=>t.id));
   assert(rows.every(t=>!prior.has(t.id)));
   assert.equal(audit(budget,[],{},true).verdict,'blocked');
@@ -31,7 +31,7 @@ async function signals(budget) {
   const slow=find('slow'),revoked=find('4028');
   let active;
   const state={list:async o=>{
-    assert.deepEqual(o,{prefix:'s!',noSync:false,limit:1000});
+    assert.deepEqual(o,{prefix:'s',noSync:false,limit:200});
     return {list:active?['s!'+active+'!active','s!'+rows[0].id+'!active']:[]};
   },put:k=>events.push(k)};
   const flags=new Map(),events=[];
@@ -44,6 +44,12 @@ async function signals(budget) {
   assert.equal(await call('value',slow),409);
   assert.equal(await call('dropped',slow),403);
   assert.equal(await call('prime',slow),409);
+  const list=state.list;
+  state.list=async()=>({list:['stray']});
+  assert.equal(await call('prime',slow),409);
+  state.list=async()=>({list:['s!'+slow+'!active'],cursor:'more'});
+  assert.equal(await call('prime',slow),409);
+  state.list=list;
   active=slow;
   assert.equal(await call('prime',revoked),409);
   assert.equal(await call('prime',slow,'00','invalid'),403);
