@@ -27,3 +27,35 @@ until two abandoned waiters have responded. Separate runs release the
 leader shortly after the follower signals entry. Only the injected host
 proves the exact transition during select. The local competition verifies
 the resulting HTTP responses and subsequent warm reads.
+
+## BOUND-03B failure proof
+
+The same command builds an additional fault-only handler. Its lifecycle
+hook counts accepted deliveries, attempts a duplicate settlement or traps
+after ownership transfer. No published package or ordinary handler carries
+that instrumentation. The test asserts the ordered host calls, body bytes,
+cleanup flag and downstream sends on each observable path.
+
+- With a 150 ms cutoff, a ready signal one nanosecond early can acquire.
+  At the cutoff or one nanosecond late the waiter closes once. Even if the
+  prior owner just cancelled, this waiter cannot insert or cancel.
+- A failed wait followed by a failed close keeps the lookup error and sets
+  the cleanup flag. A failed close after a soft timeout makes the result an
+  error. Once a write has an unknown outcome the caller cannot retry it.
+- Replaying an accepted timeout or owner result triggers state error 1007
+  at stage 171. The driver sends one 500. An outstanding claim is cancelled
+  and closed once. Hard expiry instead fences late application delivery
+  and uses the protected 504 response.
+- With readiness fixed at 30 ms, adding 300 ms to acquisition, the first
+  read, the write or writer close independently ends at 330 ms on the
+  injected clock. The original 2,000 ms request budget still applies.
+  A call that advances the clock by 2,000 ms can cross that deadline before
+  control returns. A partial writer is abandoned and a reader is closed.
+  These are simulated stalls. The readiness cap cannot interrupt those
+  synchronous calls or promise an end-to-end latency bound.
+
+In the injected trap case the guest sends nothing and makes no observed
+cleanup calls. With Viceroy 0.22.0 the launcher returns 500. A fresh request
+for the same key fills and the next reads the expected bytes. This shows
+local recovery only. Host reclamation timing and hosted behavior remain
+unverified.
