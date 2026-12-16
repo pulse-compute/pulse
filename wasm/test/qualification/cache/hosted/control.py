@@ -117,7 +117,7 @@ def deploy(role):
             'ssl_check_cert': 1, 'ssl_sni_hostname': host, 'ssl_cert_hostname': host, 'override_host': host,
             'first_byte_timeout': 5000, 'between_bytes_timeout': 5000, 'connect_timeout': 3000})
     if role == 'driver':
-        for target in ids[1:-1]:
+        for target in (ids[:-1] if state.get('launch') else ids[1:-1]):
             host = state['services'][target]['domain']
             api(v+'/backend','POST',{'name':target,'address':host,'port':443,'use_ssl':1,
                 'ssl_check_cert':1,'ssl_sni_hostname':host,'ssl_cert_hostname':host,'override_host':host,
@@ -149,7 +149,8 @@ def inspect(role):
     active = api(s+'/details')['active_version']
     check(active['active'] and active['number'] == row['version'], 'Unexpected active version')
     check([d['name'] for d in active['domains']] == [row['domain']], 'Unexpected domain')
-    targets = ids[1:-1] if role == 'driver' else () if role == 'origin' else ('origin',)
+    driver_targets = ids[:-1] if state.get('launch') else ids[1:-1]
+    targets = driver_targets if role == 'driver' else () if role == 'origin' else ('origin',)
     check(sorted((b['name'], b['address']) for b in active['backends']) ==
           sorted((t, state['services'][t]['domain']) for t in targets), 'Unexpected backend')
     meta = api(s+'/version/'+str(row['version'])+'/package')['metadata']
@@ -187,6 +188,8 @@ if command == 'deploy':
     config = json.loads((root/'private.json').read_text())
     check(set(config['files']) == set(ids), 'Missing fixture')
     state = {'prefix': 'pulse-04b-'+secrets.token_hex(10), 'services': {}, 'receipt': config['digest']}
+    if config.get('launch') is True:
+        state['launch'] = True
     save()
     state['kv'] = ident(api('/resources/stores/kv', 'POST', {'name': state['prefix']+'-events'})['id'])
     save()

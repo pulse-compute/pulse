@@ -73,7 +73,8 @@ function teardown(t) {
 }
 
 function verify(directory,bundle,local,isolate=false) {
-  const suite = isolate ? require('./isolation/audit.cjs') : {schedule,audit,probePins};
+  const suite = isolate==='matrix' ? require('./matrix/audit.cjs') :
+    isolate ? require('./isolation/audit.cjs') : {schedule,audit,probePins};
   const read = name=>JSON.parse(fs.readFileSync(path.join(directory,name+'.json')));
   const identity = read('identity');
   assert.equal(identity.digest,digest);
@@ -93,11 +94,17 @@ function verify(directory,bundle,local,isolate=false) {
     assert.equal(records.length,suite.schedule(budget).length);
     const events = read('receipts-'+budget);
     ledger(events,local);
-    const result = suite.audit(budget,records,events,local);
+    const measured = !local && suite.checkSwitch && budget===1000
+      ? suite.checkSwitch(read('switch-1000'),events) : events;
+    const result = suite.audit(budget,records,measured,local);
     assert.deepEqual(read('report-'+budget),result);
     verdicts[budget] = result.verdict;
     if (!local) {
-      snapshots(read('snapshots-'+budget),events);
+      if (suite.readiness) suite.readiness.check(read('readiness-'+budget));
+      const pins=read('snapshots-'+budget);
+      snapshots(pins,events);
+      if (suite.activationIds) assert.equal(pins[0].count,
+        Object.values(events).flat().length+suite.activationIds(budget,records).length);
       const before = read('before-'+budget);
       packages(before,read('after-'+budget),identity,budget,primary);
       primary ||= before;

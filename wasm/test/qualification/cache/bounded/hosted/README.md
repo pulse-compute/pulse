@@ -1,6 +1,10 @@
 # BOUND-05 · Hosted bounded returning operations
 
-**CACHE-05B remains blocked.** At 2,000 ms the bounded build let slow
+**The [final hosted comparison](matrix/README.md) cleared the
+BOUND-05 entry gate for CACHE-05B.** This page retains the original
+blocked result and its evidence.
+
+In the original series, at 2,000 ms the bounded build let slow
 followers stop waiting while ten owners published and every warm reader
 hit. At 1,000 ms all ten designated owners on that build expired. A
 shorter wait helps a caller decide how to respond. It cannot guarantee
@@ -108,7 +112,7 @@ Viceroy completed both 170-trial schedules, including
 five confirmed probe revocations per budget. The local memory-backed
 policy service omits hosted KV and network costs.
 
-**Disposition.** The qualification harness owner should isolate
+**Original disposition.** The qualification harness owner should isolate
 coordination from the timed authorization path, calibrate remaining
 time against guest entry and establish a revocation barrier that fits
 the original allowance. Preserve this negative series. The provider

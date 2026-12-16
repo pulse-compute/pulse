@@ -31,7 +31,7 @@ function deployments(state,config,budget,phase) {
   return result;
 }
 
-async function hosted(config,state,tests,save,validate) {
+async function waitForHelpers(config,state) {
   for (let i=0;;i++) {
     assert(i<30,'Propagation timeout');
     try {
@@ -40,24 +40,27 @@ async function hosted(config,state,tests,save,validate) {
     } catch { /* No measured request is retried. */ }
     await sleep(3000);
   }
+}
+async function hosted(config,state,tests,save,validate,interval=1100) {
   let failures = 0;
   for (const t of tests) {
     const start = Date.now();
     let row;
     try {
       row = validate(t,await invoke(config,state,t));
-      failures = 0;
+      failures = row.failure ? failures+1 : 0;
     } catch { row = { ...t,failure:'driver' }; failures++; }
     save(row);
     const denied = t.mode==='4028' ? row.cold?.[1] : t.mode==='cancel' ? row.cold?.[0] : null;
     if (failures>=3 || denied && (denied.status===200 || ['match','other'].includes(denied.answer))) break;
-    await sleep(Math.max(0,1100-(Date.now()-start)));
+    await sleep(Math.max(0,interval-(Date.now()-start)));
   }
   await sleep(3000);
 }
 
 async function main(mode,bundle,output,isolate=false) {
-  const suite = isolate ? require('./isolation/audit.cjs') :
+  const suite = isolate==='matrix' ? require('./matrix/audit.cjs') :
+    isolate ? require('./isolation/audit.cjs') :
     {audit,validate,probePins,plan:budget=>schedule(budget)};
   assert(['rehearse','qa','measure','retire'].includes(mode));
   process.umask(0o077);
@@ -127,7 +130,7 @@ async function main(mode,bundle,output,isolate=false) {
         records.push(row);
         console.log(budget,row.id,row.kind,row.mode,row.failure||'recorded');
       };
-      let logs;
+      let logs,switchRows;
       if (local) {
         logs = receipts(await require('./local.cjs')(config,budget,tests,(t,r)=>append(suite.validate(t,r)),suite.experiment));
       } else {
@@ -135,9 +138,24 @@ async function main(mode,bundle,output,isolate=false) {
         if (!staged || budget!==2000) control('before');
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
-        await hosted(config,state(),tests,append,suite.validate);
+        if (suite.checkSwitch && budget===1000) await sleep(60000);
+        // The driver itself needs propagation before it can measure any
+        // application readiness. Keep transport checks out of scored bursts.
+        await waitForHelpers(config,state());
+        if (suite.readiness) await suite.readiness.ready(state(),rows=>save('readiness-'+budget,rows),config,budget);
+        if (suite.checkSwitch && budget===1000) {
+          switchRows=[];
+          await hosted(config,state(),suite.experiment.preflight,row=>{
+            switchRows.push(row);
+            save('switch-1000',switchRows);
+          },suite.validate,1500);
+          suite.checkSwitch(switchRows);
+          console.log('Verified stress expiry, refill and hit on distinct preflight keys');
+        }
+        await hosted(config,state(),tests,append,suite.validate,suite.checkSwitch?1500:1100);
         const snapshot = async ()=>(await list(state())).sort();
         const first = await snapshot();
+        if (suite.activations) suite.activations(budget,records,first);
         logs = receipts(first);
         save('receipts-'+budget,logs);
         control('after');
@@ -150,7 +168,8 @@ async function main(mode,bundle,output,isolate=false) {
         assert.deepEqual(pins[0],pins[1],'Strong snapshots differ');
       }
       save('receipts-'+budget,logs);
-      const report = suite.audit(budget,records,logs,local);
+      const measured = switchRows ? suite.checkSwitch(switchRows,logs) : logs;
+      const report = suite.audit(budget,records,measured,local);
       save('report-'+budget,report);
       verdicts.push(report.verdict);
       console.log(budget,report.verdict,report.attempts,'trials',report.totals.n,'responses');
