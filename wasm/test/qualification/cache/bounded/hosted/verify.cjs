@@ -72,7 +72,8 @@ function teardown(t) {
   assert.deepEqual(t,{deleted:true,services:6,kvDeleted:true,empty:true,storeStatus:404});
 }
 
-function verify(directory,bundle,local) {
+function verify(directory,bundle,local,isolate=false) {
+  const suite = isolate ? require('./isolation/audit.cjs') : {schedule,audit,probePins};
   const read = name=>JSON.parse(fs.readFileSync(path.join(directory,name+'.json')));
   const identity = read('identity');
   assert.equal(identity.digest,digest);
@@ -87,12 +88,12 @@ function verify(directory,bundle,local) {
     const builds = identity.artifacts[budget];
     for (const kind of ['live','sync','bounded'])
       assert.equal(builds[kind].sha256,receipt.artifacts.find(a=>a.id===kind+'-'+budget).sha256);
-    assert.deepEqual(builds.probe,probePins[budget]);
+    assert.deepEqual(builds.probe,suite.probePins[budget]);
     const records = fs.readFileSync(path.join(directory,'attempts-'+budget+'.jsonl'),'utf8').trimEnd().split('\n').map(JSON.parse);
-    assert.equal(records.length,schedule(budget).length);
+    assert.equal(records.length,suite.schedule(budget).length);
     const events = read('receipts-'+budget);
     ledger(events,local);
-    const result = audit(budget,records,events,local);
+    const result = suite.audit(budget,records,events,local);
     assert.deepEqual(read('report-'+budget),result);
     verdicts[budget] = result.verdict;
     if (!local) {

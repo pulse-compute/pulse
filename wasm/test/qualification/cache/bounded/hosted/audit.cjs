@@ -25,7 +25,7 @@ function receipts(keys) {
 }
 function expected(t,phase,i) {
   const { mode,kind,budget } = t;
-  const interrupted = mode==='interrupt' || mode==='4029' && budget===1000;
+  const interrupted = mode==='owner' && t.delay>=budget || mode==='interrupt' || mode==='4029' && budget===1000;
   if (phase==='warm') return [200,'match','hit'];
   if (phase==='recovery') {
     // A 2 s owner expiring on 4029 is still a failed control. Its independent
@@ -46,7 +46,7 @@ function expected(t,phase,i) {
 function shape(t) {
   const burst = ['prompt','slow'].includes(t.mode);
   return {cold:burst?12:t.mode.startsWith('remaining')||t.mode==='4028'?3:t.mode==='4031'?2:1,
-    recovery:['interrupt','4029','cancel'].includes(t.mode)?1:0,warm:burst?12:t.kind==='live'?0:1};
+    recovery:['interrupt','4029','cancel'].includes(t.mode)?1:0,warm:burst?12:t.kind==='live'||t.mode==='owner'?0:1};
 }
 function validate(t,r) {
   assert.equal(r.id,t.id);
@@ -190,8 +190,7 @@ function metrics(samples,budget) {
     status:by(samples,s=>s.status), answers:by(samples,s=>s.answer), labels:by(samples,s=>s.label||'none'),
     bytes:samples.reduce((n,s)=>n+s.bytes,0) };
 }
-function audit(budget,records,events,local=false) {
-  const expected = schedule(budget);
+function audit(budget,records,events,local=false,expected=schedule(budget)) {
   const rows = new Map(records.map(r=>[r.id,r]));
   assert.equal(rows.size,records.length);
   assert.deepEqual(records.map(t=>t.id),expected.slice(0,records.length).map(t=>t.id));

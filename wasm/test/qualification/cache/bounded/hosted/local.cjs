@@ -6,8 +6,10 @@ const { roles } = require('./build.cjs');
 
 // Run the same backend logic against a disposable, process-local store.
 // This does not emulate network placement, KV visibility or service chaining.
-module.exports = async function local(config,budget,tests,save) {
-  const { trial, origin } = await import('./protocol.mjs');
+module.exports = async function local(config,budget,tests,save,experiment) {
+  const {trial,origin} = experiment || await import('./protocol.mjs');
+  const signals = new Set();
+  const markers = {has:k=>signals.has(k),set:k=>signals.add(k)};
   const rows = new Map();
   const store = {
     async get(k) { return rows.has(k) ? new Response(rows.get(k)) : null; },
@@ -16,7 +18,7 @@ module.exports = async function local(config,budget,tests,save) {
   const backend = http.createServer(async (req,res) => {
     try {
       const response = await origin(new Request('https://origin.test'+req.url,{headers:req.headers}),
-        store,'LOCAL',value=>value===config.access,()=>{});
+        store,'LOCAL',value=>value===config.access,()=>{},markers);
       res.writeHead(response.status,Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch { res.writeHead(500).end(); }

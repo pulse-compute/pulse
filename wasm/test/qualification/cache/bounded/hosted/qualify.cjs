@@ -31,7 +31,7 @@ function deployments(state,config,budget,phase) {
   return result;
 }
 
-async function hosted(config,state,budget,save) {
+async function hosted(config,state,tests,save,validate) {
   for (let i=0;;i++) {
     assert(i<30,'Propagation timeout');
     try {
@@ -41,7 +41,7 @@ async function hosted(config,state,budget,save) {
     await sleep(3000);
   }
   let failures = 0;
-  for (const t of schedule(budget)) {
+  for (const t of tests) {
     const start = Date.now();
     let row;
     try {
@@ -56,7 +56,9 @@ async function hosted(config,state,budget,save) {
   await sleep(3000);
 }
 
-async function main(mode,bundle,output) {
+async function main(mode,bundle,output,isolate=false) {
+  const suite = isolate ? require('./isolation/audit.cjs') :
+    {audit,validate,probePins,plan:budget=>schedule(budget)};
   assert(['rehearse','qa','measure','retire'].includes(mode));
   process.umask(0o077);
   const local = mode==='rehearse', dir = path.resolve(output);
@@ -92,7 +94,8 @@ async function main(mode,bundle,output) {
   const staged = mode==='measure';
   if (!staged) fs.mkdirSync(dir,{mode:0o700});
   assert(fs.realpathSync(dir)!==root && !fs.realpathSync(dir).startsWith(root+path.sep));
-  const config = staged ? read('private') : build(bundle,dir);
+  assert(!isolate || !staged,'Start isolation with fresh resources');
+  const config = staged ? read('private') : build(bundle,dir,isolate);
   if (staged) {
     assert.equal(state().receipt,digest);
     assert(!fs.existsSync(file('identity')) && !fs.existsSync(path.join(dir,'attempts-2000.jsonl')));
@@ -110,7 +113,7 @@ async function main(mode,bundle,output) {
     artifacts[budget] = Object.fromEntries(Object.entries(config.versions[budget]).map(([role,{sha256,sourceSha256}])=>
       [roles[role],{sha256,sourceSha256}]));
   }
-  for (const budget of [2000,1000]) assert.deepEqual(artifacts[budget].probe,probePins[budget]);
+  for (const budget of [2000,1000]) assert.deepEqual(artifacts[budget].probe,suite.probePins[budget]);
   save('identity',{digest,candidate,artifacts,source:config.source,
     helpers:{driver:config.files.driver.sha256,origin:config.files.origin.sha256}});
   const verdicts = [];
@@ -118,6 +121,7 @@ async function main(mode,bundle,output) {
     if (!local && !staged) { save('private',config); control('deploy'); }
     for (const budget of [2000,1000]) {
       const records = [];
+      const tests = suite.plan(budget,records);
       const append = row=>{
         fs.appendFileSync(path.join(dir,'attempts-'+budget+'.jsonl'),JSON.stringify(row)+'\n');
         records.push(row);
@@ -125,13 +129,13 @@ async function main(mode,bundle,output) {
       };
       let logs;
       if (local) {
-        logs = receipts(await require('./local.cjs')(config,budget,schedule(budget),(t,r)=>append(validate(t,r))));
+        logs = receipts(await require('./local.cjs')(config,budget,tests,(t,r)=>append(suite.validate(t,r)),suite.experiment));
       } else {
         if (budget===1000) control('stress');
         if (!staged || budget!==2000) control('before');
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
-        await hosted(config,state(),budget,append);
+        await hosted(config,state(),tests,append,suite.validate);
         const snapshot = async ()=>(await list(state())).sort();
         const first = await snapshot();
         logs = receipts(first);
@@ -146,12 +150,12 @@ async function main(mode,bundle,output) {
         assert.deepEqual(pins[0],pins[1],'Strong snapshots differ');
       }
       save('receipts-'+budget,logs);
-      const report = audit(budget,records,logs,local);
+      const report = suite.audit(budget,records,logs,local);
       save('report-'+budget,report);
       verdicts.push(report.verdict);
       console.log(budget,report.verdict,report.attempts,'trials',report.totals.n,'responses');
       if (!local) {
-        if (records.length!==schedule(budget).length || report.trials.some(t=>t.issues.includes('possible-exposure'))) break;
+        if (records.length!==report.trials.length || report.trials.some(t=>t.issues.includes('possible-exposure'))) break;
         await empty(config,state());
       }
     }
@@ -160,7 +164,7 @@ async function main(mode,bundle,output) {
   } finally {
     if (!local && fs.existsSync(file('resources'))) await retire();
   }
-  if (verdicts.length===2) verify(dir,bundle,local);
+  if (verdicts.length===2) verify(dir,bundle,local,isolate);
   if (verdicts.length!==2 || verdicts.includes('blocked')) {
     console.error('Qualification blocked. Inspect the per-scenario evidence.');
     process.exitCode=1;
@@ -170,4 +174,4 @@ if (require.main===module) main(...process.argv.slice(2)).catch(e=>{
   console.error('Qualification incomplete',e.name,e.code||'',e.status||'');
   process.exitCode=1;
 });
-module.exports = { deployments };
+module.exports = { deployments,main };

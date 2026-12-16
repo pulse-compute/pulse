@@ -8,7 +8,7 @@ async function handle(req) {
   if (req.method!=='POST' || Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')!=='CONTROL_SHA256')
     return result(403,null);
   const store = new KVStore('receipts');
-  const {id,mode,kind,budget,remove} = await req.json();
+  const {id,mode,kind,budget,remove,calibration} = await req.json();
   if (remove) {
     if (!Array.isArray(remove)||remove.length>32||!remove.every(k=>/^[sr]!\d{4}!/.test(k))) return result(400,null);
     await Promise.all(remove.map(k=>store.delete(k)));
@@ -21,6 +21,6 @@ async function handle(req) {
   const path = kind==='live' ? '/live' : '/page';
   const request = token=>fetch('https://'+backend+'.test'+path,{backend,cacheOverride:new CacheOverride('pass'),
     headers:{'x-access':token,'fastly-debug':'1','cache-control':'no-cache'}});
-  return result(200,await trial({id,kind,mode,budget},store,request,req.headers.get('x-access'),env('FASTLY_POP')));
+  return result(200,await trial({id,kind,mode,budget,calibration},store,request,req.headers.get('x-access'),env('FASTLY_POP')));
 }
 addEventListener('fetch',e=>e.respondWith(handle(e.request).catch(()=>result(503,null))));

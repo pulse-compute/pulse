@@ -10,7 +10,7 @@ const digest = '4e6f51f2057e96b9c385110d6f0686483bcad4c11c47d8686627a9cfafd237b7
 const tree = '0ae65c826e237c722d794e4c59f7eafeb06ce4b9';
 const roles = { simple:'sync', transaction:'bounded', prepared:'probe', live:'live' };
 
-function probe(budget, dir) {
+function probe(budget, dir, isolate=false) {
   const fx = require('../../../../support/cache-text-fixture.cjs')(require('../../../../fixtures/returning-cache-bounded/create.cjs'));
   try {
     const platform = require(path.join(root,'packages/provider-fastly/src/build/native-platform-capabilities'));
@@ -41,8 +41,10 @@ function probe(budget, dir) {
     mark('__pulse_returning_result = result\n  __pulse_fastly_ready_effect', 'if (dispatch >= 0 && settled < 0) settled = stamp()\n  ');
     mark('if (__pulse_returning_delivering) __pulse_returning_clear()', 'if (accepted && __pulse_returning_delivering && delivered < 0) delivered = stamp()\n  ');
     mark('return fastly_http_resp_send_downstream(responseHandle, bodyHandle, 0)', 'recordProbe(responseHandle); ');
+    if (isolate) require('./isolation/phases.cjs')(mark);
     const src = path.join(dir, 'probe-' + budget + '.ts'), file = src + '.wasm';
     fs.writeFileSync(src, code + '\n' + fs.readFileSync(path.join(__dirname, 'probe.as.ts'), 'utf8'));
+    if (isolate) fs.appendFileSync(src, '\n'+fs.readFileSync(path.join(__dirname,'isolation/phases.as.ts'),'utf8'));
     execFileSync(process.execPath, [path.join(root,'wasm/packages/compiler/node_modules/assemblyscript/bin/asc.js'),
       path.basename(src),'--outFile',file,'--runtime','stub','--noAssert','--optimize',
       '--use','abort=probe-' + budget + '/__pulse_fastly_abort'], { cwd:dir, timeout: 90000 });
@@ -50,7 +52,7 @@ function probe(budget, dir) {
   } finally { fx.close(); }
 }
 
-function build(bundle, dir) {
+function build(bundle, dir, isolate=false) {
   const receipt = require('../verify.cjs')(bundle, digest);
   assert.equal(receipt.candidate.sourceTree, tree);
   const inputs = { digest, source: receipt.candidate, roles, files: {}, versions: {},
@@ -58,7 +60,7 @@ function build(bundle, dir) {
   for (const budget of budgets) {
     const group = inputs.versions[budget] = {};
     for (const [role,kind] of Object.entries(roles)) {
-      if (kind === 'probe') group[role] = probe(budget,dir);
+      if (kind === 'probe') group[role] = probe(budget,dir,isolate);
       else {
         const a = receipt.artifacts.find(a => a.id === kind + '-' + budget);
         group[role] = { file: path.resolve(bundle,a.file), sha256: a.sha256 };
@@ -67,9 +69,18 @@ function build(bundle, dir) {
   }
   Object.assign(inputs.files,inputs.versions[2000]);
   fs.copyFileSync(path.join(__dirname,"protocol.mjs"),path.join(dir,"protocol.mjs"));
+  if (isolate) {
+    fs.mkdirSync(path.join(dir,'isolation'));
+    for (const name of ['plan.mjs','experiment.mjs'])
+      fs.copyFileSync(path.join(__dirname,'isolation',name),path.join(dir,'isolation',name));
+  }
   for (const role of ['driver','origin']) {
     const src = path.join(dir, role+'.js'), file = src+'.wasm';
-    fs.writeFileSync(src,fs.readFileSync(path.join(__dirname,role+'.js'),'utf8')
+    const helper = isolate && role==='origin' ? 'isolation/origin.js' : role+'.js';
+    let text = fs.readFileSync(path.join(__dirname,helper),'utf8');
+    if (isolate && role==='driver') text = text.replace('./protocol.mjs','./isolation/experiment.mjs')
+      .replace("'prompt','slow'", "'owner','prompt','slow'");
+    fs.writeFileSync(src,text
       .replaceAll('CONTROL_SHA256',hash(inputs.control)).replaceAll('ACCESS_SHA256',hash(inputs.access)));
     execFileSync(process.execPath, [path.join(root,'packages/provider-fastly/node_modules/@fastly/js-compute/dist/cli/js-compute-runtime-cli.js'),
       '--exclude-sources',src,file], { cwd:dir, timeout:120000, env:{PATH:process.env.PATH,HOME:process.env.HOME} });
