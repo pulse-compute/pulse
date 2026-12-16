@@ -100,6 +100,7 @@ function verify(directory,bundle,local,isolate=false) {
     assert.deepEqual(read('report-'+budget),result);
     verdicts[budget] = result.verdict;
     if (!local) {
+      if (suite.readiness) suite.readiness.check(read('readiness-'+budget));
       snapshots(read('snapshots-'+budget),events);
       const before = read('before-'+budget);
       packages(before,read('after-'+budget),identity,budget,primary);

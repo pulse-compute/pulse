@@ -48,7 +48,7 @@ function audit(budget,rows,events,local) {
     t.verdict=t.issues.some(s=>!s.startsWith('unconfirmed-'))?'fail':'inconclusive';
     if (group.verdict!=='fail') group.verdict=t.verdict;
   }
-  return {series:'bound-05-matrix-v1',calibration:cal,...result};
+  return {series:'bound-05-matrix-v2',calibration:cal,...result};
 }
 // Distinguish a confirmed one-second expiry from a generic failure or
 // the previous two-second version still filling a 1,450 ms request.
@@ -77,4 +77,4 @@ function checkSwitch(rows,events) {
   assert.equal(result.verdict,'observed');
   return measured;
 }
-module.exports={audit,schedule,plan,experiment,probePins,validate,checkSwitch};
+module.exports={audit,schedule,plan,experiment,probePins,validate,checkSwitch,readiness:require('./readiness.cjs')};

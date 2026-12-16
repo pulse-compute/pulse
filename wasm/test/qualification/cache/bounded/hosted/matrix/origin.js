@@ -19,13 +19,13 @@ function read(k) {
   try {return entry.state().usable()?new TextDecoder().decode(entry.userMetadata()):null;}
   finally {entry.close();}
 }
-const markers={write,read,has:k=>read(k)==='1',set:k=>write(k,'1')};
+const markers={has:k=>read(k)==='1',set:k=>write(k,'1')};
 
 addEventListener('fetch',event=>{
   const receipts=new KVStore('receipts'), pending=[];
   // Capture the event at observation time. Do not even start durable writes
   // until the response is sent. A lost write still invalidates the trial.
-  const store={put:k=>pending.push(k)};
+  const store={get:k=>receipts.get(k),put:k=>pending.push(k)};
   const result=origin(event.request,store,env('FASTLY_POP')||'UNKNOWN',accept,()=>{},markers)
     .catch(()=>new Response('',{status:503}));
   event.respondWith(result);

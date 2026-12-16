@@ -136,8 +136,9 @@ async function main(mode,bundle,output,isolate=false) {
         if (!staged || budget!==2000) control('before');
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
+        if (suite.checkSwitch && budget===1000) await sleep(60000);
+        if (suite.readiness) await suite.readiness.ready(state(),rows=>save('readiness-'+budget,rows));
         if (suite.checkSwitch && budget===1000) {
-          await sleep(60000);
           switchRows=[];
           await hosted(config,state(),suite.experiment.preflight,row=>{
             switchRows.push(row);

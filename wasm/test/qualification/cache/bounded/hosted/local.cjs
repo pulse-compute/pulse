@@ -8,9 +8,8 @@ const { roles } = require('./build.cjs');
 // This does not emulate network placement, KV visibility or service chaining.
 module.exports = async function local(config,budget,tests,save,experiment) {
   const {trial,origin} = experiment || await import('./protocol.mjs');
-  const signals = new Map();
-  const markers = {has:k=>signals.has(k),set:k=>signals.set(k,'1'),
-    read:k=>signals.get(k),write:(k,v)=>signals.set(k,v)};
+  const signals = new Set();
+  const markers = {has:k=>signals.has(k),set:k=>signals.add(k)};
   const rows = new Map();
   const store = {
     async get(k) { return rows.has(k) ? new Response(rows.get(k)) : null; },

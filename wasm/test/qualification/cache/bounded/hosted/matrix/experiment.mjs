@@ -2,7 +2,7 @@ import { schedule as original } from '../schedule.mjs';
 import { trial as run, key, reply, sleep } from '../protocol.mjs';
 
 // One serial schedule per isolated origin. Preserve all historical pairings.
-export const schedule = budget=>original(budget,2000);
+export const schedule = budget=>original(budget,3000);
 // Separate keys for a one-shot check after the hosted version switch.
 export const preflight = schedule(1000).filter(t=>t.mode==='4029' && t.trial===1)
   .map(t=>({...t,id:String(Number(t.id)+1000),calibration:0}));
@@ -21,18 +21,27 @@ async function until(markers,k,limit) {
 export async function origin(req,store,pop,accept,retain,markers) {
   const start=Date.now(), op=new URL(req.url).pathname.slice(1);
   if (op==='ready') return reply(200,'bound-05');
-  const policy=['current','pending','verify','launch','dropped'].includes(op);
+  const policy=['current','pending','verify','launch','dropped','prime'].includes(op);
   if (!policy && !['value','a','b','c','d'].includes(op)) return reply(404);
   const [access,epoch,who,adjust='0']=(req.headers.get('x-access')||'').split('.');
   if (policy && (!await accept(access) || !/^\d{2}$/.test(who) ||
       !/^\d{1,3}$/.test(adjust) || Number(adjust)>100)) return reply(403);
-  // Unmodified content requests carry no trial ID. Only the authenticated
-  // designated owner may install the short-lived routing hint. Missing or
-  // stale state cannot pass both the byte comparison and the receipt audit.
-  const t=tests.get(policy ? epoch : await markers.read(active));
+  // Content requests have no epoch header. Check the dedicated KV row
+  // before admission and read it again for each unmodified content fetch.
+  // Ephemeral markers are unique to one epoch and never route content.
+  let id=epoch;
+  if (!policy || op==='prime') {
+    const state=await store.get(active);
+    if (!state) return reply(409);
+    const current=JSON.parse(await state.text());
+    id=current.id;
+    const expected=tests.get(id);
+    if (!expected || ['kind','mode','budget'].some(k=>expected[k]!==current[k])) return reply(409);
+    if (op==='prime') return reply(who==='00' && id===epoch?200:409);
+  }
+  const t=tests.get(id);
   if (!t) return reply(409);
-  const {id,mode,budget,kind}=t;
-  if (op==='current' && who==='00') await markers.write(active,id);
+  const {mode,budget,kind}=t;
   const revoke=mode==='4028', remaining=mode.startsWith('remaining');
   const burst=mode==='prompt'||mode==='slow';
   if (op==='launch') {
@@ -117,7 +126,12 @@ export async function trial(input,store,fetchApp,access,edge,signal) {
     if (/^-?\d{1,12}(,-?\d{1,12}){8}$/.test(header)) stages.set(index,header.split(',').map(Number));
     return response;
   };
-  const state={put:(k,v)=>k===flag(t.id,'dropped')?signal('dropped'):store.put(k,v)};
+  const state={async put(k,v) {
+    if (k===flag(t.id,'dropped')) return signal('dropped');
+    if (k!==active) throw Error('Unknown driver state');
+    await store.put(k,v);
+    await signal('prime');
+  }};
   const r=await run(t,state,capture,access,edge,{leadMs:275,launch:()=>signal('launch')});
   for (const s of [...r.cold,...r.recovery,...r.warm]) s.phases=stages.get(s.index)||null;
   return r;
