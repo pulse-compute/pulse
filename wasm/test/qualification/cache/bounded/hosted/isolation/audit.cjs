@@ -52,6 +52,7 @@ function phaseIssues(t) {
     if (seq.some((n,i)=>n<0 || i && n<seq[i-1])) problems.add('phase-order');
     if (p[0]<0 || (s.status!==504 && p[1]<0) || x[10]<0) problems.add('unconfirmed-phases');
     if (s.label==='filled' && p.some(n=>n<0)) problems.add('unconfirmed-fill');
+    if (t.mode==='owner' && p.some((n,i)=>n>=0 && i>0 && p[i-1]<0)) problems.add('phase-gap');
     if (s.label==='hit' && (p[5]<0 || p[6]<0)) problems.add('unconfirmed-recheck');
     if (s.index>0 && (p[2]>=0 || p[7]>=0)) problems.add('unexpected-fallback');
     if (p.some(n=>n>=t.budget*ms)) problems.add('phase-deadline');
@@ -118,6 +119,15 @@ function audit(budget,rows,events,local) {
     const key=[t.delay,t.policyKV?'kv':'fixture',t.coordination?'marker':'plain'].join('/');
     const cell=cells[key] ||= [];
     if (t.paired) cell.push(rows.find(r=>r.id===t.id));
+  }
+  // A timing failure must also appear in the per-scenario summary.
+  for (const [key,control] of Object.entries(gates.scenarios)) {
+    const group=trials.filter(t=>t.kind+'/'+t.mode===key);
+    control.passed=group.filter(t=>t.verdict==='pass').length;
+    control.verdict=group.some(t=>t.verdict==='fail')?'fail':
+      control.passed===control.planned?'pass':'inconclusive';
+    control.issues={};
+    for (const issue of group.flatMap(t=>t.issues)) control.issues[issue]=(control.issues[issue]||0)+1;
   }
   const profiles=Object.fromEntries(Object.entries(cells).map(([k,group])=>[k,profile(group)]));
   const cal=calibration(rows);

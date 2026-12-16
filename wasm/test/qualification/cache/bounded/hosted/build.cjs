@@ -78,8 +78,13 @@ function build(bundle, dir, isolate=false) {
     const src = path.join(dir, role+'.js'), file = src+'.wasm';
     const helper = isolate && role==='origin' ? 'isolation/origin.js' : role+'.js';
     let text = fs.readFileSync(path.join(__dirname,helper),'utf8');
-    if (isolate && role==='driver') text = text.replace('./protocol.mjs','./isolation/experiment.mjs')
-      .replace("'prompt','slow'", "'owner','prompt','slow'");
+    if (isolate && role==='driver') {
+      for (const [anchor,next] of [['./protocol.mjs','./isolation/experiment.mjs'],
+        ["'prompt','slow'","'owner','prompt','slow'"]]) {
+        assert.equal(text.split(anchor).length,2,'Driver site changed: '+anchor);
+        text=text.replace(anchor,next);
+      }
+    }
     fs.writeFileSync(src,text
       .replaceAll('CONTROL_SHA256',hash(inputs.control)).replaceAll('ACCESS_SHA256',hash(inputs.access)));
     execFileSync(process.execPath, [path.join(root,'packages/provider-fastly/node_modules/@fastly/js-compute/dist/cli/js-compute-runtime-cli.js'),

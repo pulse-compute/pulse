@@ -116,6 +116,9 @@ owner should investigate any remaining expiry after acquisition with
 separate content and recheck timings. Nothing here authorizes a cache
 module in core, a real PX fixture, a budget default or a release.
 
+See the [follow-up experiment](isolation/README.md) for separate owner timings,
+calibrated windows and the local latency simulation.
+
 ## Reproduction
 
 Use Node 24, the frozen workspace dependencies, Python 3 and Viceroy

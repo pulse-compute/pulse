@@ -170,7 +170,7 @@ async function main(mode,bundle,output,isolate=false) {
     process.exitCode=1;
   }
 }
-if (require.main===module) main(...process.argv.slice(2)).catch(e=>{
+if (require.main===module) main(...process.argv.slice(2,5)).catch(e=>{
   console.error('Qualification incomplete',e.name,e.code||'',e.status||'');
   process.exitCode=1;
 });
