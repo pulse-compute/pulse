@@ -348,12 +348,8 @@ const tasks = Object.freeze({
     description: 'P16 bounded Router terminal handoff, sibling routes, rejection and lifecycle authority'
   }),
   'fastly-lifecycle': nodeTask('test/provider/assert-fastly-lifecycle.cjs', {
-    timeoutMs: 120000, evidence: 'native', scheduling: { compiler: true },
+    timeoutMs: 150000, evidence: 'native', scheduling: { compiler: true },
     description: 'P03 structural Fastly lifecycle, compiled settlement and response authority'
-  }),
-  'fastly-bounded-cache': nodeTask('test/provider/assert-fastly-returning-bounded-cache.cjs', {
-    timeoutMs: 90000, evidence: 'native', scheduling: { compiler: true },
-    description: 'Bounded external transaction lookup, waiter abandonment and ownership transfer'
   }),
   'fastly-forwarding-evidence': nodeTask('test/provider/assert-fastly-forwarding-evidence.cjs', { timeoutMs: 30000, description: 'Complete streamed forwarding provenance and failure-safe report/fixture cleanup' }),
   'fastly-incoming-body-forwarding': nodeTask('test/provider/assert-fastly-incoming-body-forwarding.cjs', {
@@ -1654,7 +1650,6 @@ const profiles = Object.freeze({
     'native-lifecycle',
     'lifecycle-foundation',
     'fastly-lifecycle',
-    'fastly-bounded-cache',
     'fastly-router-terminal',
     'terminal-qualification-contract',
     'resource-ownership-cost',

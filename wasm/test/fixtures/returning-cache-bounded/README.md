@@ -12,8 +12,9 @@ only its own handle. An error or bypass also confers no write authority.
 Normal disposal cancels and closes an outstanding claim. Traps may prevent
 disposal. Never retry an uncertain mutation.
 
-Run `node wasm/scripts/run-wasm-tests.cjs --task fastly-bounded-cache --no-report`
-from the repository root. The test uses `create.cjs` to assemble
+Run `node wasm/test/provider/assert-fastly-returning-bounded-cache.cjs`
+from the repository root or select the `fastly-lifecycle` suite.
+The test uses `create.cjs` to assemble
 `@outside/bounded-cache-fixture` alongside the original synchronous control.
 It type-checks and compiles both example handlers. For this fixed public
 revision, `optional.ts` omits the highlight on skip or timeout and
