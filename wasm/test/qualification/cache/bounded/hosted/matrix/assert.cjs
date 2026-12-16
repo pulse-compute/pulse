@@ -7,13 +7,19 @@ const diagnostic=require('../isolation/audit.cjs');
 
 const {check}=require('./readiness.cjs');
 const denied={status:403,ms:10,denied:true};
-const ready={simple:[denied,denied],transaction:[denied,denied],prepared:[denied,denied]};
+const batch=Array(12).fill(denied);
+const ready={sync:[batch,batch],bounded:[batch,batch],probe:[null,batch,batch]};
 check(ready);
-assert.throws(()=>check({...ready,simple:[denied]}));
-assert.throws(()=>check({...ready,prepared:[{status:200,denied:false,ms:5},denied,denied]}));
+assert.throws(()=>check({...ready,sync:[batch]}));
+assert.throws(()=>check({...ready,probe:[[{status:200,denied:false,ms:5},...batch.slice(1)],batch,batch]}));
 async function signals(budget) {
+  const queue=[409,200,200];
+  assert.deepEqual(await experiment.admit(async op=>{assert.equal(op,'prime');return queue.shift();}),[409,200]);
+  assert.equal(queue.length,1);
+  assert.deepEqual(await experiment.admit(async()=>403),[403]);
+  assert.deepEqual(await experiment.admit(async()=>409),Array(6).fill(409));
   const rows=schedule(budget);
-  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+3000)})));
+  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+500)})));
   const prior=new Set(diagnostic.schedule(budget).map(t=>t.id));
   assert(rows.every(t=>!prior.has(t.id)));
   assert.equal(audit(budget,[],{},true).verdict,'blocked');
@@ -70,6 +76,9 @@ function replay(budget,dir) {
   }
   const check=(r,e)=>audit(budget,r,e,report.lane==='local');
   assert.deepEqual(check(rows,events),report);
+  const rejected=structuredClone(rows);
+  rejected[0].admission=[200,200];
+  assert.throws(()=>check(rejected,events));
   assert.equal(report.attempts,170);
   assert.equal(report.totals.n,1805);
   for (const [mode,edit,issue] of [

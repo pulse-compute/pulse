@@ -31,7 +31,7 @@ function deployments(state,config,budget,phase) {
   return result;
 }
 
-async function hosted(config,state,tests,save,validate) {
+async function hosted(config,state,tests,save,validate,interval=1100) {
   for (let i=0;;i++) {
     assert(i<30,'Propagation timeout');
     try {
@@ -46,12 +46,12 @@ async function hosted(config,state,tests,save,validate) {
     let row;
     try {
       row = validate(t,await invoke(config,state,t));
-      failures = 0;
+      failures = row.failure ? failures+1 : 0;
     } catch { row = { ...t,failure:'driver' }; failures++; }
     save(row);
     const denied = t.mode==='4028' ? row.cold?.[1] : t.mode==='cancel' ? row.cold?.[0] : null;
     if (failures>=3 || denied && (denied.status===200 || ['match','other'].includes(denied.answer))) break;
-    await sleep(Math.max(0,1100-(Date.now()-start)));
+    await sleep(Math.max(0,interval-(Date.now()-start)));
   }
   await sleep(3000);
 }
@@ -137,17 +137,17 @@ async function main(mode,bundle,output,isolate=false) {
         const before = deployments(state(),config,budget,'before');
         save('before-'+budget,before);
         if (suite.checkSwitch && budget===1000) await sleep(60000);
-        if (suite.readiness) await suite.readiness.ready(state(),rows=>save('readiness-'+budget,rows));
+        if (suite.readiness) await suite.readiness.ready(state(),rows=>save('readiness-'+budget,rows),config,budget);
         if (suite.checkSwitch && budget===1000) {
           switchRows=[];
           await hosted(config,state(),suite.experiment.preflight,row=>{
             switchRows.push(row);
             save('switch-1000',switchRows);
-          },suite.validate);
+          },suite.validate,1500);
           suite.checkSwitch(switchRows);
           console.log('Verified stress expiry, refill and hit on distinct preflight keys');
         }
-        await hosted(config,state(),tests,append,suite.validate);
+        await hosted(config,state(),tests,append,suite.validate,suite.checkSwitch?1500:1100);
         const snapshot = async ()=>(await list(state())).sort();
         const first = await snapshot();
         logs = receipts(first);

@@ -86,7 +86,9 @@ function build(bundle, dir, isolate=false) {
     let text = fs.readFileSync(path.join(__dirname,helper),'utf8');
     if (matrix && role==='driver') {
       assert.equal(text.split('./protocol.mjs').length,2);
-      text=text.replace('./protocol.mjs','./matrix/driver.mjs');
+      assert.equal(text.split("'1001','interrupt'").length,2);
+      text=text.replace('./protocol.mjs','./matrix/driver.mjs')
+        .replace("'1001','interrupt'","'1001','readiness','interrupt'");
     } else if (isolate && role==='driver') {
       for (const [anchor,next] of [['./protocol.mjs','./isolation/experiment.mjs'],
         ["'prompt','slow'","'owner','prompt','slow'"]]) {

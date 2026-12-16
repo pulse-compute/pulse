@@ -1,9 +1,22 @@
 'use strict';
 const assert=require('node:assert/strict');
 const original=require('../audit.cjs');
-const {probePins,validate,phaseIssues,withoutPhases,stats}=require('../isolation/audit.cjs');
+const {probePins,validate:sample,phaseIssues,withoutPhases,stats}=require('../isolation/audit.cjs');
 const experiment=require('./experiment.mjs');
 const {schedule}=experiment;
+function validate(t,r) {
+  if (r.failure) {
+    assert.equal(t.id,r.id);
+    assert.equal(r.failure,'driver');
+    assert(['setup','active-write','prime','sample','launch','dropped'].includes(r.stage));
+    return {...t,failure:'driver',stage:r.stage};
+  }
+  const a=r.admission;
+  assert(Array.isArray(a) && a.length>=1 && a.length<=6 && a.at(-1)===200);
+  assert(a.slice(0,-1).every(n=>[0,409,429,503,504].includes(n)));
+  return {...sample(t,r),admission:a};
+}
+function application({admission,stage,...row}) {return withoutPhases(row);}
 
 // Use only the 20 earlier owner dispatches. No follower timings feed back.
 function calibration(rows) {
@@ -19,9 +32,9 @@ function audit(budget,rows,events,local) {
   const tests=[...plan(budget,rows)];
   for (const [i,r] of rows.entries()) {
     const t=tests[i];
-    assert.deepEqual(r,r.failure?{...t,failure:'driver'}:validate(t,r));
+    assert.deepEqual(r,r.failure && !r.stage?{...t,failure:'driver'}:validate(t,r));
   }
-  const result=original.audit(budget,rows.map(withoutPhases),events,local,tests);
+  const result=original.audit(budget,rows.map(application),events,local,tests);
   const cal=calibration(rows);
   if (cal.observed.n!==20) result.verdict='blocked';
   for (const [i,row] of rows.entries()) {
@@ -48,7 +61,7 @@ function audit(budget,rows,events,local) {
     t.verdict=t.issues.some(s=>!s.startsWith('unconfirmed-'))?'fail':'inconclusive';
     if (group.verdict!=='fail') group.verdict=t.verdict;
   }
-  return {series:'bound-05-matrix-v2',calibration:cal,...result};
+  return {series:'bound-05-matrix-v3',calibration:cal,...result};
 }
 // Distinguish a confirmed one-second expiry from a generic failure or
 // the previous two-second version still filling a 1,450 ms request.
@@ -73,7 +86,7 @@ function checkSwitch(rows,events) {
   const checks={},measured={};
   for (const [id,group] of Object.entries(events))
     (tests.some(t=>t.id===id)?checks:measured)[id]=group;
-  const result=original.audit(1000,rows.map(withoutPhases),checks,false,tests);
+  const result=original.audit(1000,rows.map(application),checks,false,tests);
   assert.equal(result.verdict,'observed');
   return measured;
 }

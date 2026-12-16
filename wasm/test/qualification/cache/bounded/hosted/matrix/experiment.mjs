@@ -2,7 +2,7 @@ import { schedule as original } from '../schedule.mjs';
 import { trial as run, key, reply, sleep } from '../protocol.mjs';
 
 // One serial schedule per isolated origin. Preserve all historical pairings.
-export const schedule = budget=>original(budget,3000);
+export const schedule = budget=>original(budget,500);
 // Separate keys for a one-shot check after the hosted version switch.
 export const preflight = schedule(1000).filter(t=>t.mode==='4029' && t.trial===1)
   .map(t=>({...t,id:String(Number(t.id)+1000),calibration:0}));
@@ -115,6 +115,20 @@ export async function origin(req,store,pop,accept,retain,markers) {
     'x-wait-policy':optional?'optional':'required'});
 }
 
+// Only poll the authenticated, read-only admission barrier. No retry of
+// a KV write, application request, pending signal, or measured response.
+export async function admit(signal) {
+  const checks=[];
+  for (let i=0;i<6;i++) {
+    if (i) await sleep(100);
+    let status=0;
+    try {status=await signal('prime');} catch { /* no response */ }
+    checks.push(status);
+    if (status===200 || ![0,409,429,503,504].includes(status)) break;
+  }
+  return checks;
+}
+
 export async function trial(input,store,fetchApp,access,edge,signal) {
   const t=tests.get(input.id);
   if (!t || ['budget','mode','kind'].some(k=>input[k]!==t[k])) throw Error('Unknown schedule');
@@ -126,13 +140,15 @@ export async function trial(input,store,fetchApp,access,edge,signal) {
     if (/^-?\d{1,12}(,-?\d{1,12}){8}$/.test(header)) stages.set(index,header.split(',').map(Number));
     return response;
   };
+  let admission;
   const state={async put(k,v) {
     if (k===flag(t.id,'dropped')) return signal('dropped');
     if (k!==active) throw Error('Unknown driver state');
     await store.put(k,v);
-    await signal('prime');
+    admission=await admit(signal);
+    if (admission.at(-1)!==200) throw Error('Active trial unavailable');
   }};
   const r=await run(t,state,capture,access,edge,{leadMs:275,launch:()=>signal('launch')});
   for (const s of [...r.cold,...r.recovery,...r.warm]) s.phases=stages.get(s.index)||null;
-  return r;
+  return {...r,admission};
 }
