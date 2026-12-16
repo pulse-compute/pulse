@@ -73,3 +73,6 @@ origin as an application from these measurements.
 See the [CACHE-05A operator and package-author guide](operators/README.md)
 for a separate executable example with authorization, integrity checks,
 bypass, rollback and bounded diagnostics.
+
+For the independently packed synchronous and bounded candidates, see
+[BOUND-04B installed qualification](bounded/README.md).
