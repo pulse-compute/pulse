@@ -44,12 +44,12 @@ module.exports = function cacheFixture(alternate, execute = false) {
       : `export default async function handler(ctx) { ${body} }`;
     return compileSource(`import { ${imports} } from '${name}';\n${app}`);
   }
-  function compileSource(source) {
+  function compileSource(source, planOptions) {
     const file = path.join(root, 'app.ts');
     fs.writeFileSync(file, source);
     const compiled = compiler.compileCanonicalProject(file, { rootDir: root, workspaceRoot: path.resolve(__dirname,'../../..'),
       packageDirs: [pkg], strict: true });
-    return { plan: buildCanonicalNativePlan(compiled), options: { maxDurationMs: 1000,
+    return { plan: buildCanonicalNativePlan(compiled, planOptions), options: { maxDurationMs: 1000,
       realizationArtifacts: compiler.packageRealizationArtifactsForCompiled(compiled) } };
   }
   return { root, pkg, builder, compile, compileSource, artifacts, name, close: () => fs.rmSync(root,{recursive:true,force:true}) };
