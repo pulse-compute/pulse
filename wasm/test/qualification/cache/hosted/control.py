@@ -108,8 +108,6 @@ def deploy(role):
     row = state['services'][role]
     v = '/service/' + ident(row['id']) + '/version/1'
     artifact = config['files'][role]
-    data = package(row['name'], artifact)
-    row.update(wasmSha256=artifact['sha256'], packageSha512=hashlib.sha512(data).hexdigest())
     api(v+'/domain', 'POST', {'name': row['domain']})
     if role in ('origin','driver'):
         api(v+'/resource', 'POST', {'name': 'receipts', 'resource_id': state['kv']})
@@ -124,6 +122,14 @@ def deploy(role):
             api(v+'/backend','POST',{'name':target,'address':host,'port':443,'use_ssl':1,
                 'ssl_check_cert':1,'ssl_sni_hostname':host,'ssl_cert_hostname':host,'override_host':host,
                 'first_byte_timeout':5000,'between_bytes_timeout':5000,'connect_timeout':3000})
+    activate(role, artifact)
+
+
+def activate(role, artifact):
+    row = state['services'][role]
+    v = '/service/' + ident(row['id']) + '/version/' + str(row['version'])
+    data = package(row['name'], artifact)
+    row.update(wasmSha256=artifact['sha256'], packageSha512=hashlib.sha512(data).hexdigest())
     meta = api(v+'/package', 'PUT', binary=data)['metadata']
     check(meta['hashsum'] == row['packageSha512'], 'Uploaded package mismatch')
     row['filesHash'] = meta['files_hash']
@@ -191,6 +197,24 @@ if command == 'deploy':
         deploy(role)
     parallel(provision, ids[1:-1])
     provision("driver")
+elif command == 'stress':
+    # The second budget reuses only the four fresh test services.
+    config = json.loads((root/'private.json').read_text())
+    check(state['receipt'] == config['digest'] == '4e6f51f2057e96b9c385110d6f0686483bcad4c11c47d8686627a9cfafd237b7',
+          'Unexpected BOUND-05 input')
+    check(re.fullmatch('pulse-04b-[0-9a-f]{20}', state['prefix']), 'Unrecognized run')
+    check(set(config['versions']['1000']) == set(ids[1:-1]), 'Invalid stress roles')
+    def stress(role):
+        row = state['services'][role]
+        s = '/service/' + ident(row['id'])
+        check(row['version'] == 1 and row['before'] and row['after'] and
+              api(s)['name'] == state['prefix']+'-'+role == row['name'], 'Unexpected version or owner')
+        inspect(role)
+        check(api(s+'/version/1/clone', 'PUT')['number'] == 2, 'Unexpected clone')
+        row.update(version=2, before=False, after=False, activated=False)
+        save()
+        activate(role, config['versions']['1000'][role])
+    parallel(stress, ids[1:-1])
 elif command in ('before','after'):
     parallel(inspect, ids)
 elif command == 'retire':

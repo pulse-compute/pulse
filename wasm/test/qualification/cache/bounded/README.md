@@ -3,7 +3,8 @@
 This local proof uses the private cache fixtures and no Fastly account.
 The [frozen plan](../../../../../docs/internal/bound-00/qualification.md)
 owns the budgets and the separate hosted gates. Production support and
-hosted readiness remain open.
+hosted readiness remain open. See [BOUND-05](hosted/README.md) for
+the hosted replay and the gates that remain blocked.
 
 ## Reproduce
 
