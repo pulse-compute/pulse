@@ -11,11 +11,13 @@ const { call } = require('../../hosted/matrix.cjs');
 const { list,empty } = require('../../hosted/receipts.cjs');
 const { candidateIdentity } = require(path.join(root,'scripts/release-feature-acceptance.cjs'));
 const { schedule } = require('./schedule.cjs');
+const { probePins,verify } = require('./verify.cjs');
 const { audit,receipts,validate } = require('./audit.cjs');
 
 function deployments(state,config,budget,phase) {
   assert.equal(state.receipt,digest);
   const files = { ...config.files, ...config.versions[budget] };
+  assert.deepEqual(Object.keys(files).sort(),[...Object.keys(roles),'origin','driver'].sort());
   const result = {};
   for (const [key,artifact] of Object.entries(files)) {
     const row = state.services[key];
@@ -89,7 +91,7 @@ async function main(mode,bundle,output) {
   const candidate = candidateIdentity(root);
   const staged = mode==='measure';
   if (!staged) fs.mkdirSync(dir,{mode:0o700});
-  assert(!fs.realpathSync(dir).startsWith(root+path.sep));
+  assert(fs.realpathSync(dir)!==root && !fs.realpathSync(dir).startsWith(root+path.sep));
   const config = staged ? read('private') : build(bundle,dir);
   if (staged) {
     assert.equal(state().receipt,digest);
@@ -108,6 +110,7 @@ async function main(mode,bundle,output) {
     artifacts[budget] = Object.fromEntries(Object.entries(config.versions[budget]).map(([role,{sha256,sourceSha256}])=>
       [roles[role],{sha256,sourceSha256}]));
   }
+  for (const budget of [2000,1000]) assert.deepEqual(artifacts[budget].probe,probePins[budget]);
   save('identity',{digest,candidate,artifacts,source:config.source,
     helpers:{driver:config.files.driver.sha256,origin:config.files.origin.sha256}});
   const verdicts = [];
@@ -146,6 +149,7 @@ async function main(mode,bundle,output) {
       const report = audit(budget,records,logs,local);
       save('report-'+budget,report);
       verdicts.push(report.verdict);
+      console.log(budget,report.verdict,report.attempts,'trials',report.totals.n,'responses');
       if (!local) {
         if (records.length!==schedule(budget).length || report.trials.some(t=>t.issues.includes('possible-exposure'))) break;
         await empty(config,state());
@@ -156,7 +160,11 @@ async function main(mode,bundle,output) {
   } finally {
     if (!local && fs.existsSync(file('resources'))) await retire();
   }
-  assert.deepEqual(verdicts,['observed','observed'],'Qualification blocked. Inspect the per-scenario evidence.');
+  if (verdicts.length===2) verify(dir,bundle,local);
+  if (verdicts.length!==2 || verdicts.includes('blocked')) {
+    console.error('Qualification blocked. Inspect the per-scenario evidence.');
+    process.exitCode=1;
+  }
 }
 if (require.main===module) main(...process.argv.slice(2)).catch(e=>{
   console.error('Qualification incomplete',e.name,e.code||'',e.status||'');
