@@ -348,7 +348,7 @@ const tasks = Object.freeze({
     description: 'P16 bounded Router terminal handoff, sibling routes, rejection and lifecycle authority'
   }),
   'fastly-lifecycle': nodeTask('test/provider/assert-fastly-lifecycle.cjs', {
-    timeoutMs: 120000, evidence: 'native', scheduling: { compiler: true },
+    timeoutMs: 150000, evidence: 'native', scheduling: { compiler: true },
     description: 'P03 structural Fastly lifecycle, compiled settlement and response authority'
   }),
   'fastly-forwarding-evidence': nodeTask('test/provider/assert-fastly-forwarding-evidence.cjs', { timeoutMs: 30000, description: 'Complete streamed forwarding provenance and failure-safe report/fixture cleanup' }),

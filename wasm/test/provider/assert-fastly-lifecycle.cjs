@@ -214,7 +214,11 @@ require('./assert-fastly-returning-wait-admission.cjs');
 require('./assert-fastly-returning-wait.cjs');
 require('./assert-fastly-returning-execution.cjs');
 require('./assert-fastly-returning-operators.cjs');
-require('./assert-fastly-returning-faults.cjs').main().catch(error => {
+async function returningChecks() {
+  await require('./assert-fastly-returning-faults.cjs').main();
+  await require('./assert-fastly-returning-bounded-cache.cjs').main();
+}
+returningChecks().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

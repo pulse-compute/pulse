@@ -11,9 +11,12 @@ module.exports = function cacheFixture(alternate, execute = false) {
   const dir = path.resolve(__dirname, '../fixtures/returning-cache');
   const name = alternate?.name || require(dir + '/package.json').name;
   const pkg = path.join(root, 'node_modules', name);
-  fs.cpSync(dir, pkg, { recursive: true });
-  if (!execute || alternate) fs.rmSync(path.join(pkg,'runtime'), { recursive:true, force:true });
-  if (alternate) {
+  if (alternate?.install) alternate.install(dir, pkg);
+  else {
+    fs.cpSync(dir, pkg, { recursive: true });
+    if (!execute || alternate) fs.rmSync(path.join(pkg,'runtime'), { recursive:true, force:true });
+  }
+  if (alternate?.definitions) {
     const symbols = Object.keys(alternate.definitions);
     const write = (file, value) => fs.writeFileSync(path.join(pkg,file),value);
     const product = require(dir + '/pulse.package.json');
@@ -39,12 +42,15 @@ module.exports = function cacheFixture(alternate, execute = false) {
          app.get('/health',async ctx=>ctx.text('ok'));
          app.get('/page',async ctx=>{ ${body} }); export default app;`
       : `export default async function handler(ctx) { ${body} }`;
+    return compileSource(`import { ${imports} } from '${name}';\n${app}`);
+  }
+  function compileSource(source) {
     const file = path.join(root, 'app.ts');
-    fs.writeFileSync(file, `import { ${imports} } from '${name}';\n${app}`);
+    fs.writeFileSync(file, source);
     const compiled = compiler.compileCanonicalProject(file, { rootDir: root, workspaceRoot: path.resolve(__dirname,'../../..'),
       packageDirs: [pkg], strict: true });
     return { plan: buildCanonicalNativePlan(compiled), options: { maxDurationMs: 1000,
       realizationArtifacts: compiler.packageRealizationArtifactsForCompiled(compiled) } };
   }
-  return { root, pkg, builder, compile, artifacts, name, close: () => fs.rmSync(root,{recursive:true,force:true}) };
+  return { root, pkg, builder, compile, compileSource, artifacts, name, close: () => fs.rmSync(root,{recursive:true,force:true}) };
 };
