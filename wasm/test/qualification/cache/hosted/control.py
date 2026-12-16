@@ -94,10 +94,12 @@ def parallel(fn, roles):
         list(pool.map(fn, roles))
 
 
-def create(role):
+def create(role, kind='wasm'):
     name = state['prefix'] + '-' + role
-    result = api('/service', 'POST', {'name': name, 'type': 'wasm'})
+    result = api('/service', 'POST', {'name': name, 'type': kind})
     row = {'id': ident(result['id']), 'version': 1, 'name': name, 'domain': name+'.edgecompute.app'}
+    if kind == 'vcl':
+        row['domain'] = name+'.global.ssl.fastly.net'
     with lock:
         state['services'][role] = row
         save()
@@ -155,6 +157,51 @@ def inspect(role):
           sorted((t, state['services'][t]['domain']) for t in targets), 'Unexpected backend')
     meta = api(s+'/version/'+str(row['version'])+'/package')['metadata']
     check((meta['hashsum'], meta['files_hash']) == (row['packageSha512'], row['filesHash']), 'Deployment changed')
+    row[command] = True
+    save()
+
+
+# CACHE-05B only. Shield labels request routes. Application and origin
+# observations, not these settings, establish where requests ran.
+shields = {'iad': 'iad-va-us', 'lhr': 'london-uk'}
+
+
+def relay(role):
+    target = state['services']['driver']
+    check(target['activated'] and target['domain'] == state['prefix']+'-driver.edgecompute.app', 'Invalid target')
+    guard = config['relay']
+    check(re.fullmatch('[a-f0-9]{48}', guard), 'Missing relay guard')
+    snippets = {
+        'access': ('recv', 'if (req.method != "GET" || req.http.x-probe != "'+guard+'") { error 403; }'),
+        'private': ('fetch', 'set beresp.ttl = 0s; set beresp.http.Cache-Control = "private, no-store"; return(pass);')
+    }
+    if command == 'relays':
+        create(role, 'vcl')
+    row = state['services'][role]
+    service = '/service/'+ident(row['id'])
+    check(row['name'] == state['prefix']+'-'+role == api(service)['name'], 'Unexpected relay')
+    v = service+'/version/1'
+    if command == 'relays':
+        host = target['domain']
+        api(v+'/domain', 'POST', {'name': row['domain']})
+        api(v+'/backend', 'POST', {'name': 'run', 'address': host, 'port': 443, 'use_ssl': 1,
+            'ssl_check_cert': 1, 'ssl_sni_hostname': host, 'ssl_cert_hostname': host, 'override_host': host,
+            'shield': shields[role], 'first_byte_timeout': 15000, 'between_bytes_timeout': 15000})
+        for name, (kind, text) in snippets.items():
+            api(v+'/snippet', 'POST', {'name': name, 'type': kind, 'priority': 10, 'dynamic': 0, 'content': text})
+        check(api(v+'/validate')['status'] == 'ok', 'Relay validation failed')
+        row['activationAttempted'] = True
+        save()
+        api(v+'/activate', 'PUT')
+        row['activated'] = True
+        save()
+    active = api(service+'/details')['active_version']
+    check(active['active'] and active['number'] == 1, 'Unexpected relay version')
+    check([d['name'] for d in active['domains']] == [row['domain']], 'Unexpected relay domain')
+    backends = api(v+'/backend')
+    check([(b['address'], b['shield']) for b in backends] == [(target['domain'], shields[role])], 'Unexpected route')
+    check({s['name']: (s['type'], s['content'].strip()) for s in api(v+'/snippet')} == snippets, 'Relay guard changed')
+    row['shield'] = shields[role]
     row[command] = True
     save()
 
@@ -218,10 +265,19 @@ elif command == 'stress':
         save()
         activate(role, config['versions']['1000'][role])
     parallel(stress, ids[1:-1])
+elif command == 'relays':
+    config = json.loads((root/'private.json').read_text())
+    check(state['receipt'] == config['digest'] and set(state['services']) == set(ids), 'Unexpected fixtures')
+    check(re.fullmatch('pulse-04b-[0-9a-f]{20}', state['prefix']), 'Unrecognized run')
+    parallel(relay, shields)
 elif command in ('before','after'):
     parallel(inspect, ids)
+    if any(k in state['services'] for k in shields):
+        config = json.loads((root/'private.json').read_text())
+        parallel(relay, shields)
 elif command == 'retire':
     check(re.fullmatch('pulse-04b-[0-9a-f]{20}', state['prefix']), 'Unrecognized run')
+    parallel(retire, [role for role in shields if role in state['services']])
     parallel(retire, [role for role in ids[1:] if role in state['services']])
     if 'kv' in state and not state.get('kvDeleted'):
         path = '/resources/stores/kv/' + ident(state['kv'])
