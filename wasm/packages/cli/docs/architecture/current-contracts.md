@@ -3152,12 +3152,23 @@ contributions still fail execution with `PULSE_HOST_EXTENSION_TARGET`.
 
 An individual operation may opt into `bounded-wait.v1` through its
 [`definition.wait` record](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
-This is an admission and evidence contract. The current driver rejects a
-selected wait with `PULSE_HOST_EXTENSION_TARGET` after grant validation,
-both at source generation and when accepting built bytes. There is no
-synchronous or JavaScript fallback. Omitting the record preserves the
-existing operation, grant and report format. An unused sibling grants
-no wait capability.
+For a pinned operation the Fastly Native driver computes one absolute
+cutoff before package dispatch. The allowance is the smaller of the cap
+and the original request time left after reserving continuation time.
+With less than one whole millisecond available, the package supplies a
+typed skip result without starting the operation. Otherwise the package
+can borrow one timed select. Dispatch spends the same allowance. Neither
+a wake nor a second call can renew it. An unused sibling grants no wait
+capability. Omitting the record preserves the existing operation, grant
+and report format.
+
+A soft timeout can reach the handler once through its live ticket.
+The driver checks the original request deadline after select and before
+settlement, resume and downstream handoff. Hard expiry, a failed or
+regressing clock, or an unrepresentable deadline shuts off application
+delivery. Only the driver can send the protected timeout response.
+Select can occupy the invocation throughout the wait. Synchronous start,
+acquisition and cleanup may block independently and consume the reserve.
 
 The provider owns readiness selection and the request clock. The trusted
 package keeps the pending handle private and owns acquisition and release.

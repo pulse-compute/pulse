@@ -1,7 +1,7 @@
 'use strict';
 const {normalizeRequestDuration} = require('@pulse-compute/runtime/host');
 
-function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounting) {
+function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounting, boundedWait = false) {
   const ms = normalizeRequestDuration(duration);
   if (ms === undefined) return input;
   let source = input;
@@ -9,8 +9,14 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
     if (!source.includes(before)) throw new Error('Fastly request budget boundary drift: ' + before.slice(0, 100));
     source = source.replace(before, after);
   };
+  // Waits compare absolute signed nanoseconds. Reject an unrepresentable
+  // request deadline before addition. Preserve unselected driver bytes.
+  const deadline = boundedWait ? `const startNs = __request_clock();
+  const durationNs = i64(${ms}) * 1000000;
+  if (startNs < 0 || startNs > i64.MAX_VALUE - durationNs) __request_expired = true;
+  else __request_deadline = startNs + durationNs;` : `__request_deadline = __request_clock() + i64(${ms}) * 1000000;`;
   replace('  __pulse_fastly_last_error = fastly_abi_init', `  __request_expired = false; __request_error_response = false; __request_last_clock = -1;
-  __request_deadline = __request_clock() + i64(${ms}) * 1000000;
+  ${deadline}
   __pulse_fastly_last_error = fastly_abi_init`);
   replace('  const handles = new StaticArray<i32>(2)\n  const downstreamStatus', `  if (!__request_check()) { __request_send_timeout(); return; }
   const handles = new StaticArray<i32>(2)
@@ -34,6 +40,13 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
   replace('function __pulse_fastly_ready_effect(effectIndex: i32, handle: i32): void {', 'function __pulse_fastly_ready_effect(effectIndex: i32, handle: i32): void { if (!__request_check(effectIndex)) return;');
   replace(`function ${lifecycle?.legacyName('__pulse_fastly_jwt_send_error') || '__pulse_fastly_jwt_send_error'}(): void {`, `function ${lifecycle?.legacyName('__pulse_fastly_jwt_send_error') || '__pulse_fastly_jwt_send_error'}(): void { if (__request_expired || !__request_check()) { __request_send_timeout(); return; }`);
   source = source.replaceAll('runStatus = pulse_resume()', 'if (!__request_check()) { __request_send_timeout(); return; }\n    runStatus = pulse_resume()');
+  if (boundedWait) {
+    // Hard expiry after setter acceptance can leave a ready continuation.
+    // A later call to the exported resume must not resurrect that request.
+    const { CANONICAL_NATIVE_RUN_STATUS } = require('@pulse-compute/wasm-contracts/handler/canonical-native-runtime');
+    const resume = 'export function pulse_resume(): i32 {';
+    replace(resume, resume + `\n  if (__pulse_invocation_closed || __request_expired || __request_error_response) return ${CANONICAL_NATIVE_RUN_STATUS.INVALID_RESUME};`);
+  }
   replace('  const result = pulse_result_handle()', '  if (!__request_check()) { __request_send_timeout(); return; }\n  const result = pulse_result_handle()');
   if (source.includes('__kv_deadline[index] = start +')) replace('__kv_deadline[index] = start + i64(__KV_timeoutMs) * 1000000;', '__kv_deadline[index] = min<i64>(__request_deadline, start + i64(__KV_timeoutMs) * 1000000);');
   if (source.includes('__s3_deadlines[index] = start +')) replace('__s3_deadlines[index] = start + i64(binding.timeout) * 1000000;', '__s3_deadlines[index] = min<i64>(__request_deadline, start + i64(binding.timeout) * 1000000);');
@@ -41,6 +54,7 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
   replace('function __pulse_fetch_request_check(index: i32): bool { return true }', 'function __pulse_fetch_request_check(index: i32): bool { return __request_check(index) }');
   replace('function __pulse_fetch_request_remaining(): i32 { return 2147483647 }', 'function __pulse_fetch_request_remaining(): i32 { return __request_remaining() }');
   if (plan.callables?.length || plan.binaryResources || plan.numericWorkspaces?.length) replace('function __pulse_resource_request_check(): bool { return true }', 'function __pulse_resource_request_check(): bool { return __request_check() }');
-  return source + '\n' + require('./request-budget-source.js').runtimeSource(lifecycle, plan.capabilities.includes('request.body.forward'), fetchAccounting);
+  return source + '\n' + require('./request-budget-source.js').runtimeSource(
+    lifecycle, plan.capabilities.includes('request.body.forward'), fetchAccounting, boundedWait);
 }
 module.exports = {instrumentRequestBudget};

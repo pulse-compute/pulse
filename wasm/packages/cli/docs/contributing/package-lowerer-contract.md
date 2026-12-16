@@ -658,7 +658,7 @@ import binding, diagnostics and effect ranges. No registry change is needed.
 | `inputs` | 1–16 ordered, unique names typed `string`, `number` or `boolean`. An optional paired `from` operation and `field` require a direct reference to a previously bound result with a matching field type. |
 | `variants` | 1–16 distinct status tags with up to 16 additional named scalar fields each. String fields may constrain `values` to 1–32 distinct literals. |
 | `imports` | Ordered ABI declarations. The first uses the entry symbol. Subsequent declarations append an underscore and the import name. |
-| `wait` | Optional per-operation record for bounded readiness admission. Requires runtime source. Omit it for an ordinary synchronous operation. |
+| `wait` | Optional per-operation record for bounded readiness. Requires runtime source. Omit it for an ordinary synchronous operation. |
 
 For example, a synthetic sensor operation can declare
 `wait: { version: 'bounded-wait.v1', capMs: 150, reserveMs: 250 }`.
@@ -679,9 +679,8 @@ include the recomputed `hostAudits[].returningGrantSha256` for comparison
 with the reviewed pin. This digest does not prove project approval.
 
 Only readers that explicitly understand this version can select or audit
-the operation. The current Fastly Native driver supports admission only.
-Even a correctly pinned wait fails execution with `PULSE_HOST_EXTENSION_TARGET`.
-Keep the operation unselected for executable builds.
+the operation. A pinned Fastly Native build requires a request budget and
+the returning driver. Import declarations alone cannot execute a wait.
 
 Use a literal resource equal to `definition.id`, empty payload, `variable`
 placement, `object` result and consecutive `package-call-argument` indexes
@@ -698,6 +697,36 @@ and add fields with `.text(name, value)`, `.numeric(name, value)` or
 once per selected operation on ordinary invocation close even for untaken
 branches. Do not depend on cleanup after traps. The package must safely
 release outstanding resources and bound work within synchronous host calls.
+
+For a bounded operation also define `<entry>_skip(): PulseResult`. Return
+a declared variant without starting host work. The driver calls this in
+place of `_run` if less than one whole millisecond is available. At entry
+time `S` it clamps the cap to the time left before the original deadline
+minus the reserve, then adds the allowance to `S` in signed nanoseconds.
+It checks for overflow when establishing the request deadline.
+
+In `_run`, pass one private pending handle to
+`pulseReturningWait(pending: i32): string` after successful dispatch.
+The helper borrows the handle once. It subtracts dispatch time, rounds
+the remaining allowance down to whole milliseconds and never selects with
+zero. A second attempt fails the invocation. The package maps the helper
+outcome to its own declared result and owns resource cleanup.
+
+| Helper outcome | Package responsibility |
+| --- | --- |
+| `ready` | Consume the ready handle according to the host ABI. |
+| `skipped` | Less than one tick remains after dispatch. Release the pending handle. |
+| `timeout` | Select timed out or readiness reached the cutoff. Release the pending handle. |
+| `error` | Handle invalid input, a failed select or an invalid index. Release any outstanding handle. |
+| `closed` | Clean up only. The request cannot deliver a result to application code. |
+
+Readiness at the cutoff is late. Hard request expiry takes precedence
+over every soft outcome. The driver checks again before settlement,
+resume and response handoff. Only the handler chooses how to continue
+after a live soft outcome. A timed select can occupy the invocation and
+does not interrupt other host calls or guarantee time for continuation.
+The independent sensor in `wasm/test/support/returning-sensor.cjs`
+demonstrates the package side of this contract.
 
 A package that must hold a host resource across an awaited effect may use
 the following optional Fastly Native helpers.

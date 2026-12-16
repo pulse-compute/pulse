@@ -1,6 +1,6 @@
 'use strict';
 
-function runtimeSource(lifecycle, forwarding = false, fetchAccounting = false) {
+function runtimeSource(lifecycle, forwarding = false, fetchAccounting = false, boundedWait = false) {
   const name = lifecycle?.legacyName('__request_send_timeout') || '__request_send_timeout';
   // Leave 2% (at most 20 ms) for the already-reserved failure response.
   // select uses whole milliseconds. Keep at least one tick for short requests.
@@ -15,7 +15,7 @@ let __request_error_response: bool = false;
 export function pulse_fastly_request_expired(): i32 { return __request_expired ? 1 : 0; }
 const __request_clock_result = new StaticArray<i64>(1);
 function __request_clock(): i64 {
-  const out = __request_clock_result;
+  const out = __request_clock_result;${boundedWait ? '\n  out[0] = -1;' : ''}
   if (wasi_snapshot_preview1_clock_time_get(1, 1, changetype<usize>(out)) != 0 || out[0] < __request_last_clock) {
     __request_expired = true;
     return -1;
