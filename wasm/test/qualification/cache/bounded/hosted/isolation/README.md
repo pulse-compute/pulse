@@ -1,9 +1,10 @@
 # BOUND-05 follow-up · Where the request budget goes
 
-**Keep CACHE-05B blocked.** Extra state calls alone reproduced both
-owner expiry patterns under controlled local delays. Measure the same
-phases on Fastly before attributing the original failures to a particular
-service or changing the provider. The [original series](../README.md)
+**This diagnostic alone could not qualify CACHE-05B.** See the
+[final hosted comparison](../matrix/README.md) for the decision
+and subsequent measurements. Extra state calls alone reproduced both
+owner expiry patterns under controlled local delays. The local model
+cannot identify which hosted service contributed that time. The [original series](../README.md)
 and [frozen gates](../../../../../../../docs/internal/bound-00/qualification.md)
 continue to stand.
 
