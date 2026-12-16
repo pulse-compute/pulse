@@ -69,16 +69,25 @@ function build(bundle, dir, isolate=false) {
   }
   Object.assign(inputs.files,inputs.versions[2000]);
   fs.copyFileSync(path.join(__dirname,"protocol.mjs"),path.join(dir,"protocol.mjs"));
-  if (isolate) {
+  const matrix = isolate==='matrix';
+  if (matrix) {
+    inputs.launch=true;
+    fs.mkdirSync(path.join(dir,'matrix'));
+    for (const name of ['schedule.mjs','matrix/experiment.mjs','matrix/driver.mjs'])
+      fs.copyFileSync(path.join(__dirname,name),path.join(dir,name));
+  } else if (isolate) {
     fs.mkdirSync(path.join(dir,'isolation'));
     for (const name of ['plan.mjs','experiment.mjs'])
       fs.copyFileSync(path.join(__dirname,'isolation',name),path.join(dir,'isolation',name));
   }
   for (const role of ['driver','origin']) {
     const src = path.join(dir, role+'.js'), file = src+'.wasm';
-    const helper = isolate && role==='origin' ? 'isolation/origin.js' : role+'.js';
+    const helper = isolate && role==='origin' ? (matrix?'matrix':'isolation')+'/origin.js' : role+'.js';
     let text = fs.readFileSync(path.join(__dirname,helper),'utf8');
-    if (isolate && role==='driver') {
+    if (matrix && role==='driver') {
+      assert.equal(text.split('./protocol.mjs').length,2);
+      text=text.replace('./protocol.mjs','./matrix/driver.mjs');
+    } else if (isolate && role==='driver') {
       for (const [anchor,next] of [['./protocol.mjs','./isolation/experiment.mjs'],
         ["'prompt','slow'","'owner','prompt','slow'"]]) {
         assert.equal(text.split(anchor).length,2,'Driver site changed: '+anchor);

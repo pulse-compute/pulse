@@ -1,0 +1,75 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {schedule,audit,experiment}=require('./audit.cjs');
+const original=require('../schedule.cjs');
+const diagnostic=require('../isolation/audit.cjs');
+
+async function signals(budget) {
+  const rows=schedule(budget);
+  assert.deepEqual(rows,original.schedule(budget).map(t=>({...t,id:String(Number(t.id)+2000)})));
+  const prior=new Set(diagnostic.schedule(budget).map(t=>t.id));
+  assert(rows.every(t=>!prior.has(t.id)));
+  assert.equal(audit(budget,[],{},true).verdict,'blocked');
+  const find=mode=>rows.find(t=>t.kind==='probe' && t.mode===mode).id;
+  const slow=find('slow'),revoked=find('4028');
+  const flags=new Map(),events=[];
+  const markers={has:k=>flags.has(k),set:k=>flags.set(k,'1'),read:k=>flags.get(k),write:(k,v)=>flags.set(k,v)};
+  const call=(op,id,who='00',token='test')=>experiment.origin(new Request('https://origin.test/'+op,
+    {headers:{'x-access':[token,id,who].join('.')}}),{put:k=>events.push(k)},'LOCAL',
+    v=>v==='test',()=>{},markers).then(r=>r.status);
+  assert.equal(await call('launch',slow),403);
+  assert.equal(await call('current',slow,'00','invalid'),403);
+  assert.equal(await call('value',slow),409);
+  assert.equal(await call('dropped',slow),403);
+  assert.equal(await call('current',slow),200);
+  assert.equal(await call('value',slow),503);
+  assert(!events.some(k=>k.includes('!barrier!')));
+  assert.equal(await call('dropped',slow,'01'),403);
+  assert.equal(await call('dropped',slow),200);
+  assert.equal(await call('pending',revoked,'01'),403);
+  assert.equal(await call('verify',revoked,'01'),503);
+  assert.equal(await call('current',revoked),200);
+  const owner=call('value',revoked);
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(await call('pending',revoked,'01'),200);
+  assert.equal(await owner,200);
+  assert.equal(await call('verify',revoked,'01'),403);
+  assert.equal(await call('verify',revoked,'02'),200);
+  flags.clear();
+  assert.equal(await call('verify',revoked,'01'),503);
+}
+function replay(budget,dir) {
+  const read=(n,ext='json')=>fs.readFileSync(path.join(dir,n+'-'+budget+'.'+ext),'utf8');
+  const rows=read('attempts','jsonl').trim().split('\n').map(JSON.parse);
+  const events=JSON.parse(read('receipts'));
+  const report=JSON.parse(read('report'));
+  const check=(r,e)=>audit(budget,r,e,report.lane==='local');
+  assert.deepEqual(check(rows,events),report);
+  assert.equal(report.attempts,170);
+  assert.equal(report.totals.n,1805);
+  for (const [mode,edit,issue] of [
+    ['slow',(r,e)=>e.splice(e.findIndex(x=>x.op==='barrier'),1),'unconfirmed-owner-barrier'],
+    ['4028',r=>r.cold[1].trace[11]=0,'unconfirmed-overlap'],
+    ['remaining350',r=>r.cold[1].trace[4]=126,'unconfirmed-ticks'],
+    ['remaining200',r=>r.cold[1].trace[4]=1,'skip'],
+    ['interrupt',r=>r.recovery[0].phases=null,'unconfirmed-phases'],
+    ['4031',r=>r.cold[0].offset=r.cold[1].offset,'unconfirmed-skew'],
+    ['prompt',r=>r.warm[0].phases[2]=0,'unexpected-fallback']
+  ]) {
+    const [rs,es]=structuredClone([rows,events]);
+    const t=rs.find(t=>t.mode===mode && t.kind==='probe');
+    edit(t,es[t.id]);
+    const result=check(rs,es);
+    assert.equal(result.verdict,'blocked');
+    assert(result.trials.find(v=>v.id===t.id).issues.includes(issue),issue);
+    assert.notEqual(result.scenarios['probe/'+mode].verdict,'pass');
+  }
+}
+(async()=>{
+  for (const budget of [2000,1000]) {
+    await signals(budget);
+    for (const dir of process.argv.slice(2)) replay(budget,dir);
+  }
+  console.log('ok - paired schedules, owner routing, authenticated signals, phase and clock evidence');
+})().catch(e=>{console.error(e);process.exitCode=1;});

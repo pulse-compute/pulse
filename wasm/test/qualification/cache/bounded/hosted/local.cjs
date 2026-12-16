@@ -8,8 +8,9 @@ const { roles } = require('./build.cjs');
 // This does not emulate network placement, KV visibility or service chaining.
 module.exports = async function local(config,budget,tests,save,experiment) {
   const {trial,origin} = experiment || await import('./protocol.mjs');
-  const signals = new Set();
-  const markers = {has:k=>signals.has(k),set:k=>signals.add(k)};
+  const signals = new Map();
+  const markers = {has:k=>signals.has(k),set:k=>signals.set(k,'1'),
+    read:k=>signals.get(k),write:(k,v)=>signals.set(k,v)};
   const rows = new Map();
   const store = {
     async get(k) { return rows.has(k) ? new Response(rows.get(k)) : null; },
@@ -32,7 +33,13 @@ module.exports = async function local(config,budget,tests,save,experiment) {
     for (const t of tests) {
       const url = services[t.kind].service.baseUrl + (t.kind==='live'?'/live':'/page');
       const fetchApp = token=>fetch(url,{headers:{'x-access':token},signal:AbortSignal.timeout(6000)});
-      save(t,await trial(t,store,fetchApp,config.access,'LOCAL'));
+      const signal=async op=>{
+        const response=await fetch('http://127.0.0.1:'+backend.address().port+'/'+op,
+          {headers:{'x-access':config.access+'.'+t.id+'.00'},signal:AbortSignal.timeout(6000)});
+        await response.arrayBuffer();
+        if (response.status!==200) throw Error('Unconfirmed local signal');
+      };
+      save(t,await trial(t,store,fetchApp,config.access,'LOCAL',config.launch?signal:undefined));
     }
     return [...rows.keys()];
   } finally {

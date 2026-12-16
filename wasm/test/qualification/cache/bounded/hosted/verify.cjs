@@ -73,7 +73,8 @@ function teardown(t) {
 }
 
 function verify(directory,bundle,local,isolate=false) {
-  const suite = isolate ? require('./isolation/audit.cjs') : {schedule,audit,probePins};
+  const suite = isolate==='matrix' ? require('./matrix/audit.cjs') :
+    isolate ? require('./isolation/audit.cjs') : {schedule,audit,probePins};
   const read = name=>JSON.parse(fs.readFileSync(path.join(directory,name+'.json')));
   const identity = read('identity');
   assert.equal(identity.digest,digest);

@@ -45,7 +45,7 @@ function withoutPhases(t) {
 function phaseIssues(t) {
   if (t.kind!=='probe' || t.failure) return [];
   const problems=new Set();
-  for (const s of [...t.cold,...t.warm]) {
+  for (const s of [...t.cold,...t.recovery,...t.warm]) {
     const p=s.phases,x=s.trace;
     if (!p || !x) { problems.add('unconfirmed-phases'); continue; }
     const seq=[p[0],p[1],x[0],x[9],...p.slice(2),x[10]].filter(n=>n!==-1);
@@ -54,7 +54,7 @@ function phaseIssues(t) {
     if (s.label==='filled' && p.some(n=>n<0)) problems.add('unconfirmed-fill');
     if (t.mode==='owner' && p.some((n,i)=>n>=0 && i>0 && p[i-1]<0)) problems.add('phase-gap');
     if (s.label==='hit' && (p[5]<0 || p[6]<0)) problems.add('unconfirmed-recheck');
-    if (s.index>0 && (p[2]>=0 || p[7]>=0)) problems.add('unexpected-fallback');
+    if (s.index>0 && s.index!==12 && (p[2]>=0 || p[7]>=0)) problems.add('unexpected-fallback');
     if (p.some(n=>n>=t.budget*ms)) problems.add('phase-deadline');
     if (t.mode==='4028' && s.index===1 && s.answer==='denied' &&
         (p[5]<0 || p[6]<0 || x[7]!==2 || p[5]<x[9])) problems.add('unconfirmed-recheck');
@@ -139,4 +139,4 @@ function audit(budget,rows,events,local) {
     totals:{n:rows.reduce((n,r)=>n+(r.failure?0:r.cold.length+r.warm.length),0)},
     calibration:cal,profiles,controls:gates.scenarios,trials};
 }
-module.exports={schedule,plan,validate,probePins,audit,calibration,phaseIssues,profile,experiment:require('./experiment.mjs')};
+module.exports={schedule,plan,validate,probePins,audit,calibration,phaseIssues,profile,withoutPhases,stats,experiment:require('./experiment.mjs')};

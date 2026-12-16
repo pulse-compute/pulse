@@ -57,7 +57,8 @@ async function hosted(config,state,tests,save,validate) {
 }
 
 async function main(mode,bundle,output,isolate=false) {
-  const suite = isolate ? require('./isolation/audit.cjs') :
+  const suite = isolate==='matrix' ? require('./matrix/audit.cjs') :
+    isolate ? require('./isolation/audit.cjs') :
     {audit,validate,probePins,plan:budget=>schedule(budget)};
   assert(['rehearse','qa','measure','retire'].includes(mode));
   process.umask(0o077);
