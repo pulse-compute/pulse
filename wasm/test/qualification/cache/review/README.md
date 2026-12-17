@@ -1,6 +1,6 @@
 # CACHE-05B · Cache release review
 
-**Hold release.** The reviewed external fixture passed installed and local qualification. CACHE-05B requires execution at two distinct Fastly POPs. The retained DEN comparison covers one POP. The additional isolated QA deployment is awaiting authorization, so the multi-POP gate remains open. No service was created for this review.
+**Hold release.** The installed and local checks passed. The paired run reached IAD and LHR on Fastly's live QA network. The external fixture passed 170 of 180 trials. Four application timing trials and six probe trials missed required outcomes. See [live qualification](#live-qualification) for the measured failures and disposition.
 
 | Evidence | Observed result |
 | --- | --- |
@@ -9,13 +9,52 @@
 | Bounded replay | 154 trials and 2,170 requests in each of the Viceroy and injected lanes. Both passed. The earlier DEN archive verified at both budgets. |
 | CACHE-05B local | 180/180 trials with 1,028 responses. Each request had a current check. The 824 final checks and 168 content reads matched the schedule. All eight pending revocations and all 88 slow pending releases were confirmed by the probe. Peak observed wake lag was 1.404 ms. |
 | Terminal regressions | All eight original terminal and control artifacts matched. The original [15 local and 15 hosted cases](../../../release/rc-h04/live/README.md) were reconciled against their own receipts. [Fresh terminal CI](https://github.com/pulse-compute/pulse/actions/runs/49930575377) passed 15 local transport cases on the review tree with matching artifacts. No new hosted terminal run is claimed. |
-| Hosted cache | [The earlier DEN comparison](../bounded/hosted/matrix/README.md) passed both budgets. The two route groups have been rehearsed locally. |
+| Hosted cache | [The earlier DEN comparison](../bounded/hosted/matrix/README.md) passed both budgets. The new paired comparison is blocked. |
 
 The release manifest identifies [1.0.0-beta.11 and 20 package entries](../../../../../release/pulse-release-manifest.json). Fastly is an explicit build and execution target. The installed external fixtures are outside that package list. The reviewed application uses a pinned returning grant. These observations do not establish a shipped first-party cache package, automatic discovery, a new provider default or a production support tier.
 
-The qualification owner must retain a complete, independently placed hosted report and cleanup proof before revisiting the decision. A release owner must separately review the intended packaging, support scope and release gates. No release seal, publication or PX rollout is included.
+The qualification owner must resolve the failed trials and provide a fresh complete paired comparison before revisiting the decision. A release owner must separately review the intended packaging, support scope and release gates. No release seal, publication or PX rollout is included.
+
+## Live qualification
+
+The three attempts used separate sets of six Compute services, two guarded VCL relays and one KV store. Only the third attempt reached the measured schedule. The first two are retained separately. Each attempt used the pinned application and probe binaries. The [measurement tree](https://github.com/pulse-compute/pulse/commit/8ced9bfea5bff1d729bf087f8c77a4b9e546bc6b) added six fixed waves of unauthenticated requests ahead of readiness. The scored schedule, budgets, wait policy and required outcomes stayed fixed.
+
+| Attempt | Direct origin checks | Application readiness |
+| --- | --- | --- |
+| 1 | No direct diagnostic | IAD returned 17 expected denials and 55 timeouts, with two more batches missing. |
+| 2 | IAD returned 48/48 expected denials | IAD returned 54 denials and 42 timeouts. Its two complete batches were separated by failures. |
+| 3 | Both sites returned 48/48 expected denials | All four roles per site reached two consecutive complete denial batches. IAD needed 15 batches and London needed eight. |
+
+Across the six unscored waves per role, IAD returned 173 denials, 105 timeouts and ten transport failures. London returned 279 denials and nine timeouts. During the subsequent readiness gate IAD returned 163 denials and 17 timeouts. London returned 96 denials. The direct path bypasses the application. These results establish a difference between request paths, without identifying the source of the delay.
+
+The third attempt recorded all 180 trials and 1,028 responses. All 180 admission checks succeeded on the first read. Each trial had matching driver, application and origin placement. No scored request was retried. All 100 publication and access cases passed, including wrong-scope denials, revision checks, rollback, restoration and expiry without purge. All 32 cancellation and interruption cases passed.
+
+| POP | Budget | Application timing | Probe timing | Publication and access | Total passed | Peak wake lag |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IAD | 2,000 ms | 7/10 | 7/10 | 25/25 | 39/45 | 0.988 ms |
+| LHR | 2,000 ms | 10/10 | 10/10 | 25/25 | 45/45 | 0.842 ms |
+| IAD | 1,000 ms | 10/10 | 8/10 | 25/25 | 43/45 | 1.846 ms |
+| LHR | 1,000 ms | 9/10 | 9/10 | 25/25 | 43/45 | 1.066 ms |
+
+All 16 revoked readers in the timing trials received 403 with the expected denial body. Six of eight probe trials confirmed the full overlap sequence including an allowed sibling. Six of eight slow probe bursts proved all eleven waits were released before publication. Observed wake lag stayed below 25 ms. There were 1,028 current checks, 784 final checks and 171 content reads, compared with 1,028, 824 and 168 in the local run. Two failed slow probe bursts account for the three extra reads. No protected disclosure was observed.
+
+The two strong listings matched at 2,211 keys, comprising 180 activations and 2,031 origin events. All six Compute package identities and both relay configurations matched before and after scoring. Across the three attempts, 24 service retirements and three empty store deletions were verified. Each deleted store subsequently returned 404. Existing services, including Tick, were outside the run.
+
+### What failed
+
+- In IAD trial 3307, seven of eleven prompt bounded followers exhausted the wait. Three optional requests omitted the value and four required requests returned 503. In delayed trials 3337 and 3343, four followers returned hits where timeouts were expected. A hit does not prove that a follower spent the requested time waiting. The uninstrumented application does not reveal its internal wait sequence.
+- In the IAD revocation probes 3428 and 3434 the revoked client returned 403. The allowed sibling released its wait and returned 503. Those two trials cannot confirm the full revocation sequence with a successful sibling.
+- The IAD probe in 3314 expired on a warm read during recheck. In 7308 all eleven prompt followers timed out. In 7338 one slow follower took ownership and expired. The driver requires all eleven pending waits to be released before it signals the owner. That condition failed. The owner returned 502, and the following burst had no warm hits.
+- In LHR trial 7316 the driver received 503 while checking that the prompt owner held the claim. The application returned the expected fill and hits. Without the owner signal this trial cannot prove overlapping requests.
+- In LHR trial 7345 all eleven slow probe followers released their waits. The owner's trace reached the content request and expired before recording response headers. Its following burst also had no warm hits.
+
+### Disposition
+
+Keep the application and probe results separate. The next diagnostic should measure time from the owner's content request to publication alongside the followers' authorization, lookup and release times. For the failed slow probes, preserve the owner barrier and record when the signal arrives at the origin. Repeat the affected paths on both sites with the original 150 ms cap and both budgets before a fresh full comparison. These observations do not establish a platform fault or justify changing a production timeout.
 
 ## Evidence
+
+The paired archive is retained as `CACHE-05B-live-evidence.zip`. It includes all three attempts, redacted deployment and cleanup records, the original candidate, the local baseline, the measured schedule, trial data, timing distributions, and an offline replay. The replay compares the incremental attempts with the final responses and independently checks readiness, receipt counts, placement and verdicts.
 
 The reproducible local bundle is retained as `CACHE-05B-evidence.zip`. It includes the installed candidate, exact digests, raw local measurements, summary, original receipt comparisons, CI receipt and focused test results. The original Pushpin attempt here failed before traffic because the workspace refused the socket operation. The independent CI run passed on matching Wasm. An earlier 172-trial development rehearsal preceded the explicit expiry tests. Its results are excluded from the final totals.
 
@@ -47,11 +86,11 @@ python3 "$q/test-relays.py"
 
 Viceroy runs the two route schedules in separate instances. Route names in a local report designate test groups only. The hosted verifier rejects local observations, a single POP, route drift and disagreement among driver runtime, application response metadata and origin runtime. The placement rejection tests use in-memory mutations, never retained as measurements.
 
-The hosted command requires an explicitly authorized, disposable Fastly QA environment with a privately bound FASTLY_API_TOKEN. It provisions six fresh Compute services, two guarded VCL relays with shielded backends and one dedicated receipt store. The relay configuration requests IAD and London. Only observed execution identifies a POP. Relay requests use unique paths or nonces and private no-store responses. The driver must first pass two consecutive twelve-request denial batches for each application at each location. Only readiness and read-only activation checks can repeat. The application requests are never retried.
+The hosted command requires an explicitly authorized, disposable Fastly QA environment with a privately bound FASTLY_API_TOKEN. It provisions six fresh Compute services, two guarded VCL relays with shielded backends and one dedicated receipt store. The relay configuration requests IAD and London. Only observed execution identifies a POP. Relay requests use unique paths or nonces and private no-store responses. Before scoring, each route checks driver and origin placement and runs four direct denial batches. Then six waves exercise every application and probe with twelve unauthenticated requests per role. They carry no valid principal or trial ID. Every role must then pass two consecutive twelve-request denial batches within eight attempts at each location. Failed or missing batches reset the count. The runner waits for both routes to finish before scoring or cleanup. Only readiness and read-only activation checks can repeat. Scored requests are never retried.
 
 ```sh
 node "$q/run.cjs" hosted "$BUNDLE" "$DIGEST" "$OUT/hosted"
 node "$q/run.cjs" verify-hosted "$BUNDLE" "$DIGEST" "$OUT/hosted"
 ```
 
-The operator must retain the private run directory until teardown is confirmed. If interrupted, replace `hosted` with `retire` in the first command and use the same directory. Keep configuration, service journals, helper builds and secrets out of shared evidence. Retain the redacted identity, helper digests, deployment checks, readiness, attempts, measurements, listing digests, report and teardown receipt. Failed or incomplete runs remain separate. Offline replay checks internal consistency and never contacts Fastly.
+The operator must retain the private run directory until teardown is confirmed. If interrupted, replace `hosted` with `retire` in the first command and use the same directory. Keep configuration, service journals, helper builds and secrets out of shared evidence. Retain the redacted identity, helper digests, deployment checks, preflight, conditioning, readiness, attempts, measurements, listing digests, report and teardown receipt. Failed or incomplete runs remain separate. Offline replay checks internal consistency and never contacts Fastly. A reproduced blocked verdict prints the verdict and exits with code 1. An incomplete verification reports an error instead.

@@ -41,7 +41,7 @@ function preflight(batch,site,ping) {
     assert(Number.isSafeInteger(s.ms) && s.ms>=0 && Number.isInteger(s.status) && s.status>=0 && s.status<600);
     if (!ping) assert(s.status<200 || s.status>=300,'Unauthorized origin success');
   }
-  return batch.edge===site && batch.row.every(s=>s.pop===site && s.match && s.status===(ping?200:403));
+  return batch.edge===site && batch.row.every(s=>s.pop===site && s.match===true && s.status===(ping?200:403));
 }
 
 // Record a fixed unscored load before applying the original consecutive
@@ -57,6 +57,36 @@ function batchOK(batch,site) {
     assert(Number.isSafeInteger(s.ms) && s.ms>=0);
   }
   return batch.row.every(s=>s.denied===true && s.status===403);
+}
+function verifyReadiness(read,rows) {
+  const ready=read('readiness'),checks=read('preflight'),setup=read('conditioning');
+  for (const site of sites) {
+    const {pings,direct}=checks[site];
+    const placement=ready[site].transaction.at(-1).edge;
+    assert(pings.length>0 && pings.length<=20 && preflight(pings.at(-1),placement,true));
+    for (const ping of pings.slice(0,-1)) assert(!preflight(ping,ping?.edge,true));
+    assert.equal(direct.length,4);
+    for (const sample of direct) preflight(sample,placement,false);
+    assert(preflight(direct.at(-1),placement,false));
+  }
+  for (const site of sites) for (const bucket of Object.values(roles)) for (const role of Object.values(bucket)) {
+    const initial=setup[site][role];
+    const expected=checks[site].pings.at(-1).edge;
+    assert.equal(initial.length,waves);
+    for (const batch of initial) batchOK(batch,expected);
+    const batches=ready[site][role];
+    assert(batches.length<=8);
+    let n=0;
+    for (const batch of batches) {
+      assert(n<2);
+      n=batchOK(batch,expected)?n+1:0;
+    }
+    assert.equal(n,2);
+    const pop=batches.at(-1).edge;
+    assert.equal(pop,batches.at(-2).edge);
+    for (const [i,t] of plan.entries()) if (t.site===site && roles[t.budget][t.kind]===role && !rows[i].failure)
+      assert.equal(rows[i].edge,pop);
+  }
 }
 function verify(read) {
   const before=read('before'),identity=read('identity'),helpers=read('helpers');
@@ -80,33 +110,8 @@ function verify(read) {
     }
   }
   const {rows,events}=read('measurements');
-  const ready=read('readiness'),checks=read('preflight');
-  for (const site of sites) {
-    const {pings,direct}=checks[site];
-    const placement=ready[site].transaction.at(-1).edge;
-    assert(pings.length>0 && pings.length<=20 && preflight(pings.at(-1),placement,true));
-    assert.equal(direct.length,4);
-    for (const sample of direct) preflight(sample,placement,false);
-    assert(preflight(direct.at(-1),placement,false));
-  }
-  for (const site of sites) for (const bucket of Object.values(roles)) for (const role of Object.values(bucket)) {
-    const setup=read('conditioning')[site][role];
-    const expected=checks[site].pings.at(-1).edge;
-    assert.equal(setup.length,waves);
-    for (const batch of setup) batchOK(batch,expected);
-    const batches=ready[site][role];
-    assert(batches.length<=8);
-    let n=0;
-    for (const batch of batches) {
-      assert(n<2);
-      n=batchOK(batch,expected)?n+1:0;
-    }
-    assert.equal(n,2);
-    const pop=batches.at(-1).edge;
-    assert.equal(pop,batches.at(-2).edge);
-    for (const [i,t] of plan.entries()) if (t.site===site && roles[t.budget][t.kind]===role && !rows[i].failure)
-      assert.equal(rows[i].edge,pop);
-  }
+  assert.deepEqual(rows,read('attempts'));
+  verifyReadiness(read,rows);
   const pins=read('snapshots');
   snapshots(pins,events);
   assert.equal(pins[0].count,plan.length+Object.values(events).flat().length);
@@ -242,4 +247,4 @@ async function measure(dir,config,read,save) {
     if (fs.existsSync(path.join(dir,'resources.json'))) await retire(dir,read,save,config.digest);
   }
 }
-module.exports={measure,retire,verify,preflight,batchOK};
+module.exports={measure,retire,verify,verifyReadiness,preflight,batchOK};
