@@ -44,6 +44,20 @@ function preflight(batch,site,ping) {
   return batch.edge===site && batch.row.every(s=>s.pop===site && s.match && s.status===(ping?200:403));
 }
 
+// Record a fixed unscored load before applying the original consecutive
+// gate. No application key, successful credential or measurement is used.
+const waves=6;
+function batchOK(batch,site) {
+  if (!batch) return false;
+  assert.equal(batch.row.length,12);
+  assert.equal(batch.edge,site);
+  for (const s of batch.row) {
+    assert(Number.isInteger(s.status) && s.status>=0 && s.status<=599);
+    assert(s.status<200 || s.status>=300,'Unexpected unauthenticated success');
+    assert(Number.isSafeInteger(s.ms) && s.ms>=0);
+  }
+  return batch.row.every(s=>s.denied===true && s.status===403);
+}
 function verify(read) {
   const before=read('before'),identity=read('identity'),helpers=read('helpers');
   assert.deepEqual(before,read('after'));
@@ -76,15 +90,16 @@ function verify(read) {
     assert(preflight(direct.at(-1),placement,false));
   }
   for (const site of sites) for (const bucket of Object.values(roles)) for (const role of Object.values(bucket)) {
+    const setup=read('conditioning')[site][role];
+    const expected=checks[site].pings.at(-1).edge;
+    assert.equal(setup.length,waves);
+    for (const batch of setup) batchOK(batch,expected);
     const batches=ready[site][role];
     assert(batches.length<=8);
     let n=0;
     for (const batch of batches) {
       assert(n<2);
-      if (!batch) {n=0;continue;}
-      assert.equal(batch.row.length,12);
-      for (const s of batch.row) assert(!(s.status>=200 && s.status<300));
-      n=batch.row.every(s=>s.denied && s.status===403)?n+1:0;
+      n=batchOK(batch,expected)?n+1:0;
     }
     assert.equal(n,2);
     const pop=batches.at(-1).edge;
@@ -133,8 +148,8 @@ async function measure(dir,config,read,save) {
     }
     // GETs through the shield are guarded, no-store and unique. Only
     // readiness can be repeated. A lost measured response stays lost.
-    const ready={},checks={};
-    for (const site of sites) {
+    const ready={},checks={},conditioning={};
+    async function qualify(site) {
       const {pings,direct}=checks[site]={pings:[],direct:[]};
       for (let i=0;i<20;i++) {
         const ping=await request(site,'ping').catch(()=>null);
@@ -153,7 +168,18 @@ async function measure(dir,config,read,save) {
       }
       assert(preflight(direct.at(-1),placement,false),'Direct origin denial check incomplete');
       console.log(site,placement,'origin checked');
+      conditioning[site]={};
+      for (let i=0;i<waves;i++) {
+        for (const budget of [2000,1000]) for (const [kind,role] of Object.entries(roles[budget])) {
+          const batch=await request(site,'ready/'+budget+'/'+kind).catch(()=>null);
+          (conditioning[site][role]??=[]).push(batch);
+          save('conditioning',conditioning);
+          batchOK(batch,placement);
+        }
+        console.log(site,'unscored wave',i+1);
+      }
       ready[site]={};
+      let passed=true;
       for (const budget of [2000,1000]) for (const [kind,role] of Object.entries(roles[budget])) {
         const batches=ready[site][role]=[];
         let n=0;
@@ -162,17 +188,18 @@ async function measure(dir,config,read,save) {
           try {batch=await request(site,'ready/'+budget+'/'+kind);} catch { /* transport */ }
           batches.push(batch);
           save('readiness',ready);
-          if (batch) {
-            assert.equal(batch.row.length,12);
-            for (const s of batch.row) assert(!(s.status>=200 && s.status<300));
-          }
-          n=batch?.row.every(s=>s.denied && s.status===403)?n+1:0;
+          n=batchOK(batch,placement)?n+1:0;
           if (!n) await sleep(3000);
         }
-        assert.equal(n,2,'Readiness incomplete');
-        console.log(site,role,batches.at(-1).edge,'ready');
+        if (n!==2) passed=false;
+        console.log(site,role,placement,n===2?'ready':'blocked');
       }
+      return passed;
     }
+    // Let both independent read-only routes finish before teardown.
+    const status=await Promise.allSettled(sites.map(qualify));
+    for (const item of status) if (item.status==='rejected') throw item.reason;
+    assert(status.every(item=>item.value),'Readiness incomplete');
     assert.equal(new Set(sites.map(site=>ready[site].transaction.at(-1).edge)).size,2,'Same driver POP');
     const rows=[],delay={};
     for (const t of plan) {
@@ -215,4 +242,4 @@ async function measure(dir,config,read,save) {
     if (fs.existsSync(path.join(dir,'resources.json'))) await retire(dir,read,save,config.digest);
   }
 }
-module.exports={measure,retire,verify,preflight};
+module.exports={measure,retire,verify,preflight,batchOK};
