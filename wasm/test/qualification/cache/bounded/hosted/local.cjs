@@ -32,7 +32,7 @@ module.exports = async function local(config,budget,tests,save,experiment) {
       config.versions[budget][role].file,'http://127.0.0.1:'+backend.address().port);
     for (const t of tests) {
       const url = services[t.kind].service.baseUrl + (t.kind==='live'?'/live':'/page');
-      const fetchApp = token=>fetch(url,{headers:{'x-access':token},signal:AbortSignal.timeout(6000)});
+      const fetchApp = (token,hint)=>fetch(url,{headers:{...hint,'x-access':token},signal:AbortSignal.timeout(6000)});
       const signal=async op=>{
         const response=await fetch('http://127.0.0.1:'+backend.address().port+'/'+op,
           {headers:{'x-access':config.access+'.'+t.id+'.00'},signal:AbortSignal.timeout(6000)});

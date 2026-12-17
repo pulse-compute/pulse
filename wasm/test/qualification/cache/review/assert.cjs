@@ -1,0 +1,64 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {audit}=require('./audit.cjs');
+const {plan,sites,winner}=require('./plan.mjs');
+const {verify}=require('./hosted.cjs');
+const local=process.argv[2];
+assert(local,'Supply the completed local rehearsal');
+const read=name=>JSON.parse(fs.readFileSync(path.join(local,name+'.json')));
+const input=read('measurements');
+const check=({rows,events,delay},local=true)=>audit(rows,events,local,delay);
+const baseline=check(input);
+assert.equal(baseline.status,'passed');
+assert.equal(baseline.responses,1028);
+assert.deepEqual(baseline,read('report'));
+assert.equal(plan.length,180);
+assert.equal(plan.length,new Set(plan.map(t=>t.id)).size);
+assert.deepEqual(plan.map(t=>t.id),plan.map(t=>t.id).sort());
+for (const site of sites) for (const budget of [2000,1000]) {
+  const group=baseline.groups[site+'-'+budget];
+  assert.deepEqual([group.passed,group.policyCases,group.checks,group.confirmedRevocations,
+    group.pendingDropped],[45,25,257,2,22]);
+}
+const dimension=mode=>winner(plan.find(t=>t.mode===mode)).split(':');
+for (const [mode,i] of [['tenant',1],['audience',3],['representation',4],['advance',5]]) {
+  const primary=dimension(mode==='advance'?'seed-old':'base');
+  assert.deepEqual(dimension(mode).flatMap((x,j)=>x===primary[j]?[]:[j]),[i]);
+}
+const index=mode=>plan.findIndex(t=>t.mode===mode && t.kind==='bounded');
+function reject(mode,change) {
+  const data=structuredClone(input),row=data.rows[index(mode)];
+  change(row,data.events[row.id]);
+  assert.equal(check(data).status,'blocked',mode);
+}
+for (const mode of ['wrong-tenant','wrong-audience','stale-link','revoked-miss','changed-hit','stale-value'])
+  reject(mode,r=>Object.assign(r,{answer:'match',status:200}));
+reject('rollback',r=>r.label='filled');
+reject('expired-old',r=>r.label='hit');
+reject('retry-integrity',r=>r.label='hit');
+reject('recheck-new',r=>r.answer='other');
+reject('tenant',r=>r.private=false);
+reject('representation',(_,events)=>events.splice(events.findIndex(e=>e.op==='verify'),1));
+reject('prompt',r=>r.cold[1].label='filled');
+reject('slow',r=>r.held=0);
+assert.throws(()=>check({...input,rows:input.rows.slice(1)}));
+assert.throws(()=>check({...input,delay:{...input.delay,expiry1000:29999}}));
+assert.throws(()=>check(input,false));
+
+// Exercise the placement oracle in memory. Synthetic placements are never
+// written to measurement files and cannot substitute for signed-off QA.
+const placed=structuredClone(input);
+for (const [i,r] of placed.rows.entries()) {
+  r.edge=plan[i].site==='iad'?'AAA':'BBB';
+  for (const e of placed.events[r.id]) e.site=r.edge;
+  for (const s of r.cold?[...r.cold,...r.warm,...r.recovery]:[r]) s.pop=r.edge;
+}
+assert.equal(check(placed,false).status,'passed');
+placed.rows[0].cold[0].pop='CCC';
+assert.equal(check(placed,false).status,'blocked');
+const collapsed=JSON.parse(JSON.stringify(placed).replaceAll('"BBB"','"AAA"'));
+assert.throws(()=>check(collapsed,false),/Distinct application POPs/);
+assert.throws(()=>verify(read));
+console.log('ok - placement, schedule, policy, TTL, receipts and rejection controls');
