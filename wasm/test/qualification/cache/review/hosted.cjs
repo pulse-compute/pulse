@@ -33,6 +33,17 @@ function inspect(state,config,phase) {
   }
   return out;
 }
+function preflight(batch,site,ping) {
+  if (!batch) return false;
+  assert.match(batch.edge,/^[A-Z0-9]{3,8}$/);
+  assert.equal(batch.row.length,ping?1:12);
+  for (const s of batch.row) {
+    assert(Number.isSafeInteger(s.ms) && s.ms>=0 && Number.isInteger(s.status) && s.status>=0 && s.status<600);
+    if (!ping) assert(s.status<200 || s.status>=300,'Unauthorized origin success');
+  }
+  return batch.edge===site && batch.row.every(s=>s.pop===site && s.match && s.status===(ping?200:403));
+}
+
 function verify(read) {
   const before=read('before'),identity=read('identity'),helpers=read('helpers');
   assert.deepEqual(before,read('after'));
@@ -55,7 +66,15 @@ function verify(read) {
     }
   }
   const {rows,events}=read('measurements');
-  const ready=read('readiness');
+  const ready=read('readiness'),checks=read('preflight');
+  for (const site of sites) {
+    const {pings,direct}=checks[site];
+    const placement=ready[site].transaction.at(-1).edge;
+    assert(pings.length>0 && pings.length<=20 && preflight(pings.at(-1),placement,true));
+    assert.equal(direct.length,4);
+    for (const sample of direct) preflight(sample,placement,false);
+    assert(preflight(direct.at(-1),placement,false));
+  }
   for (const site of sites) for (const bucket of Object.values(roles)) for (const role of Object.values(bucket)) {
     const batches=ready[site][role];
     assert(batches.length<=8);
@@ -114,8 +133,26 @@ async function measure(dir,config,read,save) {
     }
     // GETs through the shield are guarded, no-store and unique. Only
     // readiness can be repeated. A lost measured response stays lost.
-    const ready={};
+    const ready={},checks={};
     for (const site of sites) {
+      const {pings,direct}=checks[site]={pings:[],direct:[]};
+      for (let i=0;i<20;i++) {
+        const ping=await request(site,'ping').catch(()=>null);
+        pings.push(ping);
+        save('preflight',checks);
+        if (preflight(ping,ping?.edge,true)) break;
+        await sleep(3000);
+      }
+      const placement=pings.at(-1)?.edge;
+      assert(preflight(pings.at(-1),placement,true),'Helpers unavailable');
+      for (let i=0;i<4;i++) {
+        const batch=await request(site,'diagnostic').catch(()=>null);
+        direct.push(batch);
+        save('preflight',checks);
+        preflight(batch,placement,false);
+      }
+      assert(preflight(direct.at(-1),placement,false),'Direct origin denial check incomplete');
+      console.log(site,placement,'origin checked');
       ready[site]={};
       for (const budget of [2000,1000]) for (const [kind,role] of Object.entries(roles[budget])) {
         const batches=ready[site][role]=[];
@@ -178,4 +215,4 @@ async function measure(dir,config,read,save) {
     if (fs.existsSync(path.join(dir,'resources.json'))) await retire(dir,read,save,config.digest);
   }
 }
-module.exports={measure,retire,verify};
+module.exports={measure,retire,verify,preflight};
