@@ -48,6 +48,39 @@ The two strong listings matched at 2,211 keys, comprising 180 activations and 2,
 - In LHR trial 7316 the driver received 503 while checking that the prompt owner held the claim. The application returned the expected fill and hits. Without the owner signal this trial cannot prove overlapping requests.
 - In LHR trial 7345 all eleven slow probe followers released their waits. The owner's trace reached the content request and expired before recording response headers. Its following burst also had no warm hits.
 
+### Timing replay of attempt 3
+
+The strongest predictor was how far apart two requests reached the origin. Subtract the follower's initial authorization receipt (`current`) from the owner's final authorization receipt (`verify`). A positive gap means the owner still had to finish rechecking when the follower reached authorization. A negative gap means the owner had already reached recheck. Compare this gap with the existing 150 ms cap.
+
+| Cold readers in single-fill trials | Compared | Hits | Largest hit gap | Timeouts | Smallest timeout gap | Disagreements |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Application | 184 | 93 | 112 ms | 91 | 189 ms | 0 |
+| Probe | 162 | 83 | 50 ms | 79 | 219 ms | 0 |
+
+This comparison covers prompt, slow and revocation bursts. It excludes 16 revoked clients and all 22 followers of the two unsuccessful owners. It includes trial 7316 despite its failed overlap check. The replay reports all exclusions and preserves the original verdict. Origin clocks can differ across machines. Authorization precedes lookup and the owner still has to publish after verification. The gap is a retrospective estimate of overlap. Only guest probes measure wait behavior directly.
+
+| Trials | Timing evidence |
+| --- | --- |
+| 3307, 7308 | The interval from content receipt to owner recheck receipt was 335 and 509 ms. Other prompt trials took 46–65 ms. In 7308 the guest spent 468.6 ms on the recheck round trip and 0.75 ms inserting and closing. All eleven followers timed out. |
+| 3337, 3343 | The driver launched each burst's followers within 2 ms. Their initial authorization receipts spanned 763 and 678 ms. The last two in each burst hit, arriving 693–794 ms after content receipt against a 700 ms hold. |
+| 3428, 3434 | The allowed sibling reached authorization 247 and 177 ms ahead of the revoked client. Successful revocation probes had at most 3 ms separation. Publication depends on the revoked client's pending handshake. Both siblings dropped their waits after about 151 ms. |
+| 3314 | Warm reader 23 acquired the entry, started recheck at 528 ms and expired at 2,000 ms without a completed recheck. |
+| 7316 | The driver failed to confirm the hold. The owner's initial authorization and content receipts were 596 ms apart. The followers reached authorization 29–35 ms before the content receipt. |
+| 7338 | Follower 05 reached authorization 711 ms after content receipt. The 700 ms barrier required all eleven releases. The owner failed and the late follower acquired ownership and expired. |
+| 7345 | The first content receipt followed initial owner authorization by 553 ms. The first barrier followed it by another 702 ms. Together they exceeded the 1,000 ms budget even though all followers dropped. |
+
+The content receipt follows a strong activation listing. The retained records cannot divide earlier delay between that listing, scheduling and transit. For the next diagnostic, time the listing within the request and record the held and dropped marker operations. Preserve the original recheck, hold, reserve and wait rules. Keep diagnostics out of the scored schedule.
+
+Run after verifying the retained evidence. Set RUN to the extracted local or live3 directory. The diagnostic checks the original audit against the saved report and exits 1 for a reproduced hold. The separate test checks the replay and injects controlled delays into the pinned application Wasm.
+
+```sh
+q=wasm/test/qualification/cache/review
+node "$q/test-timing.cjs" "$BUNDLE" "$DIGEST" "$RUN"
+node "$q/timing.cjs" "$RUN"
+```
+
+With a simulated fill at 700 ms, lookup at 549 ms timed out and lookup at 551 ms hit under both budgets. A ready hit with a recheck beyond the deadline returned 504. These tests exercise the consumer's decisions under supplied delays. The hosted source of those delays remains open.
+
 ### Disposition
 
 Keep the application and probe results separate. The next diagnostic should measure time from the owner's content request to publication alongside the followers' authorization, lookup and release times. For the failed slow probes, preserve the owner barrier and record when the signal arrives at the origin. Repeat the affected paths on both sites with the original 150 ms cap and both budgets before a fresh full comparison. These observations do not establish a platform fault or justify changing a production timeout.
