@@ -20,6 +20,23 @@ async function handle(req) {
   }
   if (req.method!=='GET') return result(405,null);
   const route=new URL(req.url).pathname;
+  // Separate driver and origin propagation from the application checks.
+  // Never fetch a protected value or create a trial key during preflight.
+  if (route==='/ping' || route==='/diagnostic') {
+    const ping=route==='/ping';
+    const sample=async()=>{
+      const start=Date.now();
+      try {
+        const res=await fetch('https://origin.test/'+(ping?'ready':'current'),{
+          backend:'origin',cacheOverride:new CacheOverride('pass'),
+          headers:{'fastly-debug':'1','x-access':'unauthenticated'}});
+        const body=await res.text();
+        const served=/^cache-[a-z0-9-]+-([A-Z0-9]{3,8})$/.exec((res.headers.get('x-served-by')||'').trim());
+        return {status:res.status,match:body===(ping?'bound-05':''),ms:Date.now()-start,pop:served?.[1]||null};
+      } catch {return {status:0,match:false,ms:Date.now()-start,pop:null};}
+    };
+    return result(200,{edge:env('FASTLY_POP'),row:await Promise.all(Array.from({length:ping?1:12},sample))});
+  }
   const ready=/^\/ready\/(1000|2000)\/(bounded|probe)$/.exec(route);
   const t=ready?{budget:Number(ready[1]),kind:ready[2],id:'0000',mode:'readiness'}:
     plan.find(row=>route==='/test/'+row.id);

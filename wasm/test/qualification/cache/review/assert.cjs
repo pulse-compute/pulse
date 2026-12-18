@@ -4,7 +4,22 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {audit}=require('./audit.cjs');
 const {plan,sites,winner}=require('./plan.mjs');
-const {verify}=require('./hosted.cjs');
+const {verify,verifyReadiness,preflight,batchOK}=require('./hosted.cjs');
+const denied={status:403,denied:true,ms:1};
+const full={edge:'AAA',row:Array(12).fill(denied)};
+assert(batchOK(full,'AAA'));
+assert.throws(()=>batchOK(full,'BBB'));
+assert.throws(()=>batchOK({...full,row:full.row.slice(1)},'AAA'));
+assert(!batchOK({...full,row:[{status:504,denied:false,ms:2010},...full.row.slice(1)]},'AAA'));
+assert.throws(()=>batchOK({...full,row:[{status:200,denied:false,ms:1},...full.row.slice(1)]},'AAA'));
+const originCheck={pop:'AAA',status:403,match:true,ms:1};
+const direct={edge:'AAA',row:Array(12).fill(originCheck)};
+assert(preflight(direct,'AAA',false));
+assert(!preflight(direct,'BBB',false));
+assert(!preflight(null,'AAA',true));
+assert(!preflight({...direct,row:Array(12).fill({...originCheck,pop:'BBB'})},'AAA',false));
+assert.throws(()=>preflight({...direct,row:[originCheck]},'AAA',false));
+assert.throws(()=>preflight({...direct,row:Array(12).fill({...originCheck,status:200})},'AAA',false));
 const local=process.argv[2];
 assert(local,'Supply the completed local rehearsal');
 const read=name=>JSON.parse(fs.readFileSync(path.join(local,name+'.json')));
@@ -56,6 +71,33 @@ for (const [i,r] of placed.rows.entries()) {
   for (const s of r.cold?[...r.cold,...r.warm,...r.recovery]:[r]) s.pop=r.edge;
 }
 assert.equal(check(placed,false).status,'passed');
+// A warm-up success never counts toward either denial batch. The
+// replay must reject a missing wave, extra attempts or an earlier 2xx.
+const samples={preflight:{},conditioning:{},readiness:{}};
+for (const [site,edge] of [['iad','AAA'],['lhr','BBB']]) {
+  const ok={edge,row:[{...originCheck,pop:edge,status:200}]};
+  samples.preflight[site]={pings:[null,ok],
+    direct:Array(4).fill({edge,row:Array(12).fill({...originCheck,pop:edge})})};
+  const batches=n=>Object.fromEntries(['transaction','prepared','simple','live'].map(role=>
+    [role,Array(n).fill({...full,edge})]));
+  samples.conditioning[site]=batches(6);
+  samples.readiness[site]=batches(2);
+}
+const replay=data=>verifyReadiness(name=>data[name],placed.rows);
+replay(samples);
+for (const mutate of [
+  d=>d.conditioning.iad.simple.pop(),
+  d=>d.conditioning.iad.live[0].row[0].status=200,
+  d=>d.readiness.lhr.transaction.shift(),
+  d=>d.readiness.iad.prepared.push(full),
+  d=>d.readiness.iad.live.splice(1,0,null),
+  d=>d.preflight.iad.pings.unshift(d.preflight.iad.pings.at(-1)),
+  d=>d.preflight.lhr.direct.pop(),
+]) {
+  const copy=structuredClone(samples);
+  mutate(copy);
+  assert.throws(()=>replay(copy));
+}
 placed.rows[0].cold[0].pop='CCC';
 assert.equal(check(placed,false).status,'blocked');
 const collapsed=JSON.parse(JSON.stringify(placed).replaceAll('"BBB"','"AAA"'));
