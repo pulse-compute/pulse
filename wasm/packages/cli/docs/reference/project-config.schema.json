@@ -445,6 +445,21 @@
       },
       {
         "required": false,
+        "default": "omitted",
+        "allowed": "—",
+        "precedence": "Configuration value.",
+        "security": "No special handling.",
+        "diagnostics": [
+          "PULSE_HOST_EXTENSION_BINDING"
+        ],
+        "description": "Lowercase SHA-256 of the reviewed contribution set. Conventional profiles use fastly.bindings.returningSha256. Required for returning execution together with maxDurationMs.",
+        "path": "fastly.returningSha256",
+        "scope": "Fastly Native returning effects",
+        "section": "fastly",
+        "type": "string"
+      },
+      {
+        "required": false,
         "default": "omitted (stdout)",
         "allowed": "—",
         "precedence": "Configuration value.",
@@ -1288,6 +1303,9 @@
           "kind": "integer",
           "minimum": 1,
           "maximum": 1048576
+        },
+        "fastly.returningSha256": {
+          "kind": "optional-string"
         },
         "fastly.logEndpoint": {
           "kind": "optional-string"

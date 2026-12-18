@@ -1,0 +1,269 @@
+{
+  "task": "CACHE-00",
+  "date": "2026-12-14",
+  "branch": "latest",
+  "sourceRevision": "4609fbac84d61677e61a57b7ff58bd6c023507cb",
+  "sourceTree": "6e6a917d9d20da671c51ec4af31db62735b7f772",
+  "workingTree": "clean",
+  "scope": "Focused development evidence only. No candidate cache service, release seal or hosted test.",
+  "toolchain": {
+    "node": "v24.24.0",
+    "pnpm": "12.4.2",
+    "lockSha256": "c2f2f034698dc635f610e1b33f27228f9766fbef90b05d1605e4534b5ec92cb0",
+    "build": "passed",
+    "restore": "Initial install and in-place retry stopped on ignored esbuild scripts. Discarded generated workspace edit and retried from fresh root node_modules with frozen lock, offline and scripts disabled. All 209 packages restored."
+  },
+  "tests": {
+    "status": "passed",
+    "exitCode": 0,
+    "cleanup": "passed",
+    "groups": [
+      {
+        "group": "lifecycle",
+        "status": "passed",
+        "completed": 4,
+        "reportSha256": "c021366f727bd8e8e44aa75ab813d3f64529a51a48137a6ee4b199abaa87df0b",
+        "durationMsByTask": {
+          "lifecycle-contract": 376,
+          "native-lifecycle": 6858,
+          "fastly-lifecycle": 43242,
+          "lifecycle-foundation": 51726
+        }
+      },
+      {
+        "group": "terminal",
+        "status": "passed",
+        "completed": 4,
+        "reportSha256": "39096753b9a096cf7e411a33f5110babae155e7d378493bae20c1eb0d5f2b45a",
+        "durationMsByTask": {
+          "grip-terminal": 28638,
+          "fastly-router-terminal": 46137,
+          "cli-report-host-extensions": 46043,
+          "fastly-native-platform-capabilities": 322405
+        }
+      },
+      {
+        "group": "package",
+        "status": "passed",
+        "completed": 4,
+        "reportSha256": "de19754d3b8989b1f2036259abed15a74c39bde4e5218ad52b607291bbdd96b8",
+        "durationMsByTask": {
+          "package-reachability": 1858,
+          "package-exports": 468,
+          "terminal-installed": 105748,
+          "terminal-qualification-contract": 819
+        }
+      },
+      {
+        "group": "redaction",
+        "status": "passed",
+        "completed": 1,
+        "reportSha256": "dad95dcb441294446bfc8fcea4a82f9b2694cb822f7a63f8b41c192847d8a359",
+        "durationMsByTask": {
+          "config-secrets-kv-redaction": 1422
+        }
+      }
+    ]
+  },
+  "separateLocalReplay": {
+    "engine": "Viceroy 0.22.0",
+    "sha256": "f36b911a9ffd2c85816d62f5a56d347e40530f9b62cbeaa9bac128bc2eeb1c32",
+    "reason": "Optional HTTP replays skipped in the registry run. Reran these scripts with PULSE_VICEROY_BIN.",
+    "scripts": [
+      {
+        "script": "wasm/test/provider/assert-fastly-transport-recovery.cjs",
+        "status": "passed",
+        "localResults": 5,
+        "logSha256": "7ad1d09aa7468fbcb3f35279bf78595b7aa7f58f42ac1c677453b34c792f688b"
+      },
+      {
+        "script": "wasm/test/provider/assert-fastly-fetch-deadlines.cjs",
+        "status": "passed",
+        "localResults": 9,
+        "logSha256": "c3a8c145012d38d02152ed8414764ee87968fef6e0afeb768086cb01798af89b"
+      },
+      {
+        "script": "wasm/test/provider/assert-fastly-send-error-detail.cjs",
+        "status": "passed",
+        "localResults": 9,
+        "logSha256": "da8ae7d66ead0919b3a76c745209124e8007142ade1d6dea7b76239520e6d818"
+      },
+      {
+        "script": "wasm/test/provider/assert-fastly-transport-details.cjs",
+        "status": "passed",
+        "localResults": 8,
+        "logSha256": "d4476569dd7723ed938f3e0ec4ff1aab8e02c58884ca1533f952fa3bfb0ed7ee"
+      }
+    ]
+  },
+  "installedTerminal": {
+    "receiptSha256": "0349427ebe015891615ec2cadfa55b397ba22216102a515d60bf75f6ad7a3ab0",
+    "outsideCheckout": true,
+    "packages": 20,
+    "packageClosureVerified": true,
+    "negativeCases": 15,
+    "unusedDeclarationsByteIdenticalOnSamePlan": true,
+    "transportQualified": false,
+    "binaries": [
+      {
+        "id": "fanout",
+        "bytes": 27510,
+        "sha256": "cd789e57b8b7be4c8ab2fd51cbff81eb7a409e015a72179c7c30f90cdab6175a",
+        "cacheImports": 0
+      },
+      {
+        "id": "fanout-router",
+        "bytes": 29073,
+        "sha256": "ac7db50a833fa62a59f38007558e063abea6234412a0b95eb7362276c625f807",
+        "cacheImports": 0
+      },
+      {
+        "id": "websocket",
+        "bytes": 27515,
+        "sha256": "a776b28019661b673fcb0faa96fa9b63946276245e0662000f6eb509158c208a",
+        "cacheImports": 0
+      },
+      {
+        "id": "websocket-router",
+        "bytes": 29078,
+        "sha256": "408f00a5e866042760f7b07257da628cb1cd6a6aa6c0a732584911dabe8e33a6",
+        "cacheImports": 0
+      },
+      {
+        "id": "independent",
+        "bytes": 27510,
+        "sha256": "6cb1231c4582aab621f60436d8537252f490ae09180647013d7580ce1fbad364",
+        "cacheImports": 0
+      },
+      {
+        "id": "absent",
+        "bytes": 23444,
+        "sha256": "af970ab8e57e822cebf3c16c08a710b03f0db9bc211cf79c53c583c9cab31360",
+        "cacheImports": 0
+      },
+      {
+        "id": "unused",
+        "bytes": 23444,
+        "sha256": "c072be3c3186cd450587e219615f9ec14fc1d6787b8e90816df6b2d4b3aa2b11",
+        "cacheImports": 0
+      },
+      {
+        "id": "generic",
+        "bytes": 25175,
+        "sha256": "cbcf6abf78f3304143847248049ac481314a059db91bd5056952f2663dca4d2e",
+        "cacheImports": 0
+      }
+    ]
+  },
+  "comparison": {
+    "stock": "1.0.0-rc.1",
+    "files": [
+      {
+        "path": "wasm/packages/contracts/src/provider/host-extension.js",
+        "pkg": "@pulse-compute/wasm-contracts",
+        "sha256": "b15a4182e02e0fb44fa030a8f773a55bd8f1a585fb860c5dea5d0aec9c80ffcf",
+        "stockSha256": "b15a4182e02e0fb44fa030a8f773a55bd8f1a585fb860c5dea5d0aec9c80ffcf"
+      },
+      {
+        "path": "packages/provider-fastly/src/build/host-extensions.js",
+        "pkg": "@pulse-compute/provider-fastly",
+        "sha256": "ed646194027959a48550e579501c1318ba684a18f8512d947cbf5397e628c586",
+        "stockSha256": "ed646194027959a48550e579501c1318ba684a18f8512d947cbf5397e628c586"
+      },
+      {
+        "path": "packages/provider-fastly/src/build/lifecycle.js",
+        "pkg": "@pulse-compute/provider-fastly",
+        "sha256": "9e87759d33599f1b2dacc2444c281a1a4972005da6f2122c7319c82031ad317e",
+        "stockSha256": "9e87759d33599f1b2dacc2444c281a1a4972005da6f2122c7319c82031ad317e"
+      },
+      {
+        "path": "wasm/packages/runtime-core-as/src/compiler/canonical-native.js",
+        "pkg": "@pulse-compute/wasm-runtime-core-as",
+        "sha256": "4a2d6fd2e63d2f94c7eb0eabcd30bad43683812861718e1fbabedd8d30592beb",
+        "stockSha256": "4a2d6fd2e63d2f94c7eb0eabcd30bad43683812861718e1fbabedd8d30592beb"
+      },
+      {
+        "path": "wasm/packages/cli/src/internal/report/host-evidence.js",
+        "pkg": "@pulse-compute/cli",
+        "sha256": "5722f0accb1598544071aecd433c9dfce38d4ad50947d7e114ae30046b49a3ef",
+        "stockSha256": "5722f0accb1598544071aecd433c9dfce38d4ad50947d7e114ae30046b49a3ef"
+      },
+      {
+        "path": "packages/provider-fastly/src/build/native-platform-capabilities.js",
+        "pkg": "@pulse-compute/provider-fastly",
+        "sha256": "db45000c76e8bc348f6cb6eaa59e4414a90393efcb8b47515ebc5f32e00d17ec",
+        "stockSha256": "e5fecbcd17405b54c457da0cb1c7fee465c7fdad04fa1a3c1c5f2ec35a23cb22"
+      },
+      {
+        "path": "packages/provider-fastly/src/testing/native-platform-capabilities-host.js",
+        "pkg": "@pulse-compute/provider-fastly",
+        "sha256": "96bde1b20796f020af8fc065c3e066d4c803ce56460da078dd2b7544dc5aa45f",
+        "stockSha256": "96bde1b20796f020af8fc065c3e066d4c803ce56460da078dd2b7544dc5aa45f"
+      }
+    ]
+  },
+  "spike": {
+    "zipSha256": "f873a2fe1ff64f6d0de78e4251a275a25b7673a085c1eb80bbbdfd7704ab20f1",
+    "patchSha256": "c786b6e78eb74af638764bca8117f023ff093014e202c07227b1689c7920f87e",
+    "transactionWasmSha256": "b8a28741e8dcae29cd07f623f0fba575d68110918945e9246b43383580516967",
+    "replayUsingBranchMock": {
+      "matchedTraceSha256": "4f75e26c75b238379f0eae9260a69be7b6e53f10e21dc735450ead85480142d6",
+      "oneSendEach": true,
+      "cases": [
+        "success",
+        "deny",
+        "early",
+        "oversize",
+        "lookup",
+        "state",
+        "insert",
+        "body",
+        "read",
+        "stale",
+        "hit",
+        "empty-hit",
+        "too-big-hit",
+        "write",
+        "close",
+        "transport"
+      ]
+    },
+    "patchedRcAudit": {
+      "matchedAuditSha256": "0601f89d18764e0d2b733527ad772fb92d840fbba8cffd658f6ef7e3d9dd84f6",
+      "rejections": [
+        {
+          "name": "stock interface",
+          "code": "PROTOCOL"
+        },
+        {
+          "name": "unknown service",
+          "code": "PROTOCOL"
+        },
+        {
+          "name": "wrong target",
+          "code": "TARGET"
+        },
+        {
+          "name": "ambiguous contribution",
+          "code": "CONFLICT"
+        },
+        {
+          "name": "grouped cache operation",
+          "code": "PLACEMENT"
+        },
+        {
+          "name": "changed source",
+          "code": "SOURCE"
+        },
+        {
+          "name": "wrong signature",
+          "code": "SIGNATURE"
+        },
+        {
+          "name": "omitted imports",
+          "code": "IMPORT"
+        }
+      ]
+    }
+  }
+}

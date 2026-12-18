@@ -4,6 +4,19 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add experimental Fastly Native support for trusted host extensions that
+  return a result to the handler. Execution requires an explicit request
+  deadline and a SHA-256 pin for the reviewed contribution set. An operation
+  can opt into a bounded wait within that deadline. The cache fixtures remain
+  qualification examples outside the published package set.
+- Fix log and error redaction so a shorter registered secret can no longer split
+  a longer one and expose its remainder, and inserted `<redacted>` markers are
+  never rewritten. Redaction now makes one longest-first pass in the JavaScript
+  runtime, Fastly Native and the retained Entities adapter. Conditional KV text
+  now redacts as complete strings or quoted JSON tokens on both targets instead
+  of substrings, so short keys, field names and values no longer mask ordinary
+  words; Secret Store values keep substring redaction.
+
 ## 1.0.0-rc.1 — Release Candidate (2026-11-26)
 
 - Add public incoming binary uploads through `s3.putBody` on Node JavaScript,

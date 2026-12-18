@@ -234,7 +234,7 @@ A discriminated event test case is missing or violates the canonical bounded eve
 | [`PULSE_HOST_EXTENSION_SIGNATURE`](#pulse-host-extension-signature) | A host import has an invalid or mismatched ABI signature. | `3` |
 | [`PULSE_HOST_EXTENSION_IMPORT`](#pulse-host-extension-import) | The final Wasm import audit does not match the admitted policy. | `3` |
 | [`PULSE_HOST_EXTENSION_PLACEMENT`](#pulse-host-extension-placement) | The authored terminal handoff is outside its admitted placement. | `3` |
-| [`PULSE_HOST_EXTENSION_BINDING`](#pulse-host-extension-binding) | The authored terminal handoff has no valid static backend binding. | `3` |
+| [`PULSE_HOST_EXTENSION_BINDING`](#pulse-host-extension-binding) | The host extension is missing a valid target binding. | `3` |
 | [`PULSE_CALL_SOURCE_ENTRY`](#pulse-call-source-entry) | Computation calls need a selected project HTTP caller. | `3` |
 | [`PULSE_CALL_SOURCE_CONTEXT`](#pulse-call-source-context) | The computation caller context parameter is unsupported. | `3` |
 | [`PULSE_CALL_SOURCE_FORM`](#pulse-call-source-form) | Computation call syntax is not a direct static call. | `3` |
@@ -303,7 +303,7 @@ The host contribution protocol or service is unsupported.
 
 **Remediation**
 
-1. Use pulse.host-extension.v1 and the admitted terminal-request-backend.v1 service.
+1. Use pulse.host-extension.v1 with a service admitted by the selected target.
 
 <a id="pulse-host-extension-owner"></a>
 ### `PULSE_HOST_EXTENSION_OWNER` — Host Extension Owner
@@ -348,7 +348,7 @@ The selected target does not admit this host contribution.
 
 **Remediation**
 
-1. Select the admitted Fastly Native target; automatic fallback is not available.
+1. Select a Fastly Native provider with the required execution binding. Admission alone does not enable execution.
 
 <a id="pulse-host-extension-source"></a>
 ### `PULSE_HOST_EXTENSION_SOURCE` — Host Extension Source
@@ -408,12 +408,12 @@ The authored terminal handoff is outside its admitted placement.
 
 **Remediation**
 
-1. Return one direct handoff from a plain handler or selected Router route. Remove surrounding effects, middleware composition, parallel handoffs, escaped tokens and unsupported helpers.
+1. Return terminal handoffs directly. Bind returning effects to a local in the handler or selected Router route. Keep the services separate and ungrouped.
 
 <a id="pulse-host-extension-binding"></a>
 ### `PULSE_HOST_EXTENSION_BINDING` — Host Extension Binding
 
-The authored terminal handoff has no valid static backend binding.
+The host extension is missing a valid target binding.
 
 - **Category:** `compile`
 - **CLI exit class:** `3`
@@ -423,7 +423,7 @@ The authored terminal handoff has no valid static backend binding.
 
 **Remediation**
 
-1. Configure the literal backend key for the selected profile and target; do not pass dynamic backend values.
+1. Configure the literal backend for terminal handoff or fastly.maxDurationMs and a reviewed fastly.bindings.returningSha256 for returning execution.
 
 <a id="pulse-call-source-entry"></a>
 ### `PULSE_CALL_SOURCE_ENTRY` — Call Source Entry

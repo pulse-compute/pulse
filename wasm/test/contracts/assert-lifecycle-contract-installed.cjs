@@ -25,6 +25,7 @@ try {
   assert.equal(tarballs.length, 1);
   fs.writeFileSync(path.join(temporary, 'package.json'), JSON.stringify({ name: 'lifecycle-consumer', private: true }));
   run(['--ignore-workspace', 'add', '--offline', '--ignore-scripts', path.join(temporary, tarballs[0])]);
+  fs.copyFileSync(path.join(__dirname, '../fixtures/returning-cache/definitions.cjs'), path.join(temporary, 'definitions.cjs'));
   for (const script of ['assert-lifecycle-contract.cjs', 'assert-resource-admission.cjs', 'assert-host-extension-contract.cjs']) {
     fs.copyFileSync(path.join(__dirname, script), path.join(temporary, 'check.cjs'));
     const output = execFileSync(process.execPath, [path.join(temporary, 'check.cjs'), '--installed'], {

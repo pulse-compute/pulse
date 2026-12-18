@@ -209,3 +209,17 @@ export function transfer(): void { __pulse_response_transferred() }
 
 // The terminal service binds to the same structural lifecycle and authority.
 require('./assert-fastly-host-extensions.cjs');
+require('./assert-fastly-cache-admission.cjs');
+require('./assert-fastly-returning-wait-admission.cjs');
+require('./assert-fastly-returning-wait.cjs');
+require('./assert-fastly-returning-execution.cjs');
+require('./assert-fastly-returning-operators.cjs');
+async function returningChecks() {
+  await require('./assert-fastly-returning-faults.cjs').main();
+  await require('./assert-fastly-returning-bounded-cache.cjs').main();
+  await require('./assert-fastly-bounded-operators.cjs').main();
+}
+returningChecks().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -402,6 +402,8 @@ function normalizePackageBuilderResult(input, authorityInput = {}) {
   };
   const canonicalEffects = Object.freeze(array('canonicalEffects')
     .map((entry) => normalizeCanonicalPackageEffect(entry, authority)));
+  const realizationArtifacts = array('realizationArtifacts');
+  require('../provider/host-extension').returning.checkPackageEffects(canonicalEffects, realizationArtifacts);
   const canonicalIntrinsics = array('canonicalIntrinsics');
   assertSourceOrdered(canonicalEffects, 'package builder result.canonicalEffects');
   assertSourceOrdered(canonicalIntrinsics, 'package builder result.canonicalIntrinsics');
@@ -426,7 +428,7 @@ function normalizePackageBuilderResult(input, authorityInput = {}) {
       resultAdapters: array('resultAdapters'),
       schemaReferences: array('schemaReferences'),
       cryptoRequirements: array('cryptoRequirements'),
-      realizationArtifacts: array('realizationArtifacts'),
+      realizationArtifacts,
       inspectionArtifacts: array('inspectionArtifacts'),
       managedHandlers: array('managedHandlers'),
       guestUnits: Object.freeze(array('guestUnits').map(normalizeCanonicalGuestUnitContribution))
@@ -579,6 +581,7 @@ function normalizePackageLoweringBundle(input) {
       if (artifact.kind === host.KIND && !packages.some(owner => owner.package === artifact.package && owner.contractId === artifact.contractId))
         host.fail('OWNER', 'Host contribution must belong to a selected package in the lowering bundle.');
     }
+    if (host) host.returning.checkPackageEffects(operations.map(op => op.canonicalEffect), artifacts);
     return immutableData(artifacts, `package lowering bundle.${name}`).slice()
       .sort((left, right) => String(left.id || '').localeCompare(String(right.id || '')));
   };

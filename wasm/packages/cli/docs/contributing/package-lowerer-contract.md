@@ -626,10 +626,161 @@ of Pulse releases; exact protocol versions determine compatibility.
 | Record | Exact fields |
 | --- | --- |
 | Envelope | `version: pulse.host-extension.v1`, package-prefixed unique `id`, `kind: host-extension`, `mediaType: text/assemblyscript`, `package`, `contractId`, `data` |
-| Data | `target`, owned `operation`, `service: terminal-request-backend.v1`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
+| Data | `target`, owned `operation`, `service` (`terminal-request-backend.v1` or `returning.v1`), returning-only `definition` and optional `runtime`, inline `source`, lowercase SHA-256 `sha256`, package-owned `entry`, `imports` |
 | Target | Exact `provider`, `target: native`, `targetId` |
 | Function import | `module`, `name`, ordered `parameters`, ordered `results` |
 | Optional provider target `hostExtensions` | `version: pulse.host-extension-admission.v1`, `protocols`, `services` |
+
+For [returning effects](../architecture/current-contracts.md#fastly-native-returning-effect-admission),
+use the existing `@pulse-compute/wasm-contracts/provider/toolchain` export.
+The trusted external lowerer supplies the following data to
+`hostExtensions.returning.binding(definition, entry)`. Use its return value
+as the contribution's entire `data` record.
+
+```js
+const definition = {
+  id: 'sensor.v1',
+  operation: 'sample',
+  inputs: [{ name: 'channel', type: 'number' }],
+  variants: [{ status: 'ready', fields: [{ name: 'ok', type: 'boolean' }] }],
+  imports: [{ module: 'sensor', name: 'measure', parameters: ['i64'], results: ['f32'] }]
+};
+const data = hostExtensions.returning.binding(definition, '__sensor_sample');
+```
+
+The example tests admission with a synthetic ABI. It carries no host
+execution grant. The selected package owns its manifest, declarations,
+import binding, diagnostics and effect ranges. No registry change is needed.
+
+| Definition | Rules |
+| --- | --- |
+| `id`, `operation` | Versioned package service such as `sensor.v1` and its exact operation. One package, contract and service per returning plan. |
+| `inputs` | 1–16 ordered, unique names typed `string`, `number` or `boolean`. An optional paired `from` operation and `field` require a direct reference to a previously bound result with a matching field type. |
+| `variants` | 1–16 distinct status tags with up to 16 additional named scalar fields each. String fields may constrain `values` to 1–32 distinct literals. |
+| `imports` | Ordered ABI declarations. The first uses the entry symbol. Subsequent declarations append an underscore and the import name. |
+| `wait` | Optional per-operation record for bounded readiness. Requires runtime source. Omit it for an ordinary synchronous operation. |
+
+For example, a synthetic sensor operation can declare
+`wait: { version: 'bounded-wait.v1', capMs: 150, reserveMs: 250 }`.
+Both numbers are required whole milliseconds from 0 through 30,000. The
+cap limits the operation's wait and the reserve leaves time within the
+original request deadline for continuation. A zero cap requests no blocking.
+These example values are specific to the fixture. There are no defaults,
+per-call overrides or new handler parameters.
+
+Keep pending and acquired host handles inside the trusted implementation.
+In a plan selecting a wait, no package operation may declare
+`fastly_async_io.select`, `fastly_async_io.is_ready` or
+`wasi_snapshot_preview1.clock_time_get`. The provider supplies the baseline.
+Final import audit and CLI replay require the exact select and monotonic
+clock signatures as well as every package declaration. Changing the wait
+record changes the source identity and the reviewed grant. Bounded reports
+include the recomputed `hostAudits[].returningGrantSha256` for comparison
+with the reviewed pin. This digest does not prove project approval.
+
+Only readers that explicitly understand this version can select or audit
+the operation. A pinned Fastly Native build requires a request budget and
+the returning driver. Import declarations alone cannot execute a wait.
+
+Use a literal resource equal to `definition.id`, empty payload, `variable`
+placement, `object` result and consecutive `package-call-argument` indexes
+from 1 after the handler context. The package resolves calls by lexical
+symbol and retains authored locations. A field reference establishes lexical
+provenance only. Runtime ownership and consumption require an execution binding.
+
+For experimental Fastly Native execution, a trusted package can supply
+self-contained AssemblyScript as a third argument to `binding`. Each operation
+provides `<entry>_run(...inputs): PulseResult` and `<entry>_dispose(): void`.
+Inputs map to `string`, `f64` and `bool` in order. Return `new PulseResult(status)`
+and add fields with `.text(name, value)`, `.numeric(name, value)` or
+`.flag(name, value)`. Check `pulseReturningActive()` between calls. Dispose runs
+once per selected operation on ordinary invocation close even for untaken
+branches. Do not depend on cleanup after traps. The package must safely
+release outstanding resources and bound work within synchronous host calls.
+
+For a bounded operation also define `<entry>_skip(): PulseResult`. Return
+a declared variant without starting host work. The driver calls this in
+place of `_run` if less than one whole millisecond is available. At entry
+time `S` it clamps the cap to the time left before the original deadline
+minus the reserve, then adds the allowance to `S` in signed nanoseconds.
+It checks for overflow when establishing the request deadline.
+
+In `_run`, pass one private pending handle to
+`pulseReturningWait(pending: i32): string` after successful dispatch.
+The helper borrows the handle once. It subtracts dispatch time, rounds
+the remaining allowance down to whole milliseconds and never selects with
+zero. A second attempt fails the invocation. The package maps the helper
+outcome to its own declared result and owns resource cleanup.
+
+| Helper outcome | Package responsibility |
+| --- | --- |
+| `ready` | Consume the ready handle according to the host ABI. |
+| `skipped` | Less than one tick remains after dispatch. Release the pending handle. |
+| `timeout` | Select timed out or readiness reached the cutoff. Release the pending handle. |
+| `error` | Handle invalid input, a failed select or an invalid index. Release any outstanding handle. |
+| `closed` | Clean up only. The request cannot deliver a result to application code. |
+
+Readiness at the cutoff is late. Hard request expiry takes precedence
+over every soft outcome. The driver checks again before settlement,
+resume and response handoff. Only the handler chooses how to continue
+after a live soft outcome. A timed select can occupy the invocation and
+does not interrupt other host calls or guarantee time for continuation.
+The independent sensor in `wasm/test/support/returning-sensor.cjs`
+demonstrates the package side of this contract.
+
+A package that must hold a host resource across an awaited effect may use
+the following optional Fastly Native helpers.
+
+- Call `pulseReturningHold(key)` after the host assigns the resource.
+  Supply the validated canonical key. An empty string means refusal. Release
+  any newly acquired resource in that case. One successful hold is allowed
+  per invocation, including after consumption.
+- Pass the returned reference unchanged through a string field of
+  `PulseResult` and a matching `from` / `field` input. Only the original
+  reference in this Wasm instance carries authority. Copying or serializing
+  the text cannot transfer it. Never persist the reference or expose it as
+  an application credential.
+- Call `pulseReturningTake(key, reference)` before dispatch. A mismatch
+  returns false and leaves the original right intact. Success consumes
+  it immediately. Detach the package's resource before using or closing it.
+  The driver revokes an unconsumed reference before calling the package's
+  dispose functions. Dispose must release the resource without another take.
+
+For best-effort cleanup, pass each host status to
+`pulseReturningCleanup(status: i32)`. It returns the supplied status and
+latches a failure on any nonzero value, even during normal disposal after
+the response. The returning module exposes the bit through
+`pulse_fastly_returning_cleanup_failed()`. No host details enter the flag.
+Use the read-only `PulseResult.status` to preserve an existing failure when
+cleanup also fails. The package decides how to report a failed close after
+a successful operation. Never retry a mutation solely because its outcome
+is unknown. Synchronous waits can exceed the budget before the next
+`pulseReturningActive()` check. A trap can prevent any further checks.
+
+Runtime source is limited to 65,536 UTF-8 bytes per operation. No module
+syntax, decorators, external declarations or private provider references.
+The helper sets `definition.runtimeSha256`. Review code and imports together.
+Compute the profile pin from the distinct reviewed contributions selected
+for the application, excluding baseline imports.
+
+```js
+const policy = hostExtensions.composeImportPolicy([], reviewedContributions);
+const returningSha256 = hostExtensions.returning.grant(policy.contributions);
+```
+
+Store the reviewed literal in `fastly({ returningSha256, maxDurationMs })`
+or `fastly.bindings.returningSha256` with `fastly.maxDurationMs` in a profile.
+A changed operation set, owner, schema, ABI or runtime requires fresh review.
+Never derive approval automatically from whatever package is installed.
+The digest identifies trusted code. It provides no isolation within the
+generated module. Reports include only the definition and digests.
+
+The generated source digest commits the complete definition. The import policy
+and report retain that definition for source-free validation and comparison.
+Keep values and secrets out of all declaration fields. The preliminary
+`cache-text.v1` service from CACHE-01 is now a package definition ID under
+`returning.v1`. Rebuild experimental fixtures with the new definition. Old
+terminal contributions and reports retain their format.
 
 Records are plain data with no unknown, hidden, symbol, or accessor fields.
 Arrays are dense data arrays. Static identifiers use ASCII letters, digits,

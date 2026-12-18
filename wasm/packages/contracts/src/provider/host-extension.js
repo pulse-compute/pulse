@@ -39,13 +39,21 @@ function list(value, maximum = 64) {
   }
   return value;
 }
-function normalizeAdmission(value) {
+const returning = require('./returning')({ fail, freeze, hash, identity, compare, record, list, text, signature });
+const RETURNING_SERVICE = returning.service;
+// Namespace reservation only. No operation schema or signature is inferred
+// from a host module, and baseline / terminal imports cannot grant it.
+const returningOnly = item => item.module === 'fastly_cache';
+const supported = service => service === TERMINAL_SERVICE || service === RETURNING_SERVICE;
+
+function normalizeAdmission(value, target) {
   record(value, ['version', 'protocols', 'services']);
   if (value.version !== ADMISSION_VERSION) fail('PROTOCOL', 'Unsupported host contribution admission version.');
   const unique = values => { const result = list(values).map(text); if (new Set(result).size !== result.length) fail('CONFLICT', 'Duplicate host contribution admission declaration.'); return result.sort(); };
   const protocols = unique(value.protocols), services = unique(value.services);
-  if (protocols.some(protocol => protocol !== VERSION) || services.some(service => service !== TERMINAL_SERVICE))
+  if (protocols.some(protocol => protocol !== VERSION) || services.some(service => !supported(service)))
     fail('PROTOCOL', 'Unsupported host contribution protocol or service.');
+  if (target && services.includes(RETURNING_SERVICE)) returning.assertTarget(target);
   return freeze({ version: ADMISSION_VERSION, protocols, services });
 }
 function signature(value) {
@@ -63,7 +71,7 @@ function normalizeContribution(value, authority) {
   if (!id.startsWith(owner + ':') || id.length <= owner.length + 1
     || authority && (owner !== authority.npmPackage || contractId !== authority.contractId)) fail('OWNER', 'Host contribution must belong to its selected package and contract authority.');
   const data = value.data;
-  record(data, ['target', 'operation', 'service', 'source', 'sha256', 'entry', 'imports']);
+  record(data, ['target', 'operation', 'service', 'source', 'sha256', 'entry', 'imports', 'definition', 'runtime']);
   record(data.target, ['provider', 'target', 'targetId']);
   const target = { provider: text(data.target.provider), target: text(data.target.target), targetId: text(data.target.targetId) };
   if (target.target !== 'native') fail('TARGET', 'This host contribution protocol supports Native generated source only.');
@@ -74,11 +82,18 @@ function normalizeContribution(value, authority) {
     || /\b(?:import|export)\b|\b__(?:pulse_|Pulse)/.test(source)) fail('SOURCE', 'Host contribution source must be bounded and self-contained, without module imports, exports or provider-private identifiers.');
   if (data.sha256 !== hash(source)) fail('SOURCE', 'Host contribution source digest does not match.');
   if (typeof data.entry !== 'string' || !/^__[A-Za-z][A-Za-z0-9_]{0,127}$/.test(data.entry) || /^__(?:pulse_|Pulse)/.test(data.entry)) fail('SOURCE', 'Host contribution entry must be a package-owned static source symbol.');
-  if (data.service !== TERMINAL_SERVICE) fail('PROTOCOL', 'Unsupported host contribution service.');
+  if (!supported(data.service)) fail('PROTOCOL', 'Unsupported host contribution service.');
   const imports = list(data.imports).map(signature).sort((a,b) => compare(identity(a), identity(b)));
   if (!imports.length || new Set(imports.map(i => identity([i.module, i.name]))).size !== imports.length) fail('CONFLICT', 'Host contribution imports must have unique module/name identities.');
+  let definition;
+  if (data.service === RETURNING_SERVICE) {
+    definition = returning.check(data, imports);
+    returning.checkRuntime(data);
+  } else if (Object.hasOwn(data, 'definition') || Object.hasOwn(data, 'runtime')) fail('PROTOCOL', 'Only returning contributions carry a definition.');
+  else if (imports.some(returningOnly)) fail('IMPORT', 'Reserved imports require the returning service.');
   return freeze({ version: VERSION, id, kind: KIND, mediaType: 'text/assemblyscript', package: owner, contractId,
-    data: { target, operation: text(data.operation), service: text(data.service), source, sha256: data.sha256, entry: data.entry, imports } });
+    data: { target, operation: text(data.operation), service: text(data.service), source, sha256: data.sha256, entry: data.entry, imports,
+      ...(definition ? { definition } : {}), ...(data.runtime === undefined ? {} : { runtime: data.runtime }) } });
 }
 // Validate the reserved carrier before generic cloning can erase malformed
 // descriptors. Other artifact kinds retain their existing package contract.
@@ -95,7 +110,7 @@ function normalizeArtifacts(values, authority) {
 }
 const operationKey = operation => identity([operation.package, operation.contractId, operation.operation]);
 function matches(operation, artifact) { return artifact.kind === KIND && operationKey(operation) === operationKey({ ...artifact, operation: artifact.data.operation }); }
-function select(operations, artifacts, target = {}) {
+function select(operations, artifacts, target = {}, reader) {
   const used = operations.filter(operation => operation.kind === 'host.extension');
   if (!used.length) return freeze([]);
   const candidates = normalizeArtifacts(artifacts).filter(a => a.kind === KIND);
@@ -119,7 +134,30 @@ function select(operations, artifacts, target = {}) {
   }
   const result = [...selected.values()].sort((a,b) => compare(a.id, b.id));
   if (new Set(result.map(a => a.data.entry)).size !== result.length) fail('CONFLICT', 'Selected host contribution source entry symbols collide.', used[0]);
+  const rows = result.map(descriptorFor);
+  checkServices(rows);
+  if (result[0].data.service === RETURNING_SERVICE) {
+    returning.assertTarget(target);
+    returning.waitImports(rows, reader);
+    for (const operation of used) returning.checkEffect(operation, selected.get(operationKey(operation)).data.definition);
+  }
   return freeze(result);
+}
+function descriptorFor(a) {
+  const { operation, target, service, entry, sha256 } = a.data;
+  return { id: a.id, package: a.package, contractId: a.contractId, version: a.version,
+    operation, target, service, entry, sha256, ...(a.data.definition ? { definition: a.data.definition } : {}) };
+}
+function checkServices(rows) {
+  if (!rows.some(row => row.service === RETURNING_SERVICE)) return;
+  if (rows.some(row => row.service !== RETURNING_SERVICE))
+    fail('CONFLICT', 'Terminal and returning services cannot share one plan.');
+  const [owner] = rows;
+  if (rows.some(row => row.package !== owner.package || row.contractId !== owner.contractId))
+    fail('OWNER', 'Returning operations must share one package and contract owner.');
+  if (new Set(rows.map(row => row.operation)).size !== rows.length)
+    fail('CONFLICT', 'Only one contribution may own each returning operation.');
+  returning.checkSet(rows);
 }
 function baselineImport(value) {
   record(value, ['module', 'name', 'kind']);
@@ -135,8 +173,11 @@ function composeImportPolicy(baseline, selected) {
   if (new Set(selected.map(a => a.id)).size !== selected.length
     || new Set(selected.map(a => a.data.entry)).size !== selected.length)
     fail('CONFLICT', 'Selected host contribution identities and entry symbols must be unique.');
+  const contributions = selected.map(descriptorFor).sort((a,b) => compare(a.id, b.id));
+  checkServices(contributions);
   const baselineImports = list(baseline, 4096).map(baselineImport)
     .sort((a,b) => compare(identity(a), identity(b)));
+  if (baselineImports.some(returningOnly)) fail('IMPORT', 'The provider baseline cannot authorize returning-only imports.');
   if (new Set(baselineImports.map(identity)).size !== baselineImports.length)
     fail('CONFLICT', 'Duplicate provider baseline import.');
   const ceiling = new Set(baselineImports.map(i => identity([i.module, i.name])));
@@ -150,8 +191,7 @@ function composeImportPolicy(baseline, selected) {
   }
   const descriptor = {
     version: POLICY_VERSION, baselineSha256: hash(identity(baselineImports)),
-    contributions: selected.map(a => ({ id:a.id, package:a.package, contractId:a.contractId, version:a.version,
-      operation:a.data.operation, target:a.data.target, service:a.data.service, entry:a.data.entry, sha256:a.data.sha256 })).sort((a,b)=>compare(a.id, b.id)),
+    contributions,
     imports: [...declarations.values()].sort((a,b)=>compare(identity(a), identity(b)))
   };
   return freeze({ ...descriptor, sha256: hash(identity(descriptor)), permittedImports: [
@@ -160,17 +200,20 @@ function composeImportPolicy(baseline, selected) {
 }
 // Validate actual binary signatures and the entire admitted ceiling. Declared
 // permission is computed before this function sees any observed import.
-function auditWasm(bytes, policy) {
+function validateImportPolicy(policy) {
   record(policy, ['version', 'baselineSha256', 'contributions', 'imports', 'sha256', 'permittedImports']);
   list(policy.imports, 16384).forEach(signature);
   list(policy.contributions, 256).forEach(value => {
-    record(value, ['id', 'package', 'contractId', 'version', 'operation', 'target', 'service', 'entry', 'sha256']);
+    record(value, ['id', 'package', 'contractId', 'version', 'operation', 'target', 'service', 'entry', 'sha256', 'definition']);
+    if (value.service !== RETURNING_SERVICE && Object.hasOwn(value, 'definition')) fail('PROTOCOL', 'Unexpected returning definition.');
     for (const key of ['id', 'package', 'contractId', 'operation', 'entry']) text(value[key]);
     record(value.target, ['provider', 'target', 'targetId']);
     for (const key of ['provider', 'target', 'targetId']) text(value.target[key]);
-    if (value.version !== VERSION || value.service !== TERMINAL_SERVICE || value.target.target !== 'native'
-      || !value.id.startsWith(value.package + ':') || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256))
+    if (value.version !== VERSION || !supported(value.service) || value.target.target !== 'native'
+      || !value.id.startsWith(value.package + ':') || value.id.length <= value.package.length + 1 || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256))
       fail('IMPORT', 'Invalid host contribution policy identity.');
+    // Validate nested records before canonical hashing reads any values.
+    if (value.service === RETURNING_SERVICE) returning.check(value);
   });
   list(policy.permittedImports, 20480).forEach(baselineImport);
   const descriptor = { version: policy.version, baselineSha256: policy.baselineSha256, contributions: policy.contributions, imports: policy.imports };
@@ -180,6 +223,29 @@ function auditWasm(bytes, policy) {
   if (policy.version !== POLICY_VERSION || hash(identity(descriptor)) !== policy.sha256
     || hash(identity(baseline)) !== policy.baselineSha256 || identity(expected) !== identity(policy.permittedImports))
     fail('IMPORT', 'Host contribution import policy identity does not match its contents.');
+  if (baseline.some(returningOnly) || new Set(baseline.map(identity)).size !== baseline.length
+    || keys.size !== policy.imports.length || ['id', 'entry'].some(field =>
+      new Set(policy.contributions.map(row => row[field])).size !== policy.contributions.length))
+    fail('IMPORT', 'Duplicate policy identity or reserved baseline import.');
+  checkServices(policy.contributions);
+  if (policy.contributions.some(row => row.service === RETURNING_SERVICE)) {
+    const required = new Map();
+    for (const row of policy.contributions) {
+      for (const item of row.definition.imports) {
+        const key = identity([item.module, item.name]);
+        if (required.has(key) && identity(required.get(key)) !== identity(item))
+          fail('SIGNATURE', 'Conflicting returning import signatures.');
+        required.set(key, item);
+      }
+    }
+    const signatures = [...required.values()].sort((a,b) => compare(identity(a), identity(b)));
+    if (identity(signatures) !== identity(policy.imports)) fail('SIGNATURE', 'Returning import policy does not match the selected operations.');
+  } else if (policy.imports.some(returningOnly)) {
+    fail('IMPORT', 'Reserved imports require the returning service.');
+  }
+}
+function auditWasm(bytes, policy, reader) {
+  validateImportPolicy(policy);
   if (!WebAssembly.validate(bytes)) fail('SIGNATURE', 'Host contribution artifact is not valid Wasm.');
   bytes = bytes instanceof ArrayBuffer ? new Uint8Array(bytes)
     : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -201,7 +267,7 @@ function auditWasm(bytes, policy) {
   const name = () => {
     const length = leb();
     if (length > limit - p) fail('SIGNATURE', 'Truncated Wasm import name.');
-    const value = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(p, p + length));
+    const value = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(p, p + length));
     p += length;
     return value;
   };
@@ -240,19 +306,23 @@ function auditWasm(bytes, policy) {
     }
     p = end;
   }
+  const readiness = returning.waitImports(policy.contributions, reader, imports);
   const permitted = new Set(policy.permittedImports.map(i => identity([i.module, i.name, i.kind])));
+  const uniqueImports = new Set(policy.contributions[0]?.service === RETURNING_SERVICE
+    ? policy.imports.map(item => identity([item.module, item.name])) : []);
   const observed = new Map();
   for (const row of imports) {
     const key = identity([row.module, row.name]);
     if (!permitted.has(identity([row.module, row.name, row.kind]))) fail('IMPORT', 'Emitted Wasm imports exceed the admitted host contribution ceiling.');
     if (row.kind !== 'function') continue;
+    if (uniqueImports.has(key) && observed.has(key)) fail('IMPORT', 'Duplicate returning function import.');
     if (observed.has(key) && identity(observed.get(key)) !== identity(row.signature)) {
       fail('SIGNATURE', 'Emitted imports have conflicting ABI signatures.');
     }
     observed.set(key, row.signature);
   }
   const codes = { i32: 127, i64: 126, f32: 125, f64: 124 };
-  for (const declaration of policy.imports) {
+  for (const declaration of [...policy.imports, ...readiness]) {
     const actual = observed.get(identity([declaration.module, declaration.name]));
     const expected = [declaration.parameters.map(type => codes[type]), declaration.results.map(type => codes[type])];
     if (identity(actual) !== identity(expected)) fail('SIGNATURE', 'Emitted import is missing or has a conflicting ABI signature.');
@@ -261,5 +331,5 @@ function auditWasm(bytes, policy) {
     observedImports: imports.map(row => ({ ...row })) });
 }
 
-module.exports = Object.freeze({ VERSION, ADMISSION_VERSION, POLICY_VERSION, TERMINAL_SERVICE, KIND,
-  normalizeAdmission, normalizeContribution, normalizeArtifacts, select, matches, composeImportPolicy, auditWasm, fail });
+module.exports = Object.freeze({ VERSION, ADMISSION_VERSION, POLICY_VERSION, TERMINAL_SERVICE, RETURNING_SERVICE, returning, KIND,
+  normalizeAdmission, normalizeContribution, normalizeArtifacts, select, matches, composeImportPolicy, validateImportPolicy, auditWasm, fail });
