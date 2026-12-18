@@ -108,7 +108,7 @@ async function main() {
     const version = packed.manifest.packages.find(p => p.name === '@pulse-compute/pulse').version;
     fs.mkdirSync(consumer, { recursive: true });
     fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({ name: 'node01-consumer', private: true, type: 'module',
-      dependencies: Object.fromEntries(['pulse','cli','provider-node'].map(name => ['@pulse-compute/' + name, version])) }));
+      dependencies: Object.fromEntries(['pulse','assets','cli','provider-node'].map(name => ['@pulse-compute/' + name, version])) }));
     const registry = createReadOnlyRegistry(catalogFromTarballs(packed.manifest.packages.map(p => path.join(pack, p.tarball))));
     await new Promise(resolve => registry.server.listen(0, '127.0.0.1', resolve));
     try {

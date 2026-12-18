@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add experimental Fastly Native support for trusted host extensions that
+  return a result to the handler. Execution requires an explicit request
+  deadline and a SHA-256 pin for the reviewed contribution set. An operation
+  can opt into a bounded wait within that deadline. The cache fixtures remain
+  qualification examples outside the published package set.
 - Fix log and error redaction so a shorter registered secret can no longer split
   a longer one and expose its remainder, and inserted `<redacted>` markers are
   never rewritten. Redaction now makes one longest-first pass in the JavaScript
@@ -11,6 +16,19 @@ Pulse follows semantic versioning for public releases. The repository begins its
   now redacts as complete strings or quoted JSON tokens on both targets instead
   of substrings, so short keys, field names and values no longer mask ordinary
   words; Secret Store values keep substring redaction.
+
+## 1.0.0-rc.1 — Release Candidate (2026-11-26)
+
+- Add public incoming binary uploads through `s3.putBody` on Node JavaScript,
+  Node Native and Fastly Native. Each upload requires a binding byte cap.
+  A missing acknowledgement after dispatch leaves the write outcome unknown.
+- Repair Fastly Native host handle ownership and add resource-lifetime checks.
+- Add bounded secret-backed HMAC text verification and repair Native guest
+  composition for JWT with HMAC, digest, S3 and independently registered schemas.
+- Close Fastly host-backed asset bodies after reads and preserve Native asset
+  bytes through the public Node launcher, including GET/HEAD handling.
+- Add bounded S3 listing and single-key deletion, and avoid repeated unused
+  project-import admission scans within one compiler resolver.
 - Recheck conditional KV deadlines on rejected provider completions, including
   overdue timers. Preserve write uncertainty and add contention, cancellation,
   request/member deadline, and terminal qualification evidence regressions.
