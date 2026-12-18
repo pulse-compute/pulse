@@ -13,7 +13,8 @@
       "putText",
       "getBody",
       "list",
-      "delete"
+      "delete",
+      "putBody"
     ]
   },
   "ownership": {
@@ -39,7 +40,8 @@
         "secret.get",
         "time.wall-clock",
         "s3.list",
-        "s3.delete"
+        "s3.delete",
+        "s3.putBody"
       ],
       "reasonCode": "PULSE_PACKAGE_PROVIDER_CAPABILITY_REQUIRED"
     },
@@ -54,7 +56,8 @@
         "secret.get",
         "time.wall-clock",
         "s3.list",
-        "s3.delete"
+        "s3.delete",
+        "s3.putBody"
       ]
     }
   },
@@ -76,7 +79,8 @@
       "s3.putText",
       "s3.getBody",
       "s3.list",
-      "s3.delete"
+      "s3.delete",
+      "s3.putBody"
     ]
   },
   "docs": {

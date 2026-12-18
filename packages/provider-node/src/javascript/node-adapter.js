@@ -1,4 +1,5 @@
 'use strict';
+const { uploadConfigured } = require('./incoming-body.js');
 
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
@@ -103,10 +104,10 @@ async function nodeRequestToWebRequest(request, options = {}) {
   const init = { method, headers };
   const packageBindings = options.packageBindings || options.bindings?.packages;
   const capturePackages = packageBindings && Object.keys(packageBindings).length > 0;
-  if (capturePackages && (options.bodyForwarding || options.bodyTransform)) throw new TypeError('Package snapshots cannot consume opaque bodies.');
+  if (capturePackages && (options.bodyForwarding || options.bodyTransform || uploadConfigured(options))) throw new TypeError('Package snapshots cannot consume opaque bodies.');
   let capturedBody = new Uint8Array();
   if (bodyAllowed(method) || capturePackages) {
-    if (options.bodyForwarding || options.bodyTransform) {
+    if (options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) {
       init.body = require('./incoming-body.js').nodeIncomingStream(request);
       init.duplex = 'half';
     } else {
@@ -231,9 +232,9 @@ function createNodeJavascriptHandler(application, options = {}) {
     try {
       budget.check();
       adapted = await budget.race(nodeRequestToWebRequest(request, { ...options, signal: budget.signal }));
-      if ((options.bodyForwarding || options.bodyTransform) && bodyAllowed(adapted.method)) response.setHeader('connection', 'close');
+      if ((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && bodyAllowed(adapted.method)) response.setHeader('connection', 'close');
       incomingBody = require('./incoming-body.js').createIncomingBody(adapted.request, {
-        ...options, signal: budget.signal, responseWriterOwnsCompletion: true
+        ...options, requestHeaders: adapted.headerPairs, signal: budget.signal, responseWriterOwnsCompletion: true
       });
       const requestContext = Object.freeze({
         request,
@@ -288,6 +289,7 @@ function createNodeJavascriptHandler(application, options = {}) {
         fetchImplementation: options.fetchImplementation,
         s3: options.s3 || options.bindings && options.bindings.s3,
         s3FetchImplementation: options.s3FetchImplementation,
+        liveFetch: options.liveFetch,
         assetsLookup: options.assetsLookup,
         gripBroadcast: options.gripBroadcast,
         jwtCaptureWallClock: options.jwtCaptureWallClock,
@@ -319,7 +321,7 @@ function createNodeJavascriptHandler(application, options = {}) {
       else await writeWebResponseToNode(webResponse, response, {
         requestMethod: adapted.method, executionObserver,
         signal: incomingBody?.responseSignal || budget.signal, requestBudget: budget,
-        closeConnection: Boolean((options.bodyForwarding || options.bodyTransform) && bodyAllowed(adapted.method))
+        closeConnection: Boolean((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && bodyAllowed(adapted.method))
       });
       if (typeof options.onRequest === 'function') {
         options.onRequest(Object.freeze({
@@ -339,7 +341,7 @@ function createNodeJavascriptHandler(application, options = {}) {
       }
       outputExecution?.dispose();
       if (incomingBody) await (executionObserver ? executionObserver.cleanup('body', () => incomingBody.close()) : incomingBody.close());
-      if ((options.bodyForwarding || options.bodyTransform) && !incomingBody && adapted?.request.body && !adapted.request.body.locked) {
+      if ((options.bodyForwarding || options.bodyTransform || uploadConfigured(options)) && !incomingBody && adapted?.request.body && !adapted.request.body.locked) {
         void adapted.request.body.cancel().catch(() => {});
       }
       request.removeListener('aborted', aborted); response.removeListener?.('close', closed);

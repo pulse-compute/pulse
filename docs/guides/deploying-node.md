@@ -2,7 +2,7 @@
 
 Pulse exposes Node Native and Node JavaScript as explicit targets over the same
 provider-neutral application contract. The public `@pulse-compute/provider-node/server`
-integration launches a trusted build in a production HTTP process. The Beta does not install a process manager, create
+integration launches a trusted build in a production HTTP process. The Release Candidate does not install a process manager, create
 infrastructure, or publish a managed Node service.
 
 ## Configure the Node provider
@@ -195,19 +195,22 @@ or prove rollback of an already dispatched write. Use process-level resource
 limits and a supervisor kill deadline as well. The launcher sends generic HTTP
 errors and never returns exception messages or secrets to the client.
 
+The launcher's observation records use a fixed allowlist of effect names.
+Both start and settlement records preserve `crypto.verifyMacText` and
+`kv.getVersioned`, even on failure. Unknown names appear as `other`.
+
+Request timing starts when the launcher takes ownership after admission.
+Client latency also includes time before Node dispatches the HTTP request,
+such as transport and event-loop scheduling. When investigating a slow burst,
+compare client timings with event-loop utilization and delay. A low count
+of owned requests can coincide with a busy event loop.
+
 NODE-01 qualifies finite HTTP applications. Generated output, incoming body
 forwarding/transforms, S3 body bindings, and blob-specific production qualification
 remain separate launcher extensions. Unsupported launcher options fail closed.
 The HTTP host preserves existing opaque responses without implicit text decoding.
 No event transport, TLS termination, automatic environment loading, hot reload,
 or durable KV backend is added by this launcher.
-
-Observation effect names use a fixed allowlist, including `crypto.verifyMacText`
-and `kv.getVersioned`; unknown names remain `other`. Request phase durations
-start after admission ownership begins. They exclude time waiting before Node's
-HTTP callback runs, including transport and event-loop scheduling. Compare
-client latency with host event-loop diagnostics when investigating burst tails;
-a low owned-request count alone does not demonstrate an idle host.
 
 ## Fixed admission partitions
 

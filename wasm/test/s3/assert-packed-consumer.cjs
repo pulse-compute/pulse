@@ -58,7 +58,7 @@ async function main() {
     return;
   }
   const s3 = installed('@pulse-compute/s3');
-  for (const operation of ['head', 'getText', 'getBody', 'putText', 'list', 'delete']) assert.equal(typeof s3.s3[operation], 'function');
+  for (const operation of ['head', 'getText', 'getBody', 'putText', 'putBody', 'list', 'delete']) assert.equal(typeof s3.s3[operation], 'function');
   const support = manifest.packages.find(({ name }) => name === '@pulse-compute/s3');
   assert.equal(support.supportTier, 'supported-extension');
   assert.deepEqual(support.entryPoints, ['@pulse-compute/s3']);
@@ -87,6 +87,13 @@ async function main() {
     }));
     results[kind] = await require(runner).main({ packedRoot, cwd: packedRoot, quiet: true });
   }
+  const upload = spawnSync(process.execPath, [path.join(__dirname, 'put-body/installed-worker.cjs'), '--abi-and-node'], {
+    cwd: packedRoot, encoding: 'utf8', timeout: 180000
+  });
+  assert.equal(upload.status, 0, upload.stderr || String(upload.error));
+  const uploadReport = JSON.parse(fs.readFileSync(path.join(packedRoot, 'public-upload-results.json'), 'utf8'));
+  assert.equal(uploadReport.status, 'passed');
+  results.upload = { status: uploadReport.status, builds: uploadReport.builds, cases: uploadReport.cases.length };
   // No product implementation may be loaded from repository source. Only the
   // ABI host fixture and its dynamic-backend fixture helper are permitted.
   // The helper models host registration and depends only on Node builtins.

@@ -4,7 +4,9 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const { createRequire } = require('node:module');
 const path = require('node:path');
+const vm = require('node:vm');
 const { resolveProject } = require('../../packages/cli/src/project-config.js');
 const { buildProject } = require('../../packages/cli/src/project-execution.js');
 const { providerTargetAvailability } = require('../../packages/cli/src/provider-drivers.js');
@@ -24,6 +26,45 @@ buildWorkspacePackage('packages/grip');
 
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function checkAbortController(bootstrap) {
+  // Run the emitted prelude without importing Fastly's host-only modules.
+  const prelude = bootstrap.slice(0, bootstrap.indexOf('export const pulseDeployment'))
+    .replace(/^import .*;$/gm, '');
+  const native = { AbortController };
+  vm.runInNewContext(prelude, native);
+  assert.equal(native.AbortController, AbortController);
+
+  // Load the real budget in the same realm as the fallback. Node's own
+  // controller would otherwise mask a missing signal method.
+  const context = vm.createContext({});
+  vm.runInContext(prelude, context);
+  const file = path.join(repoRoot, 'packages/runtime/src/internal/request-budget.js');
+  const budgetModule = { exports: {} };
+  vm.compileFunction(fs.readFileSync(file, 'utf8'), ['module', 'require'], {
+    filename: file, parsingContext: context
+  })(budgetModule, createRequire(file));
+  const { createRequestBudget } = budgetModule.exports;
+  const fresh = createRequestBudget();
+  fresh.check();
+  fresh.close();
+
+  const controller = new context.AbortController();
+  const first = { reason: 'cancelled' };
+  controller.abort(first);
+  controller.abort(new Error('later abort'));
+  assert.throws(() => controller.signal.throwIfAborted(), error => error === first);
+
+  let now = 0;
+  const requestClock = { now: () => now, setTimeout: () => 1, clearTimeout() {} };
+  const budget = createRequestBudget({ maxDurationMs: 10, requestClock });
+  now = 9;
+  budget.check();
+  now = 10;
+  assert.throws(() => budget.check(), { code: 'PULSE_REQUEST_DEADLINE_EXCEEDED' });
+  assert.throws(() => budget.check(), error => error === budget.signal.reason);
+  budget.close();
 }
 
 function snapshot(root) {
@@ -185,6 +226,7 @@ try {
   assert.match(bootstrap, /addEventListener\('fetch'/);
   assert.match(bootstrap, /enforceExplicitBackends/);
   assert.match(bootstrap, /class PulseFastlyAbortController/);
+  checkAbortController(bootstrap);
   const runtimeConfigMatch = bootstrap.match(/export const pulseRuntimeConfig = Object\.freeze\((\{[^\n]+\})\);/);
   assert.ok(runtimeConfigMatch, 'bootstrap must expose one serialized runtime config');
   assert.equal(JSON.parse(runtimeConfigMatch[1]).reporting, 'debug');

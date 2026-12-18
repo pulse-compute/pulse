@@ -15,6 +15,11 @@ exports.s3 = Object.freeze({
   },
   head(ctx, binding, key) { return runtime.effect(ctx, 'head', { binding, key }, (result) => normalizeResult('head', result)); },
   getText(ctx, binding, key) { return runtime.effect(ctx, 'getText', { binding, key }, (result) => normalizeResult('getText', result)); },
+  putBody(ctx, binding, key, body, options) {
+    const { contentType } = normalizePutOptions(options, 'application/octet-stream');
+    return runtime.effect(ctx, 'putBody', { binding, key, contentType },
+      result => normalizeResult('putBody', result), body);
+  },
   putText(ctx, binding, key, text, options) {
     // Retain an over-limit sentinel without copying an unbounded string into
     // the effect envelope. Providers reject it before encoding or dispatch.

@@ -1,0 +1,11 @@
+{
+  "name": "@outside/cache-fixture",
+  "version": "37.4.2",
+  "private": true,
+  "type": "module",
+  "types": "./index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "pulse": { "contract": "./pulse.package.json" },
+  "pulsewasm": { "manifest": "./pulsewasm.manifest.cjs" },
+  "peerDependencies": { "@pulse-compute/wasm-contracts": "*" }
+}

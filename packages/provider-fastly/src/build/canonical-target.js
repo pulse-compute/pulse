@@ -62,7 +62,7 @@ function metadataFromCanonicalPlans(plan, providerPlan) {
   });
 }
 
-function assertExactProviderNative(native) {
+function assertExactProviderNative(native, bindings) {
   if (!isFastlyNativeArtifact(native)) {
     throw providerBuildError(
       'PULSE_FASTLY_NATIVE_ARTIFACT_INVALID',
@@ -82,11 +82,23 @@ function assertExactProviderNative(native) {
       }
     );
   }
+  if (native.manifest.effectKinds?.['host.extension'] && !native.manifest.hostExtensions)
+    throw providerBuildError('PULSE_HOST_EXTENSION_IMPORT', 'Missing host extension evidence.', { automaticFallback: false });
   if (native.manifest.hostExtensions) {
     const evidence = native.manifest.hostExtensions;
     if (evidence.finalWasmSha256 !== observedSha256) throw providerBuildError(
-      'PULSE_HOST_EXTENSION_IMPORT', 'Terminal service evidence does not identify the packaged Wasm.', { automaticFallback: false });
-    require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(native.wasm, evidence.importPolicy);
+      'PULSE_HOST_EXTENSION_IMPORT', 'Host extension evidence does not identify the packaged Wasm.', { automaticFallback: false });
+    const contract = require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions;
+    contract.auditWasm(native.wasm, evidence.importPolicy, require('./host-extensions').READER);
+    require('./returning-runtime').authorize(evidence.importPolicy, bindings);
+    if (evidence.importPolicy.contributions.some(row => row.definition?.wait)) {
+      // An import-only audit fixture proves ABI shape, not an executable driver.
+      const functions = new Set(WebAssembly.Module.exports(new WebAssembly.Module(native.wasm))
+        .filter(item => item.kind === 'function').map(item => item.name));
+      if (!['_start', 'pulse_resume', 'pulse_set_effect_result', 'pulse_fastly_request_expired',
+        'pulse_fastly_returning_cleanup_failed'].every(name => functions.has(name)))
+        contract.fail('TARGET', 'A bounded returning wait requires the Fastly Native request and returning driver.');
+    }
   }
   if (native.guestLink) {
     const audit = native.guestLink.audit;
@@ -233,7 +245,7 @@ function inspectFastlyCanonicalTarget(options = {}) {
   const maxWasmBytes = normalizeFastlyMaxWasmBytes(providerConfig.build?.maxWasmBytes);
   if (isFastlyNativeArtifact(options.native)) assertFastlyWasmBudget(options.native.wasm.length, maxWasmBytes);
   const native = isFastlyNativeArtifact(options.native)
-    ? assertExactProviderNative(options.native)
+    ? assertExactProviderNative(options.native, bindings)
     : compileFastlyNativePlatformCapabilitiesPlan(plan, {
         cwd: options.cwd || options.projectRoot || process.cwd(),
         projectRoot: options.projectRoot,
@@ -325,7 +337,7 @@ function writeFastlyCanonicalTarget(options = {}) {
   const maxWasmBytes = normalizeFastlyMaxWasmBytes(providerConfig.build?.maxWasmBytes);
   if (isFastlyNativeArtifact(options.native)) assertFastlyWasmBudget(options.native.wasm.length, maxWasmBytes);
   const auditedNative = isFastlyNativeArtifact(options.native)
-    ? assertExactProviderNative(options.native)
+    ? assertExactProviderNative(options.native, bindings)
     : null;
   if (auditedNative) {
     native = auditedNative;

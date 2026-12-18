@@ -537,7 +537,7 @@ function requiresExactNativeExecution(compiled) {
     || compiled.metadata?.continuationSites?.some(site => site.kind === 'effect-collection-v1')
     || compiled.metadata?.capabilities?.includes('package.invoke')
     || compiled.metadata?.capabilities?.includes('response.output')
-    || compiled.metadata?.capabilities?.includes('request.body.forward')
+    || compiled.metadata?.capabilities?.some(id => id === 'request.body.forward' || id === 's3.putBody')
     || compiled.metadata?.capabilities?.includes('request.body.transform')
     || (compiled.metadata?.router?.entries || []).some((entry) => entry.kind === 'error')
     || operations.some((entry) => ['kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.list', 'kv.delete'].includes(entry.capability));
@@ -2747,6 +2747,7 @@ async function startJavascriptDevServer(project, options = {}) {
     bodyForwarding: project.providerConfig.bodyForwarding,
     generatedOutput: project.providerConfig.generatedOutput,
     bodyTransform: project.providerConfig.bodyTransform,
+    liveFetch: project.dev.networkFetch,
     s3FetchImplementation: javascript.createFixtureFetch(
       project.dev.fetches,
       project.dev.networkFetch ? globalThis.fetch : undefined,
@@ -2884,7 +2885,7 @@ async function startDevServer(project, options = {}) {
 
   let handled = 0;
   const server = http.createServer(async (req, res) => {
-    const forwarding = compiled.metadata?.capabilities?.includes('request.body.forward') || Boolean(project.providerConfig.bodyTransform);
+    const forwarding = compiled.metadata?.capabilities?.some(id => id === 'request.body.forward' || id === 's3.putBody') || Boolean(project.providerConfig.bodyTransform);
     const connection = new AbortController();
     const disconnected = () => connection.abort(new Error('Native HTTP request disconnected.'));
     const closed = () => { if (!res.writableFinished) disconnected(); };

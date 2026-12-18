@@ -28,7 +28,7 @@ With the server running, ask for a Node Native starter. Run this from
 `application/` in a second terminal:
 
 ```bash
-node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.start '{"version":"1.0.0-beta.11","goal":"json-api","provider":"node","target":"native"}'
+node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.start '{"version":"1.0.0-rc.1","goal":"json-api","provider":"node","target":"native"}'
 ```
 
 Selected fields from the successful response:
@@ -125,7 +125,7 @@ rpc.on('pulse.diagnostic', {
 }, diagnostic)
 const server = mcp({
   router: rpc,
-  serverInfo: {"name":"pulse-context","version":"1.0.0-beta.11"},
+  serverInfo: {"name":"pulse-context","version":"1.0.0-rc.1"},
   limits: {"maxRequestBytes":32768,"maxResponseBytes":131072,"maxDepth":32,"deadlineMs":5000},
 })
 export default async function handler(ctx: PulseContext) {
@@ -205,7 +205,7 @@ cd application
 npm install
 ```
 
-This source preview uses the exact `1.0.0-beta.11` candidate dependencies. Obtain
+This source preview uses the exact `1.0.0-rc.1` candidate dependencies. Obtain
 matching candidate packages from the release owner; a matching version string
 alone does not identify the same build. The bundled corpus needs no upstream
 service or credentials.
@@ -230,10 +230,10 @@ the included request helper from another terminal:
 
 ```bash
 node ../client/request.cjs --url http://127.0.0.1:8787/mcp tools/list
-node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.search '{"version":"1.0.0-beta.11","query":"schema","limit":2}'
-node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.read '{"version":"1.0.0-beta.11","id":"contract/application"}'
-node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.example '{"version":"1.0.0-beta.11","id":"01-hello-json"}'
-node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.diagnostic '{"version":"1.0.0-beta.11","code":"PULSE_CALL_SOURCE_LIMIT"}'
+node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.search '{"version":"1.0.0-rc.1","query":"schema","limit":2}'
+node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.read '{"version":"1.0.0-rc.1","id":"contract/application"}'
+node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.example '{"version":"1.0.0-rc.1","id":"01-hello-json"}'
+node ../client/request.cjs --url http://127.0.0.1:8787/mcp pulse.diagnostic '{"version":"1.0.0-rc.1","code":"PULSE_CALL_SOURCE_LIMIT"}'
 ```
 
 Use the corpus's exact version and check each tool's `structuredContent.status`.
@@ -251,10 +251,58 @@ fastly compute serve --file bin/main.wasm --addr 127.0.0.1:8787
 
 For build settings, see [Native build optimization](../../docs/reference/native-build-optimization.md).
 
-This runs Fastly locally. See [Deploying to Fastly](../../docs/guides/deploying-fastly.md)
-for deployment. The example serves public documentation without authentication
-and rejects requests with an Origin header. See the [MCP package guide](../../docs/packages/mcp.md)
-for protocol options and supported clients.
+### Deploy to Fastly Compute
+
+Start in the example root (`12-pulse-context-mcp/`). The outer package prepares
+the Node host from `dist-node-javascript/pulse-build.json`. Use the inner
+`application/` package for the `fastly-native` profile.
+
+Build the application and use the Fastly CLI to package its compiled Wasm.
+This avoids rerunning the build hook through `fastly compute publish`.
+
+```bash
+npm --prefix ./application install &&
+npm --prefix ./application run build -- --profile fastly-native &&
+(
+  cd application/dist-fastly-native &&
+  fastly compute pack --wasm-binary ./bin/main.wasm
+)
+```
+
+The archive for this example is `application/dist-fastly-native/pkg/pulse-app.tar.gz`.
+Check that it contains `pulse-app/bin/main.wasm` and `pulse-app/fastly.toml`.
+
+```bash
+tar -tzf application/dist-fastly-native/pkg/pulse-app.tar.gz
+```
+
+The server handles MCP requests at `POST /mcp`. A browser visit to `GET /`
+returns 404, so the command below disables the CLI's default root check.
+Verify discovery after deployment.
+
+With an authenticated Fastly CLI, set `FASTLY_SERVICE_ID` to the intended
+Compute service. From the example root, deploy the archive you just checked.
+
+```bash
+(
+  cd application/dist-fastly-native &&
+  fastly compute deploy --package ./pkg/pulse-app.tar.gz \
+    --service-id "${FASTLY_SERVICE_ID:?Set the target Compute service ID}" \
+    --status-check-off
+)
+```
+
+From the example root, replace `YOUR-HOST` with the deployed hostname.
+
+```bash
+node client/request.cjs --url https://YOUR-HOST/mcp tools/list
+```
+
+Expect five tools in the response — `pulse.diagnostic`, `pulse.example`,
+`pulse.read`, `pulse.search`, and `pulse.start`. The example bundles public
+documentation and requires no authentication. It rejects requests with an
+`Origin` header (HTTP 403). See [Deploying to Fastly](../../docs/guides/deploying-fastly.md)
+and the [MCP package guide](../../docs/packages/mcp.md) for provider and protocol details.
 
 ## Maintaining the snapshot
 

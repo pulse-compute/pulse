@@ -301,12 +301,16 @@ class NativePlanBuilder {
     this.pureTypes = new Map();
     this.pureTypes.schemas = compiled.metadata.schemaRegistry;
     this.helperBodies = new Map((this.metadata.sourceHelpers || this.metadata.router?.helpers || []).map(helper => [helper.name, helper]));
-    if (this.metadata.capabilities?.some(id => ['request.body.forward', 'request.body.transform'].includes(id))
+    if (this.metadata.capabilities?.some(id => ['request.body.forward', 'request.body.transform', 's3.putBody'].includes(id))
       && this.metadata.capabilities.some(id => ['request.text', 'request.json'].includes(id))) {
       throw new CanonicalNativePlanError('Native incoming forwarding/transforms cannot be combined with structured request reads.', [
         diagnostic(undefined, undefined, contract.CANONICAL_NATIVE_PLAN_DIAGNOSTIC_CODES.EXPRESSION_UNSUPPORTED,
           'Native forwarding/transform applications cannot also project structured request bodies.', { automaticFallback: false })
       ]);
+    }
+    if (this.metadata.capabilities?.includes('s3.putBody') && this.metadata.capabilities.some(id =>
+      ['request.body.forward', 'request.body.transform'].includes(id))) {
+      throw new CanonicalNativePlanError('A Native S3 upload cannot share input ownership with another body transport.', []);
     }
     this.packageApplication = terminalPackageNativeForCompiled(compiled);
     this.routerBodies = new Map((this.metadata.router?.entries || [])

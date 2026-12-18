@@ -1,4 +1,4 @@
-import type { PulseContext, PulseParallelEffect } from './index';
+import type { PulseContext, PulseEffect, PulseIncomingBody, PulseParallelEffect } from './index';
 
 export declare const PACKAGE_RUNTIME_BRIDGE_VERSION: 'pulse.package-runtime-bridge.v1';
 export declare const PACKAGE_SCHEMA_CODEC_BRIDGE_VERSION: 'pulse.first-party-embedded-schema-codec-bridge.v1';
@@ -59,6 +59,13 @@ export interface PulsePackageRuntime<
     payload: Readonly<Record<string, unknown>> | undefined,
     projector: (value: unknown) => Result | PromiseLike<Result>,
   ): PulseParallelEffect<Result>;
+  effect<Result>(
+    ctx: PulseContext,
+    operation: Extract<keyof Operations, 'putBody'>,
+    payload: Readonly<Record<string, unknown>>,
+    projector: (value: unknown) => Result | PromiseLike<Result>,
+    marker: PulseIncomingBody,
+  ): PulseEffect<Result>;
 }
 
 export interface PulsePackageSchemaDeclaration {

@@ -17,10 +17,11 @@ function normalizeFastlyS3(input = {}) {
 function resolveFastlyS3(effects, input) {
   const configured = normalizeFastlyS3(input);
   return Object.freeze(effects.flatMap((effect, index) => {
-    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete'].includes(effect.kind)) return [];
+    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)) return [];
     const name = effect.resource && effect.resource.binding;
     if (!Object.hasOwn(configured, name)) throw new TypeError('The required Fastly S3 binding is missing.');
-    return [Object.freeze({ index, ...configured[name], ...(effect.operation === 'getBody' ? require('@pulse-compute/s3/provider').normalizeBodyOptions(Object.fromEntries(['method', 'range', 'ifNoneMatch'].filter(key => effect.payload?.[key] !== undefined).map(key => [key, effect.payload[key]]))) : {}), contentType: effect.operation === 'putText' ? require('@pulse-compute/s3/provider').normalizePutOptions({ contentType: effect.payload && effect.payload.contentType }).contentType : '' })];
+    if (effect.kind === 's3.putBody' && !configured[name].maxUploadBytes) throw new TypeError('S3 putBody requires maxUploadBytes on its binding.');
+    return [Object.freeze({ index, ...configured[name], ...(effect.operation === 'getBody' ? require('@pulse-compute/s3/provider').normalizeBodyOptions(Object.fromEntries(['method', 'range', 'ifNoneMatch'].filter(key => effect.payload?.[key] !== undefined).map(key => [key, effect.payload[key]]))) : {}), contentType: ['putBody', 'putText'].includes(effect.operation) ? require('@pulse-compute/s3/provider').normalizePutOptions({ contentType: effect.payload && effect.payload.contentType }).contentType : '' })];
   }));
 }
 module.exports = { normalizeFastlyS3, resolveFastlyS3 };

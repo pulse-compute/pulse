@@ -2,7 +2,6 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
-const T = require('./transport.cjs');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const hmac = (key, value) => crypto.createHmac('sha256', key).update(value).digest();
 
@@ -22,6 +21,7 @@ function verify(method, uri, headers, target) {
   return crypto.timingSafeEqual(actual, Buffer.from(match[4], 'hex'));
 }
 async function run() {
+  const T = require('./transport.cjs');
   const cases = [], objects = new Map(), firstRead = new Map();
   const target = { endpoint: '', bucket: 'upload-fixture', region: 'us-east-1', accessId: 'fixture-id', secret: 'fixture-secret' };
   let requests = 0;

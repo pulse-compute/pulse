@@ -40,15 +40,57 @@ function main(){
  const cases=[],check=(name,fn)=>{try{fn();cases.push(name)}catch(e){e.message=name+': '+e.message;throw e}};
  const observer=[{point:'invocation.closed',owner:'fetch-cohort-proof',order:100,body:`if(__fetch_ra===null)return; const l=__fetch_ra!; if(offsetof<__FCA_Header>()>16)unreachable(); if(!l.closed||l.backing!=__FCA_BACKING)unreachable(); __pulse_fastly_jwt_secret_calls=i32(l.handles);__pulse_fastly_jwt_crypto_calls=i32(l.records);__pulse_fastly_jwt_clock_calls=i32(l.primary);`}];
  const compile=(s,policy='accept-json-or-missing',files={})=>{const plan=planFor(s,policy,false,files);assert.equal(generator.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan,options).manifest.resourceAccounting?.selection,'canonical-fetch-cohorts',s);return generator.compileFastlyNativePlatformCapabilitiesPlan(plan,{...options,lifecycleServices:observer});};
- const run=(c,fixture={},extra={})=>execute(c,{fixtures:{[url]:{body:'hello',headers:[['content-type','application/json'],['x-test','retained']],...fixture}},traceBodyIo:true,sendErrorDetailLayout:'scratch',allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
+ // Paired executions compare full host traces, including the fixture clock's epoch.
+ const clockUnixSeconds=1_700_000_000;
+ const run=(c,fixture={},extra={})=>execute(c,{
+   clockUnixSeconds,
+   fixtures:{[url]:{body:'hello',headers:[['content-type','application/json'],['x-test','retained']],...fixture}},
+   traceBodyIo:true,sendErrorDetailLayout:'scratch',allowHandledTransportError:true,allowHandledFetchDeadlineError:true,
+   ...extra
+ });
  const plain=generator.compileFastlyNativePlatformCapabilitiesPlan(planFor(source),options);
  const alias=compile(source); assert.equal(alias.manifest.resourceAccounting.selection,'canonical-fetch-cohorts');
  const cleanupStorage=/const __fca_io:usize=memory\.data\((\d+)\)/.exec(alias.source);assert(cleanupStorage&&Number(cleanupStorage[1])>=20+3*4,'cleanup owns a complete ABI detail record and three disjoint outputs');
- check('retained-text-alias',()=>{const r=run(alias);const p=run(plain);assert.deepEqual(r.response,p.response);assert.deepEqual(r.trace,p.trace);assert.equal(r.response.body,'hellohello');assert.equal(r.trace.filter(x=>x.name==='close').length,2);assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
+ check('retained-text-alias',()=>{
+   const r=run(alias);const p=run(plain);
+   assert.deepEqual(r.response,p.response);assert.deepEqual(r.trace,p.trace);
+   const clocks=r.trace.filter(call=>call.name==='clock_time_get');
+   assert.deepEqual(new Set(clocks.map(call=>call.unixEpochSeconds)),new Set([clockUnixSeconds]));
+   assert.equal(r.response.body,'hellohello');assert.equal(r.trace.filter(x=>x.name==='close').length,2);
+   assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0);
+ });
  const group=compile(sources.group=`export default async function handler(ctx){const {a,b}=await ctx.parallel({a:ctx.fetch('${url}',{timeoutMs:500}).text(),b:ctx.fetch('${url}',{timeoutMs:500}).text()});return ctx.text(a+b)}`);
  check('parallel-cohort',()=>{const r=run(group);assert.equal(r.response.body,'hellohello');assert.equal(r.trace.filter(x=>x.name==='close').length,4);const sends=r.trace.map((x,i)=>x.name==='send_async'?i:-1).filter(x=>x>=0),poll=r.trace.findIndex(x=>x.name==='pending_req_poll_v2');assert(sends.every(x=>x<poll));assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
  const opaque=compile(sources.opaque=`export default async function handler(ctx){const r=await ctx.fetch('${url}');return r}`);
  check('opaque-transfer-without-timeout',()=>{const r=run(opaque);assert.equal(r.response.body,'hello');assert(!r.trace.some(x=>x.name==='close'));assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
+ check('request-limited-waits-preserve-one-timeout-send',()=>{
+   // No operation timeout. The shared request budget must cover the response too.
+   const routes=compile(`import {Router} from '@pulse-compute/runtime';
+     const app=new Router();
+     app.get('/run',async ctx=>{
+       const {a,b}=await ctx.parallel({a:ctx.fetch('${url}').text(),b:ctx.fetch('${url}').text()});
+       const last=await ctx.fetch('${url}/verify').text();
+       return ctx.text(a+b+last);
+     });export default app;`);
+   const invoke=(first,last,extra={})=>run(routes,{},{
+     request:{path:'/run'},fixtures:{[url]:{body:'a',...first},[url+'/verify']:{body:'b',...last}},...extra
+   });
+   const healthy=invoke({delayMs:700},{delayMs:250});
+   assert.equal(healthy.response.body,'aab');
+   for(const [first,last,dispatches] of [
+     [{neverHeaders:true},{},2], [{delayMs:700},{delayMs:500},3],
+     [{bodyDelayMs:1100},{},2], [{delayMs:700},{bodyDelayMs:500},3]
+   ]) {
+     const r=invoke(first,last);
+     assert.equal(r.response.status,504);
+     assert.equal(r.response.body,'Gateway Timeout');
+     assert.equal(r.trace.filter(t=>t.name==='send_downstream').length,1);
+     assert.equal(r.outboundRequests.length,dispatches);
+     assert.equal(r.instance.exports.pulse_fastly_jwt_clock_calls(),504);
+     assert(r.monotonicMs>=950 && r.monotonicMs<1000);
+     assert(r.trace.filter(t=>t.name==='select').every(t=>t.timeout>0));
+   }
+ });
  const upload=compile(sources.upload=`export default async function handler(ctx){const r=await ctx.fetch('${url}',{method:'POST',body:'é雪😀',timeoutMs:500}).text();return ctx.text(r)}`);
  check('upload',()=>{const r=run(upload);assert.equal(r.response.body,'hello');assert.equal(r.outboundRequests[0].body,'é雪😀');assert.equal(r.instance.exports.pulse_fastly_jwt_secret_calls(),0)});
  const cached=compile(`export default async function handler(ctx){const r=await ctx.fetch('${url}',{timeoutMs:500});const alias=r;const a=r.json();const b=alias.json();return ctx.json({a,b,h:r.header('x-test'),again:alias.header('x-test'),s:r.status})}`,'require-json');

@@ -118,6 +118,7 @@ const FASTLY_NATIVE_SIZE_OPTIMIZATION = EXPERIMENTAL_NATIVE_SIZE_OPTIMIZATION;
 const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
   ...require('./native-body-forwarding.js').IMPORTS.map(key => Object.freeze(key.split(':'))),
   ...conditionalKv.KV_IMPORTS.map((key) => Object.freeze(key.split(':'))),
+  ...require('./s3-native.js').UPLOAD_IMPORTS.map((key) => Object.freeze(key.split(':'))),
   ...require('./s3-native.js').S3_IMPORTS.map((key) => Object.freeze(key.split(':'))),
   Object.freeze(['fastly_abi', 'init']),
   Object.freeze(['fastly_http_req', 'body_downstream_get']),
@@ -188,7 +189,7 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KIND = Object.freeze({
   's3.getText': 13,
   's3.putText': 14,
   's3.getBody': 21,
-  's3.list': 26, 's3.delete': 27,
+  's3.list': 26, 's3.delete': 27, 's3.putBody': 28,
   'kv.delete': 22,
   'kv.list': 23,
   'kv.getVersioned': 15,
@@ -226,7 +227,7 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KINDS = Object.freeze([
   's3.head',
   's3.getText',
   's3.putText',
-  's3.getBody', 's3.list', 's3.delete'
+  's3.getBody', 's3.list', 's3.delete', 's3.putBody'
 ]);
 
 const FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS = new Set([
@@ -249,7 +250,7 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS = new Set([
   's3.head',
   's3.getText',
   's3.putText',
-  's3.getBody', 's3.list', 's3.delete'
+  's3.getBody', 's3.list', 's3.delete', 's3.putBody'
 ]);
 
 class FastlyNativePlatformCapabilitiesError extends Error {
@@ -725,7 +726,7 @@ function validatePlanBoundary(plan, options = {}) {
       && ['verify', 'sign'].includes(effect.operation)
       && effect.kind === `jwt.${effect.operation}` && effect.capability === effect.kind;
     const s3 = effect.package === '@pulse-compute/s3' && effect.contractId === 'pulse.s3'
-      && ['head', 'getText', 'putText', 'getBody', 'list', 'delete'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
+      && ['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
     const digest = effect.package === '@pulse-compute/crypto' && effect.contractId === 'pulse.crypto'
       && ['digestText', 'verifyMacText'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
     const extension = effect.kind === 'host.extension' && selectedExtensions.some(item => hostExtensions.matches(effect, item.artifact));
@@ -749,7 +750,7 @@ function validatePlanBoundary(plan, options = {}) {
       && ['verify', 'sign'].includes(effect.operation)
       && effect.kind === `jwt.${effect.operation}` && effect.capability === effect.kind;
     const s3 = effect.package === '@pulse-compute/s3' && effect.contractId === 'pulse.s3'
-      && ['head', 'getText', 'putText', 'getBody', 'list', 'delete'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
+      && ['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
     const digest = effect.package === '@pulse-compute/crypto' && effect.contractId === 'pulse.crypto'
       && ['digestText', 'verifyMacText'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
     const extension = effect.kind === 'host.extension' && selectedExtensions.some(item => hostExtensions.matches(effect, item.artifact));
@@ -846,7 +847,7 @@ function resolveCapabilityBindings(plan, options = {}) {
   const effects = plan.effects || [];
   const hasConfig = effects.some((effect) => effect.kind === 'config.get');
   const hasSecret = effects.some((effect) => (
-    effect.kind === 'secret.get' || effect.kind === 'crypto.verifyMacText' || ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete'].includes(effect.kind)
+    effect.kind === 'secret.get' || effect.kind === 'crypto.verifyMacText' || ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)
     || (['jwt.verify', 'jwt.sign'].includes(effect.kind) && effect.resource && effect.resource.keyType === 'secret')
   ));
   const hasGripHold = effects.some((effect) => effect.kind === 'grip.hold');
@@ -1054,9 +1055,13 @@ function requiredImportsForPlan(plan, bindings) {
   if (kinds.has('assets.lookup')) keys.add('fastly_http_body:close');
   if (kinds.has('kv.put')) for (const key of ['fastly_kv_store:insert', 'fastly_kv_store:insert_wait']) keys.add(key);
   if (kinds.has('grip.hold')) keys.add('fastly_http_resp:header_append');
-  if ((plan.logging && plan.logging.enabledStatements > 0) || ['fetch', 'grip.publish', 'grip.broadcast', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete'].some(kind => kinds.has(kind))) {
+  if ((plan.logging && plan.logging.enabledStatements > 0) || ['fetch', 'grip.publish', 'grip.broadcast', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].some(kind => kinds.has(kind))) {
     if (bindings?.logEndpoint === undefined) keys.add('wasi_snapshot_preview1:fd_write');
     else { keys.add('fastly_log:endpoint_get'); keys.add('fastly_log:write'); }
+  }
+  if (kinds.has('s3.putBody')) {
+    const { S3_IMPORTS, UPLOAD_IMPORTS } = require('./s3-native.js');
+    for (const key of [...S3_IMPORTS, ...UPLOAD_IMPORTS]) if (key !== 'fastly_http_req:send_async') keys.add(key);
   }
   if (kinds.has('s3.head') || kinds.has('s3.getText') || kinds.has('s3.putText') || kinds.has('s3.getBody') || kinds.has('s3.list') || kinds.has('s3.delete')) for (const key of require('./s3-native.js').S3_IMPORTS) keys.add(key);
   if (require('./native-body-forwarding.js').enabled(plan)) {
@@ -1291,7 +1296,7 @@ function effectResultSource(plan, bindings) {
     }
     const result = effect.result || {};
     const decoder = result.decoder;
-    const waiter = conditionalKv.KV_CONDITIONAL_KINDS.includes(effect.kind) ? '__pulse_fastly_kv_conditional_wait' : ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete'].includes(effect.kind) ? '__pulse_fastly_s3_wait' : effect.kind === 'fetch'
+    const waiter = conditionalKv.KV_CONDITIONAL_KINDS.includes(effect.kind) ? '__pulse_fastly_kv_conditional_wait' : ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind) ? '__pulse_fastly_s3_wait' : effect.kind === 'fetch'
       ? '__pulse_fastly_wait_fetch'
       : effect.kind === 'grip.publish'
         ? '__pulse_fastly_wait_grip_publish'
@@ -1339,7 +1344,7 @@ function effectDispatchSource(plan) {
     's3.getText': '__pulse_fastly_s3_begin',
     's3.putText': '__pulse_fastly_s3_begin',
     's3.getBody': '__pulse_fastly_s3_begin',
-    's3.list': '__pulse_fastly_s3_begin', 's3.delete': '__pulse_fastly_s3_begin',
+    's3.list': '__pulse_fastly_s3_begin', 's3.delete': '__pulse_fastly_s3_begin', 's3.putBody': '__pulse_fastly_s3_begin',
     'kv.get': '__pulse_fastly_kv_get_begin',
     'kv.put': '__pulse_fastly_kv_put_begin',
     ...Object.fromEntries(conditionalKv.KV_CONDITIONAL_KINDS.map(kind => [kind, '__pulse_fastly_kv_conditional_begin'])),
@@ -1774,31 +1779,58 @@ function __pulse_fastly_string_value(value: string): i32 {
 function __pulse_fastly_find(object: __PulseFastlyValue, key: string): i32 { for (let i = 0; i < object.keys.length; i += 1) if (unchecked(object.keys[i]) == key) return i; return -1 }
 function __pulse_fastly_number_string(value: f64): string { if (value >= -9007199254740991.0 && value <= 9007199254740991.0 && Math.floor(value) == value) return i64(value).toString(); return value.toString() }
 function __pulse_fastly_string(handle: i32): string { const value = __pulse_fastly_value(handle); if (value.kind == PULSE_VALUE_STRING) return value.text; if (value.kind == PULSE_VALUE_NUMBER) return __pulse_fastly_number_string(value.number); if (value.kind == PULSE_VALUE_BOOLEAN) return value.boolean != 0 ? "true" : "false"; if (value.kind == PULSE_VALUE_NULL) return "null"; if (value.kind == PULSE_VALUE_UNDEFINED) return "undefined"; return __pulse_fastly_json(handle, 0) }
-function __pulse_fastly_remember_secret(value: string, field: bool = false): string { if (value.length == 0) return value; const values = field ? __pulse_fastly_field_redactions : __pulse_fastly_redactions; for (let i = 0; i < values.length; i += 1) if (unchecked(values[i]) == value) return value; values.push(value); return value }
-function __pulse_fastly_replace_secret(input: string, secret: string): string { if (secret.length == 0) return input; let source = input; let output = ""; while (true) { const index = source.indexOf(secret); if (index < 0) return output + source; output += source.substring(0, index) + "<redacted>"; source = source.substring(index + secret.length) } }
-// Walk complete JSON string tokens, including escaped quotes. Substring matching
-// a quoted field would still corrupt an unrelated token such as "prefix\\\"id".
-function __pulse_fastly_redact_fields(input: string): string {
-  if (__pulse_fastly_field_redactions.length == 0) return input;
-  let output = "", start = 0, cursor = 0;
-  while (cursor < input.length) {
-    if (input.charCodeAt(cursor) != 34) { cursor += 1; continue; }
-    const begin = cursor++;
-    while (cursor < input.length) {
-      const code = input.charCodeAt(cursor++);
-      if (code == 92 && cursor < input.length) cursor += 1;
-      else if (code == 34) break;
-    }
-    const token = input.substring(begin, cursor);
-    for (let i = 0; i < __pulse_fastly_field_redactions.length; i += 1) {
-      if (token != unchecked(__pulse_fastly_field_redactions[i])) continue;
-      output += input.substring(start, begin) + __pulse_fastly_quote("<redacted>");
-      start = cursor; break;
-    }
-  }
-  return output + input.substring(start);
+// Substring secrets stay sorted longest-first. Field redactions hold complete
+// quoted JSON tokens for KV-derived text and match only whole string tokens.
+function __pulse_fastly_remember_secret(value: string, field: bool = false): string {
+  if (value.length == 0) return value;
+  const values = field ? __pulse_fastly_field_redactions : __pulse_fastly_redactions;
+  for (let i = 0; i < values.length; i += 1) if (unchecked(values[i]) == value) return value;
+  if (field) { values.push(value); return value }
+  let index = values.length; values.push(value);
+  while (index > 0 && unchecked(values[index - 1]).length < value.length) { unchecked(values[index] = unchecked(values[index - 1])); index -= 1 }
+  unchecked(values[index] = value);
+  return value
 }
-function __pulse_fastly_redact(input: string): string { let output = __pulse_fastly_redact_fields(input); for (let i = 0; i < __pulse_fastly_redactions.length; i += 1) output = __pulse_fastly_replace_secret(output, unchecked(__pulse_fastly_redactions[i])); return output }
+function __pulse_fastly_secret_at(input: string, cursor: i32): i32 {
+  const code = input.charCodeAt(cursor);
+  for (let i = 0; i < __pulse_fastly_redactions.length; i += 1) {
+    const secret = unchecked(__pulse_fastly_redactions[i]);
+    if (secret.charCodeAt(0) != code || cursor + secret.length > input.length) continue;
+    let matched = true;
+    for (let j = 1; j < secret.length; j += 1) if (input.charCodeAt(cursor + j) != secret.charCodeAt(j)) { matched = false; break }
+    if (matched) return secret.length;
+  }
+  return 0
+}
+// One pass over the original text, including escaped quotes inside tokens. A
+// complete quoted field token wins, then the longest substring secret. Replaced
+// text and inserted markers are never scanned again, so registration order cannot
+// split a longer secret and a short secret cannot rewrite an earlier marker.
+function __pulse_fastly_redact(input: string): string {
+  if (__pulse_fastly_redactions.length == 0 && __pulse_fastly_field_redactions.length == 0) return input;
+  // tokenEnd tracks the current unmatched string token, so its escaped quotes and
+  // closing quote never start a new token; secrets still match inside it.
+  let output = "", start = 0, cursor = 0, tokenEnd = 0;
+  while (cursor < input.length) {
+    if (cursor >= tokenEnd && input.charCodeAt(cursor) == 34 && __pulse_fastly_field_redactions.length > 0) {
+      let end = cursor + 1;
+      while (end < input.length) {
+        const code = input.charCodeAt(end++);
+        if (code == 92 && end < input.length) end += 1;
+        else if (code == 34) break;
+      }
+      const token = input.substring(cursor, end);
+      let field = false;
+      for (let i = 0; i < __pulse_fastly_field_redactions.length; i += 1) if (token == unchecked(__pulse_fastly_field_redactions[i])) { field = true; break }
+      if (field) { output += input.substring(start, cursor) + __pulse_fastly_quote("<redacted>"); cursor = end; start = end; continue }
+      tokenEnd = end;
+    }
+    const length = __pulse_fastly_secret_at(input, cursor);
+    if (length > 0) { output += input.substring(start, cursor) + "<redacted>"; cursor += length; start = cursor; continue }
+    cursor += 1;
+  }
+  return output + input.substring(start)
+}
 function host_log(level: i32, messageHandle: i32): void { let label = "unknown"; if (level == 1) label = "error"; else if (level == 2) label = "warn"; else if (level == 3) label = "info"; else if (level == 4) label = "debug"; const bytes = __pulse_fastly_utf8("[pulse:" + label + "] " + __pulse_fastly_redact(__pulse_fastly_string(messageHandle)) + "\n"); __pulse_fastly_write_stdout(bytes) }
 function __pulse_fastly_number(handle: i32): f64 { const value = __pulse_fastly_value(handle); if (value.kind == PULSE_VALUE_NUMBER) return value.number; if (value.kind == PULSE_VALUE_BOOLEAN) return value.boolean != 0 ? 1.0 : 0.0; if (value.kind == PULSE_VALUE_STRING) return F64.parseFloat(value.text); return 0.0 }
 function __pulse_fastly_hex(value: i32): string { return String.fromCharCode(value < 10 ? 48 + value : 87 + value) }
@@ -2147,6 +2179,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   if (packageDuration !== undefined) options = { ...options, maxDurationMs: Math.min(options.maxDurationMs ?? packageDuration, packageDuration) };
   const bindings = resolveCapabilityBindings(plan, options);
   const selectedExtensions = hostExtensions.select(plan, options);
+  const returningSource = hostExtensions.isReturning(selectedExtensions);
   const extensionPolicy = selectedExtensions.length ? hostExtensions.policy(selectedExtensions,
     (options.targetDescriptor?.finalWasmPolicy?.permittedImports || FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS.map(([module, name]) => ({ module, name, kind: 'function' })))) : undefined;
   const forwardingAccounting = require('./native-forwarding-accounting.js').profile(plan, bindings);
@@ -2180,7 +2213,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
       es256KeyRecords
     }),
     jwtSource ? jwtSource.source : '',
-    ...(selectedExtensions.length ? [hostExtensions.source(selectedExtensions)] : []),
+    ...(selectedExtensions.length && !returningSource ? [hostExtensions.source(selectedExtensions)] : []),
     ((plan.effects || []).some(effect => ['fetch', 'grip.publish', 'grip.broadcast'].includes(effect.kind)) || bindings.s3.length > 0)
       ? fs.readFileSync(path.join(__dirname, 'native-send-error-detail.as.ts'), 'utf8') : '',
     require('./s3-native.js').s3NativeSource(plan, bindings),
@@ -2214,7 +2247,8 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   source = require('./native-request-body.js').instrument(source, applicationErrors.enabled(plan), lifecycle);
   if (packageApplication.enabled(plan)) source = packageApplication.instrument(source);
   source = effectInvocations.instrument(source);
-  source = require('./request-budget.js').instrumentRequestBudget(source, bindings.maxDurationMs, plan, lifecycle, fetchAccounting);
+  source = require('./request-budget.js').instrumentRequestBudget(source, bindings.maxDurationMs, plan, lifecycle, fetchAccounting,
+    selectedExtensions.some(site => site.artifact.data.definition?.wait));
   source = packageApplication.terminalFailure(source, plan);
   source = nativeValueBudget.instrument(source, plan);
   source = require('./native-body-forwarding.js').instrument(source, plan, bindings);
@@ -2227,6 +2261,8 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   }
   lifecycle.assertSites();
   if (lifecycle.supportSource) source += '\n' + lifecycle.supportSource;
+  // Keep reviewed package code outside the provider's source instrumentation.
+  if (returningSource) source += '\n' + hostExtensions.source(selectedExtensions, options.bindings);
   const effectKinds = Object.freeze((plan.effects || []).reduce((output, effect) => {
     output[effect.kind] = (output[effect.kind] || 0) + 1;
     return output;
@@ -2368,7 +2404,7 @@ function inspectFastlyNativePlatformCapabilitiesWasm(input, options = {}) {
   const imports = WebAssembly.Module.imports(module).map((entry) => Object.freeze({ module: entry.module, name: entry.name, kind: entry.kind }));
   const exports = WebAssembly.Module.exports(module).map((entry) => Object.freeze({ name: entry.name, kind: entry.kind }));
   const permitted = options.extensionPolicy ? new Set(options.extensionPolicy.permittedImports.map(entry => `${entry.module}:${entry.name}:${entry.kind}`)) : null;
-  if (options.extensionPolicy) require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(bytes, options.extensionPolicy);
+  if (options.extensionPolicy) require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(bytes, options.extensionPolicy, hostExtensions.READER);
   const unexpected = imports.filter((entry) => permitted ? !permitted.has(`${entry.module}:${entry.name}:${entry.kind}`) : entry.kind !== 'function' || !FASTLY_NATIVE_PLATFORM_CAPABILITIES_ALLOWED_IMPORTS.has(`${entry.module}:${entry.name}`));
   if (unexpected.length > 0) fail('Generated Fastly native platform capabilities module imports functions outside the Pass98 ABI.', 'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORT_UNSUPPORTED', { unexpected, imports });
   const forbidden = imports.filter((entry) => /pulse_host|js[_-]?compute/i.test(`${entry.module}:${entry.name}`));
@@ -2637,7 +2673,7 @@ function compileFastlyNativePlatformCapabilitiesPlan(plan, options = {}) {
       ...generated.manifest,
       ...(generated.manifest.hostExtensions ? { hostExtensions: Object.freeze({ ...generated.manifest.hostExtensions,
         finalWasmSha256: inspection.sha256,
-        observedImports: require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(wasm, generated.manifest.hostExtensions.importPolicy).observedImports }) } : {}),
+        observedImports: require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions.auditWasm(wasm, generated.manifest.hostExtensions.importPolicy, hostExtensions.READER).observedImports }) } : {}),
       compilerVersion: FASTLY_NATIVE_PLATFORM_CAPABILITIES_COMPILER_VERSION,
       assemblyScript: Object.freeze({ package: 'assemblyscript', version: require(path.join(asc.packageRoot, 'package.json')).version }),
       jsonAs: jsonAs

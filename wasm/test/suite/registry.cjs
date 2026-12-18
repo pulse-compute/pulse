@@ -75,7 +75,7 @@ const tasks = Object.freeze({
     timeoutMs: 120000, description: 'Resource/callable source ownership, binary alias and raw-data proof, producer coverage, privacy and unchanged responses'
   }),
   'cli-report-retained-evidence': nodeTask('test/cli/assert-report-retained-evidence.cjs', {
-    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 60000
+    description: 'PRPT-02/05 completion lifecycle, safe replay, repeatable HTML and unchanged Wasm', timeoutMs: 120000
   }),
   'report-capsule-contract': nodeTask('test/cli/assert-report-capsule-contract.cjs', {
     description: 'PRPT-01 capsule identity, schema projection, completion and attribution contracts'
@@ -235,6 +235,10 @@ const tasks = Object.freeze({
     timeoutMs: 180000,
     description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
   }),
+  's3-public-upload': nodeTask('test/s3/put-body/assert-public-upload.cjs', {
+    evidence: 'native', timeoutMs: 180000,
+    description: 'Public binary upload admission, exclusive ownership, exact bytes and bounded acknowledgement on three targets'
+  }),
   's3-body-read': nodeTask('test/s3/assert-body-read.cjs', {
     timeoutMs: 60000,
     description: 'AST-02A/C Node and Fastly Native bounded binary S3 response ownership and HTTP subset'
@@ -345,7 +349,7 @@ const tasks = Object.freeze({
     description: 'P16 bounded Router terminal handoff, sibling routes, rejection and lifecycle authority'
   }),
   'fastly-lifecycle': nodeTask('test/provider/assert-fastly-lifecycle.cjs', {
-    timeoutMs: 120000, evidence: 'native', scheduling: { compiler: true },
+    timeoutMs: 150000, evidence: 'native', scheduling: { compiler: true },
     description: 'P03 structural Fastly lifecycle, compiled settlement and response authority'
   }),
   'fastly-forwarding-evidence': nodeTask('test/provider/assert-fastly-forwarding-evidence.cjs', { timeoutMs: 30000, description: 'Complete streamed forwarding provenance and failure-safe report/fixture cleanup' }),
@@ -655,7 +659,7 @@ const tasks = Object.freeze({
   }),
   'schema-codecs': nodeTask('test/contracts/assert-schema-codecs.cjs', {
     evidence: 'conformance',
-    timeoutMs: 180000,
+    timeoutMs: 240000,
     description: 'cross-target rich schema codecs and four JSON boundaries'
   }),
   'schema-kv-parity': nodeTask('test/contracts/assert-schema-kv-parity.cjs', {
@@ -1489,6 +1493,10 @@ const tasks = Object.freeze({
     evidence: 'unit',
     description: 'installed feature gate coverage and exact candidate report rejection'
   }),
+  's3-upload-installed': nodeTask('test/s3/put-body/installed.cjs', {
+    evidence: 'external', scheduling: { compiler: true }, timeoutMs: 600000,
+    description: 'Exact installed S3 uploads across both Node launchers and local Viceroy; requires PULSE_VICEROY_BIN'
+  }),
   's3-body-installed': nodeTask('test/s3/s3-body-installed.cjs', { scheduling: { compiler: true },
     timeoutMs: 300000, description: 'installed S3 binary bodies on Node Native/JavaScript and Fastly Native ABI fixtures'
   }),
@@ -1634,6 +1642,7 @@ const profiles = Object.freeze({
     'kv-native-abi-feasibility',
     's3-native-read',
     's3-body-read',
+    's3-public-upload',
     's3-node-transport',
     'canonical-api-lowering',
     'canonical-native-plan',

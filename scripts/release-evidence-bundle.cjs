@@ -227,6 +227,7 @@ const SHARD_DEFINITIONS = Object.freeze([
       's3-list-delete-contract',
       'clean-machine-acceptance', // installed S3 read/write corpora
       's3-body-read',
+      's3-public-upload',
       'jwt-signing',
       'jwt-es256-signing',
       'crypto-es256-signing',

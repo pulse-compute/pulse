@@ -28,16 +28,25 @@ function nativeHandler(build, options) {
     const cancelled = () => observation.cancel(budget.signal.reason?.code === 'PULSE_REQUEST_DEADLINE_EXCEEDED' ? 'deadline' : 'cancelled');
     budget.signal.addEventListener('abort', cancelled, { once: true });
     if (budget.signal.aborted) cancelled();
-    let packageCapture;
+    let packageCapture, uploadInput;
     try {
-      const adapted = await budget.race(nodeRequestToWebRequest(request, { ...options, signal: budget.signal }));
+      const upload = build.native.plan.capabilities.includes('s3.putBody');
+      const adapted = await budget.race(nodeRequestToWebRequest(request, {
+        ...options, s3: upload ? options.s3 : undefined, signal: budget.signal
+      }));
       packageCapture = adapted.packageCapture;
+      if (upload) {
+        uploadInput = require('../javascript/incoming-body.js').createIncomingBody(adapted.request,
+          {...options, requestHeaders: adapted.headerPairs});
+        if (!uploadInput) throw new TypeError('Missing S3 upload binding.');
+        response.setHeader('connection', 'close');
+      }
       const input = { method: adapted.method, url: adapted.request.url, headers: adapted.headerPairs,
-        body: adapted.request.body ? Buffer.from(await budget.race(adapted.request.arrayBuffer())) : undefined };
+        body: !uploadInput && adapted.request.body ? Buffer.from(await budget.race(adapted.request.arrayBuffer())) : undefined };
       observation.phase('executionMs');
       const execution = await executeCanonicalNativeModule(build.native, {
         executionObserver: observation,
-        ...options, ...packageCapture?.options, providerAdapter, request: input, requestBudget: budget, signal: budget.signal,
+        ...options, ...packageCapture?.options, incomingBody:uploadInput, providerAdapter, request: input, requestBudget: budget, signal: budget.signal,
         maxBodyBytes: options.maxRequestBodyBytes
       });
       observation.phase('responseMs');
@@ -52,8 +61,10 @@ function nativeHandler(build, options) {
       const webResponse = new Response(suppressed ? null : body, { status: result.status, headers: result.headers });
       await writeWebResponseToNode(webResponse, response, { requestMethod: adapted.method, requestBudget: budget, signal: budget.signal, executionObserver: observation });
     } finally {
-      try { if (packageCapture) observation.cleanup('capture', () => packageCapture.close()); }
-      finally { budget.signal.removeEventListener('abort', cancelled); budget.close(); }
+      try {
+        if (uploadInput) await observation.cleanup('body', () => uploadInput.close());
+        if (packageCapture) observation.cleanup('capture', () => packageCapture.close());
+      } finally { budget.signal.removeEventListener('abort', cancelled); budget.close(); }
     }
   };
 }

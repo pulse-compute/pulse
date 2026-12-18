@@ -29,6 +29,7 @@ const TRUSTED_PACKAGE_EFFECT_CATALOG = Object.freeze({
   }),
   '@pulse-compute/s3': Object.freeze({
     contractId: 'pulse.s3', providerKind: 's3', operations: Object.freeze({
+      putBody: Object.freeze({ kind: 's3.putBody', capability: 's3.putBody', result: 's3-put-body-result' }),
       list: Object.freeze({ kind: 's3.list', capability: 's3.list', result: 's3-list-result' }),
       delete: Object.freeze({ kind: 's3.delete', capability: 's3.delete', result: 's3-delete-result' }),
       getBody: Object.freeze({ kind: 's3.getBody', capability: 's3.getBody', result: 'opaque-response' }),
@@ -607,7 +608,7 @@ function createPackageRuntime(input) {
       assertPackageContextActive(data);
       return data.publicView;
     },
-    effect(context, operationInput, payload, projector) {
+    effect(context, operationInput, payload, projector, bodyMarker) {
       const operation = String(operationInput || '');
       const declared = definition.operations[operation];
       if (!declared) {
@@ -621,7 +622,14 @@ function createPackageRuntime(input) {
         throw new TypeError('Pulse package effect projector must be a function when supplied.');
       }
       const data = packageContextData(context);
+      if (declared.kind === 's3.putBody') {
+        assertPackageContextActive(data);
+        const owner = data.frame.executionOptions.incomingBody;
+        if (!owner) throw contractError('PULSE_REQUEST_BODY_OWNERSHIP', 'Upload requires this request’s unread body.');
+        owner.claimUpload(bodyMarker);
+      }
       return data.effectExecution.dispatch({
+        ...(declared.kind === 's3.putBody' ? { parallelEligible: false } : {}),
         package: definition.packageName,
         contractId: definition.contractId,
         kind: declared.kind,

@@ -21,7 +21,9 @@ const effects = new Set(['fetch', 'config.get', 'secret.get', 'kv.get', 'kv.put'
 const capabilities = new Set(['request', 'request.method', 'request.url', 'request.path',
   'request.headers', 'request.header', 'request.text', 'request.json', 'response.json',
   'response.text', 'schema.decode', 'schema.encode', 'state.get', 'state.set', 'logging',
-  'kv', 'response', 'request.body.forward', ...effects]);
+  // Realtime samples are scalar provider inputs (e.g. S3 signing). The time.now
+  // effect publishes its boxed result through the already traced ready slot.
+  'time.wall-clock', 'kv', 'response', 'request.body.forward', ...effects]);
 
 function prepareHandleOwnership({ plan, policy, schemaActive, budgeted, expressions, eventReachable }) {
   if (policy !== undefined && policy !== HANDLE_OWNERSHIP_POLICY) throw new TypeError('Unknown private handle ownership policy');

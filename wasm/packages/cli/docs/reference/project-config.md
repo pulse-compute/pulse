@@ -33,7 +33,7 @@ A conventional project uses `.pulse/config.ts`. Start with the property map, the
 
 | Object | Properties — select for details |
 | --- | --- |
-| `<profile>.fastly` | [`bodyForwarding`](#config-profile-fastly-bodyforwarding), [`maxDurationMs`](#config-profile-fastly-maxdurationms), [`local`](#config-profile-fastly-local), [`bindings`](#config-profile-fastly-bindings), [`build`](#config-profile-fastly-build) |
+| `<profile>.fastly` | [`returningSha256`](#config-profile-fastly-returningsha256), [`bodyForwarding`](#config-profile-fastly-bodyforwarding), [`maxDurationMs`](#config-profile-fastly-maxdurationms), [`local`](#config-profile-fastly-local), [`bindings`](#config-profile-fastly-bindings), [`build`](#config-profile-fastly-build) |
 | `<profile>.fastly.bindings` | [`logEndpoint`](#config-profile-fastly-bindings-logendpoint), [`s3`](#config-profile-fastly-bindings-s3), [`configStore`](#config-profile-fastly-bindings-configstore), [`secretStore`](#config-profile-fastly-bindings-secretstore), [`kv`](#config-profile-fastly-bindings-kv), [`backends`](#config-profile-fastly-bindings-backends), [`dynamicBackends`](#config-profile-fastly-bindings-dynamicbackends), [`grip`](#config-profile-fastly-bindings-grip) |
 | `<profile>.fastly.bindings.grip` | [`fanoutBackend`](#config-profile-fastly-bindings-grip-fanoutbackend), [`publishEndpoint`](#config-profile-fastly-bindings-grip-publishendpoint), [`publishUrl`](#config-profile-fastly-bindings-grip-publishurl), [`publishBackend`](#config-profile-fastly-bindings-grip-publishbackend), [`authentication`](#config-profile-fastly-bindings-grip-authentication), [`directHold`](#config-profile-fastly-bindings-grip-directhold) |
 | `<profile>.fastly.bindings.grip.authentication` | [`scheme`](#config-profile-fastly-bindings-grip-authentication-scheme), [`secretRef`](#config-profile-fastly-bindings-grip-authentication-secretref) |
@@ -514,7 +514,7 @@ One provider-owned monotonic budget shared by request effects and continuations;
 
 ### `<profile>.node.bindings.s3`
 
-Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768) and timeoutMs (1–30000, default 10000).
+Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).
 
 - **Type:** Readonly<Record<string, S3Binding>>
 - **Required/default:** Optional; default `{}`.
@@ -551,6 +551,18 @@ Maximum bytes forwarded per transfer direction. The containing `bodyForwarding` 
 ## Fastly provider options
 
 Options nested under `<profile>.fastly`; bindings and build metadata have separate objects.
+
+<a id="fastlyreturningsha256"></a>
+<a id="config-profile-fastly-returningsha256"></a>
+
+### `<profile>.fastly.returningSha256`
+
+Lowercase SHA-256 of the reviewed contribution set. Conventional profiles use fastly.bindings.returningSha256. Required for returning execution together with maxDurationMs.
+
+- **Type:** string
+- **Required/default:** Optional; default omitted.
+- **Scope:** Fastly Native returning effects
+- **Related diagnostics:** [`PULSE_HOST_EXTENSION_BINDING`](diagnostics.md#pulse-host-extension-binding)
 
 <a id="fastlylogendpoint"></a>
 <a id="config-profile-fastly-bindings-logendpoint"></a>
@@ -629,7 +641,7 @@ One provider-owned monotonic budget through buffered response handoff; expiry at
 
 ### `<profile>.fastly.bindings.s3`
 
-Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768) and timeoutMs (1–30000, default 10000).
+Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).
 
 - **Type:** Readonly<Record<string, S3Binding & { backend: string }>>
 - **Required/default:** Optional; default `{}`.

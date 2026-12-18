@@ -28,6 +28,9 @@ function validateIncomingBodySource(handler, options) {
       const method = named('method');
       calls++;
       marker = node;
+      const upload = field && ts.isCallExpression(field) && field.arguments[3] === call
+        && options.packageEffectForCall?.(field)?.kind === 's3.putBody';
+      if (upload && !computed && call.arguments.length === 0 && calls === 1) return;
       if (computed || !call || !ts.isCallExpression(call) || call.expression !== node || call.arguments.length
         || !field || !ts.isPropertyAssignment(field) || field.initializer !== call || field.name.getText(options.sourceFile) !== 'body'
         || !init || !ts.isObjectLiteralExpression(init) || init.properties.some(p => ts.isSpreadAssignment(p))
@@ -36,13 +39,13 @@ function validateIncomingBodySource(handler, options) {
         || fetch.expression.expression.text !== ctx || fetch.expression.name.text !== 'fetch'
         || !method || !ts.isStringLiteral(method.initializer) || method.initializer.text !== 'POST'
         || named('json') || named('schema') || calls > 1) {
-        reject(node, 'PULSE_REQUEST_FORWARDING_FORM_UNSUPPORTED', 'Use one ctx.req.body() inline as the body of a literal outbound POST; markers cannot escape, be awaited, or be duplicated.');
+        reject(node, 'PULSE_REQUEST_FORWARDING_FORM_UNSUPPORTED', 'Use one ctx.req.body() inline in an admitted s3.putBody call or outbound POST. Markers cannot escape or be duplicated.');
       }
     }
     ts.forEachChild(node, visit);
   }
   visit(handler.body || handler);
-  if (marker && structuredRead) reject(marker, 'PULSE_REQUEST_BODY_OWNERSHIP', 'A forwarding handler cannot also project the incoming body as text or JSON.');
+  if (marker && structuredRead) reject(marker, 'PULSE_REQUEST_BODY_OWNERSHIP', 'A handler that transfers its incoming body cannot also read it as text or JSON.');
   return diagnostics;
 }
 module.exports = { validateIncomingBodySource };

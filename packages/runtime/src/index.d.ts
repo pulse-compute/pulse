@@ -15,7 +15,7 @@ export interface PulsePackageResponse extends Response {
   readonly [packageResponseBrand]: true;
 }
 
-/** Single-use opaque marker, admitted only inline as a configured Node fetch body. */
+/** Single-use opaque marker, admitted inline for a configured fetch body or S3 upload. */
 export interface PulseIncomingBody { readonly [incomingBodyBrand]: true; }
 
 export interface PulseEffect<T> extends Promise<T> {

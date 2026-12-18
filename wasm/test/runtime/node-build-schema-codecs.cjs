@@ -5,8 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { execFileSync } = require('node:child_process');
+const { createRequire } = require('node:module');
+const fixtureRequire = createRequire(path.resolve('package.json'));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const toolsPath = require.resolve('@pulse-compute/wasm-schema-json/compiler/canonical-schema-codecs');
+const toolsPath = fixtureRequire.resolve('@pulse-compute/wasm-schema-json/compiler/canonical-schema-codecs');
 const tools = require(toolsPath);
 const originalFactory = tools.createCanonicalSchemaCodecs;
 const codecs = [];
@@ -16,7 +18,7 @@ require.cache[toolsPath].exports = { ...tools, createCanonicalSchemaCodecs(...ar
   return result;
 } };
 // Intercept only to observe object identity; all compilation/execution remains real.
-const hostPath = require.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
+const hostPath = fixtureRequire.resolve('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
 const host = require(hostPath);
 const observedHost = { ...host };
 require.cache[hostPath].exports = observedHost;
@@ -30,7 +32,7 @@ for (const name of ['instantiateCanonicalNativeModule', 'executeCanonicalNativeM
     return original(build, options);
   };
 }
-const { createNodeLauncher } = require('@pulse-compute/provider-node/server');
+const { createNodeLauncher } = fixtureRequire('@pulse-compute/provider-node/server');
 const launchers = [];
 function make(options) {
   const launcher = createNodeLauncher(options);

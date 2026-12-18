@@ -43,6 +43,11 @@ export interface NodeLauncherOptions {
     package: string; contractId: string; artifact: string; operations: readonly string[];
     secret: string; keyId: string; keyVersion: string; trustDomain: string; origin: string;
   }>>;
+  /** Explicit fixed S3 binding and secret references. Uploads require networkFetch and maxUploadBytes. */
+  s3?: Readonly<Record<string, {
+    endpoint: string; region: string; bucket: string; accessKeyIdSecret: string; secretAccessKeySecret: string;
+    sessionTokenSecret?: string; maxTextBytes?: number; maxUploadBytes?: number; timeoutMs?: number;
+  }>>;
   config?: Readonly<Record<string, string>>;
   secrets?: Readonly<Record<string, string>>;
   /** In-memory reference KV seed. Reset on restart; no durability promise. */
