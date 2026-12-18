@@ -154,7 +154,7 @@ function __pulse_fetch_wait(index: i32): i32 {
       handles[count++] = __pulse_fastly_pending[i]; remaining = Math.min(remaining, budget)
     }
     if (__pulse_fetch_completed[index]) break
-    remaining = Math.min(remaining, f64(__pulse_fetch_request_remaining()))
+    remaining = Math.min(remaining, f64(/*ACCOUNTING_REMAINING*/))
     if (count == 0 || remaining <= 0) {
       __pulse_fastly_fail(PULSE_ERROR_HOSTCALL, 272, index); __pulse_fetch_retire_all(); return 0
     }

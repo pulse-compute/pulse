@@ -101,6 +101,21 @@ function main(){
     assert.equal(r.trace.filter(x=>x.name==='pending_req_poll_v2').length,2);
     assert.equal(r.instance.exports.pulse_fastly_fetch_unreaped(),1);
   });
+  check('request-limited-header-and-body-waits-still-send-once',()=>{
+    const short=generator.compileFastlyNativePlatformCapabilitiesPlan(plan,{...options,maxDurationMs:100});
+    for (const fixture of [{neverHeaders:true},{delayMs:70,bodyDelayMs:80}]) {
+      const r=run(short,fixture);
+      assert.equal(r.response.status,504);
+      assert.equal(r.response.body,'Gateway Timeout');
+      assert.equal(r.monotonicMs,98);
+      assert.equal(r.trace.filter(t=>t.name==='send_downstream').length,1);
+      assert.equal(r.instance.exports.pulse_fastly_request_expired(),0);
+    }
+    assert.equal(run(short,{delayMs:97}).response.body,'hello');
+    // A hostcall which overruns even the reserved time still cannot send.
+    const overrun=failure(()=>run(short,{neverHeaders:true},{asyncSelectFault:()=>({advanceMs:101})}));
+    assert(!overrun.trace.some(t=>t.name==='send_downstream'));
+  });
   check('late-known-outputs-are-closed-with-original-time',()=>{
     const r=run(observed,{}, {hostcallDelayMs:{'fastly_http_req.pending_req_poll_v2':500}});
     assert.equal(r.response.status,504);assert.deepEqual(metrics(r),[0,5,504,0]);

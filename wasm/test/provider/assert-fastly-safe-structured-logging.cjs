@@ -73,7 +73,11 @@ function main() {
           } else if (index === 3) {
             assert.equal(message.includes(secret), false, 'guest must redact Secret Store plaintext');
             assert.equal(message, '[pulse:info] secret: prefix-<redacted>-suffix\n');
-          } else if (index === 4) assert.equal(message, '[pulse:info] key: <redacted>\n');
+          } else if (index === 4) {
+            // KV-derived text redacts as complete JSON string tokens. A lookup key in
+            // structured output is masked; ordinary text mentioning it is not.
+            assert.equal(message, '[pulse:info] key: private-key\n');
+          }
           else assert.equal(message, '[pulse:info] wrapped: a<redacted>b\n',
             'a real short secret remains substring-redacted even when also registered as a field');
         }
@@ -139,7 +143,83 @@ function main() {
     assert.equal(result.trace.filter(entry => entry.name === 'fd_write').length, 1);
     if (Object.keys(failure).length === 0) assert.equal(result.logs[0].message, '[pulse:entities:1] adapter café 😀\n');
   }
-  console.log(`ok - Fastly safe structured logging: ${cases} structured-log ABI cases, severity/off/UTF-8 controls and 4 retained-adapter cases`);
+  const ordered = orderedRedaction();
+  console.log(`ok - Fastly safe structured logging: ${cases} structured-log ABI cases, severity/off/UTF-8 controls, 4 retained-adapter cases and ${ordered} redaction-order cases`);
+}
+
+// Redaction is one pass over the original text: at each position the longest
+// registered secret wins and replaced text is never scanned again. Registration
+// order must not let a shorter secret split a longer one, and a short secret must
+// not rewrite an earlier marker. KV-derived text is a complete JSON string token,
+// so it masks structured output without matching inside ordinary words.
+function orderedRedaction() {
+  const secrets = { PREFIX: 'sk_live', TOKEN: 'sk_live_9f8e7d6c5b4a3f2e1d0c', SHORT: 'act' };
+  const stored = { prefix: 'sk_live', state: 'acked' };
+  const compiled = compileCanonicalSource(`export default async function handler(ctx) {
+    const found = await ctx.kv('catalog').getVersioned('record-1');
+    const prefix = await ctx.secret.get('PREFIX');
+    const token = await ctx.secret.get('TOKEN');
+    ctx.log.info('token: ' + token);
+    const short = await ctx.secret.get('SHORT');
+    ctx.log.info('again: ' + token);
+    ctx.log.info('plain: acked, unavailable');
+    ctx.log.info('value: ' + found.value);
+    return ctx.text('ok');
+  }`, { fileName: 'redaction-order.ts', strict: false });
+  const native = platform.compileFastlyNativePlatformCapabilitiesPlan(buildCanonicalNativePlan(compiled), {
+    cwd: root, canonicalBuild: true, bindings: { kv: { catalog: 'catalog' }, secretStore: 'secrets' }
+  });
+  const authority = createConditionalKvAuthority();
+  authority.stores.set('catalog', new Map());
+  authority.seed('catalog', 'record-1', encodeConditionalKvValue(stored), 5n);
+  const messages = [];
+  const result = execute(native, {
+    request: { method: 'POST', body: '{}' }, conditionalKv: { authority }, secretStore: 'secrets', secrets,
+    onLogWrite(message) { messages.push(message); }
+  });
+  assert.equal(result.response.status, 200);
+  for (const message of messages) {
+    assert.equal(message.includes('9f8e7d6c5b4a3f2e1d0c'), false, 'no fragment of a longer secret may survive');
+  }
+  assert.deepEqual(messages, [
+    '[pulse:info] token: <redacted>\n',
+    '[pulse:info] again: <redacted>\n',
+    '[pulse:info] plain: acked, unavailable\n',
+    '[pulse:info] value: {"<redacted>":"<redacted>","<redacted>":"<redacted>"}\n'
+  ]);
+
+  // The retained Entities adapter keeps its own Secret Store redaction list.
+  const adapterSource = `
+    import { JSON } from 'json-as';
+    export function pulse_entities_set_request(pointer: i32): i32 { return 1; }
+    export function pulse_entities_start(): i32 {
+      __pulse_fastly_entities_secret('PREFIX');
+      const token = __pulse_fastly_entities_secret('TOKEN');
+      __pulse_fastly_entities_secret('SHORT');
+      const message = 'token: ' + token;
+      pulse_entities_host_log(1, changetype<i32>(message), message.length);
+      return 1;
+    }
+    export function pulse_entities_resume(): i32 { return 1; }
+    export function pulse_entities_set_effect_result(index: i32, ok: i32, pointer: i32): i32 { return 1; }
+    function pulse_entities_run_suspended(): i32 { return 2; }
+    function pulse_entities_run_complete(): i32 { return 1; }
+    function pulse_entities_response_ptr(): i32 { return changetype<i32>('ok'); }
+    function pulse_entities_response_status(): i32 { return 200; }
+    export function pulse_fastly_last_error(): i32 { return pulse_fastly_entities_last_error(); }
+  `;
+  const adapter = require('../../../packages/provider-fastly/src/build/entities-native.js').compileFastlyEntitiesNative({
+    version: 'pulse.entities-native-source.v1', kind: 'package-generated-source',
+    policy: { javascriptRuntime: false, javascriptHandlerImports: false, automaticFallback: false, requestBodyReads: 1 },
+    imports: [], summary: { effects: 0 }, planHash: 'redaction-order-adapter', source: adapterSource,
+    sourceSha256: require('node:crypto').createHash('sha256').update(adapterSource).digest('hex')
+  }, { cwd: root, secretStore: 'secrets' });
+  // Capture guest emission before the test host's independent secret masking.
+  const adapterMessages = [];
+  const adapterResult = execute(adapter, { secretStore: 'secrets', secrets, onLogWrite(message) { adapterMessages.push(message); } });
+  assert.equal(adapterResult.response.status, 200);
+  assert.deepEqual(adapterMessages, ['[pulse:entities:1] token: "<redacted>"\n']);
+  return messages.length + 1;
 }
 module.exports = { main };
 if (require.main === module) main();

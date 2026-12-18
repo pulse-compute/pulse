@@ -674,6 +674,7 @@
         el('p',{},`${P.hostContributions.length} contributions · ${P.hostUseSites.length} use sites · inventory ${P.coverage.hostContributions.status}`),
         ...P.hostContributions.map(c=>el('article',{class:'surface panel-pad subsection'},el('h3',{},c.package+' · '+c.operation),
           kv([['Package version',c.packageVersion??'Not recorded'],['Contribution',c.contributionId],['Contract',c.contractId],['Protocol',c.protocol],['Service',c.service],['Implementation',c.implementation],['Target',c.target.provider+' / '+c.target.target+' / '+c.target.targetId],['Source digest',c.sourceSha256],['Import policy',c.policySha256]]),
+          c.definition?.wait ? kv([['Wait contract',c.definition.wait.version],['Cap',c.definition.wait.capMs+' ms'],['Continuation reserve',c.definition.wait.reserveMs+' ms'],['Runtime digest',c.definition.runtimeSha256]]) : null,
           el('h4',{},'Declared contribution imports'),el('pre',{class:'record-text'},JSON.stringify(c.declaredImports,null,2)),
           el('h4',{},'Authored use sites'),...P.hostUseSites.filter(s=>s.contributionId===c.id).map(s=>el('p',{},sourceText(s.source)+' · '+s.sourceBasis+' · '+s.canonicalId)))),
         ...P.hostAudits.map(a=>el('article',{class:'surface panel-pad subsection'},el('h3',{},'Final Wasm import audit'),

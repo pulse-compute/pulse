@@ -2518,8 +2518,9 @@ selection, and `pulse.host-extension-import-policy.v1` import audit. The existin
 provider toolchain subpath exposes this owner as `hostExtensions`; a target may
 advertise `pulse.host-extension-admission.v1` with exact protocols and services.
 The generic `host.extension` provider requirement is transport vocabulary, not
-permission to invoke arbitrary host imports. Fastly Native advertises the initial
-`terminal-request-backend.v1` service; Node and JavaScript targets do not.
+permission to invoke arbitrary host imports. Fastly Native advertises
+`terminal-request-backend.v1` and opt-in `returning.v1` execution.
+Node and JavaScript targets advertise neither service.
 
 Admission uses reachable trusted package discovery without package-name tables,
 registration, or npm-version equality. Each used owned operation selects exactly
@@ -2607,7 +2608,7 @@ without moving package semantics into the compiler or widening the trust model.
 
 ## JWT verification
 
-The synchronized `1.0.0-beta.11` JWT/crypto packages compose
+The synchronized `1.0.0-rc.1` JWT/crypto packages compose
 `@pulse-compute/jwt` over the lower-level, provider-neutral verification
 contract owned by `@pulse-compute/crypto`. The executable algorithm set is
 HS256 and ES256. Crypto verifies a MAC or signature over caller-supplied bytes
@@ -2777,7 +2778,7 @@ publish, promote, deploy, or activate the release.
 
 ## Support, release, and authority
 
-Pulse `1.0.0-beta.11` is a Beta intended for the `beta` channel.
+Pulse `1.0.0-rc.1` is a Release Candidate on the `rc` channel.
 Documented, evidence-backed behavior is intentional, but public surfaces may
 change deliberately before a compatibility-bearing release. Unsupported
 behavior fails explicitly, historical and implementation subpaths gain no
@@ -3132,6 +3133,70 @@ resolves them through the current build default or invents compiler measurements
 Guest linking retains its independent final optimizer, retention and merging
 posture; bounded and shrink0 primary compilation both use `native-default`
 link posture. This does not change the guest prebuilt recipe.
+
+### Fastly Native returning effect admission
+
+`returning.v1` describes how an external package binds a tagged object to an
+awaited local. The package owns its versioned domain identifier, operations,
+ordered inputs, result fields, import signatures and authoring API. The
+shared contract validates their structure and identity. Fastly Native checks
+that the effect, statement, local and single-effect continuation agree in a
+plain HTTP handler or ordinary Router route. A referenced result field must
+come from the declared producer in the same lexical path, even across an
+ordinary fetch. The existing `fastly.maxDurationMs` must be explicit.
+
+One plan selects one service and one returning owner. No groups, terminal
+handoff, response authority hooks or automatic target changes are allowed
+in a returning plan. Unused declarations grant no imports. Declaration-only
+contributions still fail execution with `PULSE_HOST_EXTENSION_TARGET`.
+
+An individual operation may opt into `bounded-wait.v1` through its
+[`definition.wait` record](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
+For a pinned operation the Fastly Native driver computes one absolute
+cutoff before package dispatch. The allowance is the smaller of the cap
+and the original request time left after reserving continuation time.
+With less than one whole millisecond available, the package supplies a
+typed skip result without starting the operation. Otherwise the package
+can borrow one timed select. Dispatch spends the same allowance. Neither
+a wake nor a second call can renew it. An unused sibling grants no wait
+capability. Omitting the record preserves the existing operation, grant
+and report format.
+
+A soft timeout can reach the handler once through its live ticket.
+The driver checks the original request deadline after select and before
+settlement, resume and downstream handoff. Hard expiry, a failed or
+regressing clock, or an unrepresentable deadline shuts off application
+delivery. Only the driver can send the protected timeout response.
+Select can occupy the invocation throughout the wait. Synchronous start,
+acquisition and cleanup may block independently and consume the reserve.
+
+The provider owns readiness selection and the request clock. The trusted
+package keeps the pending handle private and owns acquisition and release.
+The application still receives only a tagged result. A report can verify
+the declared wait, runtime digest and import signatures without establishing
+that a wait ran or that a response met its deadline.
+
+For execution, pin the reviewed contribution set with
+`fastly.bindings.returningSha256`. Fastly Native checks the selected digest
+before emitting package code and when accepting provider-built bytes.
+The provider validates scalar arguments and tagged results, authenticates
+settlement against the active site, ticket and result, and resumes via the
+existing ready slot. Only the handler decides the HTTP response.
+
+A trusted returning package may hold one key-bound right in a single-start
+Wasm instance. The original reference survives delivery and subsequent
+awaits independently of effect tickets. A matching take consumes it before
+the package acts. Wrong keys and copied values cannot consume it. Normal
+invocation close revokes any remaining reference before disposal. The package
+owns its host operations and retained resources. A reported cleanup failure
+sets a separate per-invocation diagnostic bit. It cannot replace the primary
+driver error, reopen a ticket or claim response authority.
+
+Traps can skip disposal. A synchronous host call can block beyond the request
+budget. The driver rejects late results when execution returns to it. A 504
+does not establish that the wait was bounded or a mutation rolled back.
+This experimental path trusts the selected package with the
+module's privileges. Pulse ships no cache implementation. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service
 

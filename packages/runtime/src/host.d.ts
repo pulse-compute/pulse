@@ -55,6 +55,9 @@ export interface PulseConditionalKvExecution {
   readonly signal?: AbortSignal;
   readonly deadlineMonotonicMs?: number;
   registerRedactionValue?(value: string): void;
+  /** Registers KV-derived text that redacts only as a complete string or quoted
+   * JSON token. Without it, KV text uses `registerRedactionValue` substring matching. */
+  registerRedactionToken?(value: string): void;
   onKvObservation?(value: Readonly<Record<string, unknown>>): void;
 }
 export interface PulseKvClock {

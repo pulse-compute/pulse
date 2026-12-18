@@ -56,16 +56,77 @@ function normalizeInitialValues(input) {
 }
 
 function createRedactionState(initialValues = []) {
+  // Substring secrets match anywhere in text. Tokens hold KV-derived text, which
+  // matches only as a complete string or a complete quoted JSON string token, so
+  // a short key, field name or array index cannot corrupt unrelated words.
   const registered = new Set(normalizeInitialValues(initialValues));
+  const exactTokens = new Set();
+  let byFirstCode = null;
+  let quotedTokens = null;
 
-  function tokens() {
-    return [...registered].sort((left, right) => right.length - left.length);
+  function substringIndex() {
+    if (byFirstCode) return byFirstCode;
+    byFirstCode = new Map();
+    for (const secret of [...registered].sort((left, right) => right.length - left.length)) {
+      const code = secret.charCodeAt(0);
+      if (!byFirstCode.has(code)) byFirstCode.set(code, []);
+      byFirstCode.get(code).push(secret);
+    }
+    return byFirstCode;
   }
 
+  function quotedTokenSet() {
+    if (!quotedTokens) quotedTokens = new Set([...exactTokens].map(value => JSON.stringify(value)));
+    return quotedTokens;
+  }
+
+  // One pass over the original text. At each position a complete quoted token
+  // wins, then the longest substring secret. Replaced text and inserted markers
+  // are never scanned again, so registration order cannot split a longer secret
+  // and a short secret cannot rewrite an earlier marker.
   function redactString(value) {
-    let output = String(value);
-    for (const token of tokens()) output = output.split(token).join(REDACTED_VALUE);
-    return output;
+    const text = String(value);
+    if (exactTokens.has(text)) return REDACTED_VALUE;
+    if (registered.size === 0 && exactTokens.size === 0) return text;
+    const secrets = substringIndex();
+    const tokens = exactTokens.size > 0 ? quotedTokenSet() : null;
+    let output = '';
+    let start = 0;
+    let cursor = 0;
+    // tokenEnd tracks the current unmatched string token, so its escaped quotes and
+    // closing quote never start a new token; secrets still match inside it.
+    let tokenEnd = 0;
+    while (cursor < text.length) {
+      const code = text.charCodeAt(cursor);
+      if (code === 34 && tokens && cursor >= tokenEnd) {
+        let end = cursor + 1;
+        while (end < text.length) {
+          const next = text.charCodeAt(end++);
+          if (next === 92 && end < text.length) end += 1;
+          else if (next === 34) break;
+        }
+        if (tokens.has(text.slice(cursor, end))) {
+          output += text.slice(start, cursor) + JSON.stringify(REDACTED_VALUE);
+          cursor = start = end;
+          continue;
+        }
+        tokenEnd = end;
+      }
+      let length = 0;
+      const candidates = secrets.get(code);
+      if (candidates) {
+        for (const secret of candidates) {
+          if (text.startsWith(secret, cursor)) { length = secret.length; break; }
+        }
+      }
+      if (length > 0) {
+        output += text.slice(start, cursor) + REDACTED_VALUE;
+        cursor = start = cursor + length;
+        continue;
+      }
+      cursor += 1;
+    }
+    return output + text.slice(start);
   }
 
   function redactValue(value, keyName = '', seen = new WeakSet(), depth = 0) {
@@ -209,15 +270,25 @@ function createRedactionState(initialValues = []) {
 
   return Object.freeze({
     add(value) {
-      if (typeof value === 'string' && value.length > 0) registered.add(value);
+      if (typeof value === 'string' && value.length > 0 && !registered.has(value)) {
+        registered.add(value);
+        byFirstCode = null;
+      }
       return value;
     },
-    count() { return registered.size; },
+    addToken(value) {
+      if (typeof value === 'string' && value.length > 0 && !exactTokens.has(value)) {
+        exactTokens.add(value);
+        quotedTokens = null;
+      }
+      return value;
+    },
+    count() { return registered.size + exactTokens.size; },
     redactString,
     redactValue(value) { return redactValue(value); },
     redactError(error) { return redactError(error); },
-    values() { return Object.freeze([...registered].map(() => REDACTED_VALUE)); },
-    summary() { return Object.freeze({ registeredSecretCount: registered.size }); }
+    values() { return Object.freeze([...registered, ...exactTokens].map(() => REDACTED_VALUE)); },
+    summary() { return Object.freeze({ registeredSecretCount: registered.size + exactTokens.size }); }
   });
 }
 
@@ -226,6 +297,7 @@ function createRedactionRegistry(initialValues) {
   const state = createRedactionState(initialValues);
   return Object.freeze({
     add: state.add,
+    addToken: state.addToken,
     redact: state.redactValue,
     redactString: state.redactString,
     summary: state.summary
