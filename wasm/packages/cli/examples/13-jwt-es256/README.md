@@ -280,9 +280,9 @@ For build settings, see [Native build optimization](../../docs/reference/native-
 
 | Artifact | Default build |
 |---|---:|
-| Application input | 2.8 KiB (2,848 bytes) |
+| Application input | 4.9 KiB (5,034 bytes) |
 | Shared ES256/RS256 guest input | 35.5 KiB (36,378 bytes) |
-| Final linked `canonical-native.wasm` | 35.1 KiB (35,926 bytes) |
+| Final linked `canonical-native.wasm` | 37.3 KiB (38,169 bytes) |
 
 The executable documentation gate rebuilds and measures the default artifact.
 Measured with Node 24.18.0 and lockfile-pinned AssemblyScript 0.28.18. These are uncompressed on-disk sizes, not transfer sizes or
