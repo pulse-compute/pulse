@@ -105,6 +105,8 @@ export type PulseFetchValue<T, Collect extends boolean, Timed extends boolean = 
   ? (Collect extends true ? PulseFetchOutcome<T> : { readonly status: 'fulfilled'; readonly value: T }) & { readonly elapsedMs: number | null }
   : Collect extends true ? PulseFetchOutcome<T> : T;
 export interface PulseFetchOperation<Collect extends boolean = false, Timed extends boolean = false> extends PulseParallelEffect<PulseFetchValue<PulseOpaqueResponse, Collect, Timed>> {
+  /** Project a successful JSON response and retain its HTTP status. Non-2xx responses carry null. */
+  jsonWithStatus<T = unknown>(schemaId?: string): PulseParallelEffect<PulseFetchValue<{ readonly status: number; readonly value: T | null }, Collect, Timed>>;
   text(): PulseParallelEffect<PulseFetchValue<string, Collect, Timed>>;
   json<T = unknown>(schemaId?: string): PulseParallelEffect<PulseFetchValue<T, Collect, Timed>>;
 }

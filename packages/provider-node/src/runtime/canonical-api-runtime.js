@@ -285,6 +285,14 @@ async function executeLiveFetch(normalized, fetchImplementation, options = {}) {
     const structured = responseMode === 'structured'
       || (responseMode === 'auto' && responseIsStructured(normalized.init.method, headers, response.status));
     if (structured) {
+      if (normalized.projection === 'jsonWithStatus' && !response.ok) {
+        if (response.body) {
+          if (options.cancelResponseBody) options.cancelResponseBody(response.body);
+          else void response.body.cancel().catch(() => {});
+        }
+        options.fetchTiming?.body(true);
+        return { status: response.status, kind: 'text', headers, body: '' };
+      }
       const body = normalized.init.method === 'HEAD' || !responseStatusAllowsBody(response.status)
         ? ''
         : await readStructuredResponseText(response, options.maxFetchBodyBytes || options.maxBodyBytes, controller.signal, options.fetchTiming, options.executionObserver);
@@ -328,7 +336,8 @@ function fixtureBodyChunks(snapshot) {
 
 function structuredFixtureResponse(snapshot, normalized, options = {}) {
   const status = Number(snapshot.status || 0);
-  if (normalized.init.method === 'HEAD' || !responseStatusAllowsBody(status)) {
+  if (normalized.init.method === 'HEAD' || !responseStatusAllowsBody(status)
+    || (normalized.projection === 'jsonWithStatus' && (status < 200 || status >= 300))) {
     return { ...snapshot, kind: 'text', bodyClass: 'structured', body: '', bodyStream: undefined, bodyHandle: undefined };
   }
   if (snapshot.kind !== 'stream' && snapshot.bodyClass !== 'opaque' && snapshot.bodyStream === undefined && snapshot.bodyHandle === undefined) {

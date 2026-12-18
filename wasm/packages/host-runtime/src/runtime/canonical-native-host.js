@@ -1077,9 +1077,11 @@ function instantiateCanonicalNativeModule(compiled, options = {}) {
     }
 
     const decoder = effect.result && effect.result.decoder;
-    if (decoder && decoder.kind === 'json') {
+    if (decoder && (decoder.kind === 'json' || decoder.kind === 'jsonWithStatus')) {
       const decoderArguments = (decoder.arguments || []).map((argument) => staticDecoderArgument(argument, effect));
-      result = result.json(...decoderArguments);
+      result = decoder.kind === 'jsonWithStatus'
+        ? Object.freeze({ status: result.status, value: result.ok ? result.json(...decoderArguments) : null })
+        : result.json(...decoderArguments);
     } else if (decoder && decoder.kind === 'text') {
       result = result.text();
     }

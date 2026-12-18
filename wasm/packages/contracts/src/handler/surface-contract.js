@@ -383,7 +383,7 @@ const HANDLER_SURFACE_DEFINITIONS = Object.freeze([
     id: 'ctx.fetch.projected',
     class: 'effect',
     canonicalOperation: 'effect.backend-fetch.projected',
-    publicForms: ['ctx.fetch(url, init?).json<T>(schemaId?)', 'ctx.fetch(url, init?).text()'],
+    publicForms: ['ctx.fetch(url, init?).json<T>(schemaId?)', 'ctx.fetch(url, init?).text()', 'ctx.fetch(url, init?).jsonWithStatus<T>(schemaId?)'],
     awaitPolicy: 'required-when-consumed',
     validPositions: ['await-expression', 'return'],
     targetSupport: { javascript: true, native: true },

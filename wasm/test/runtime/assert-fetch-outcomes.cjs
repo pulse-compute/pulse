@@ -25,7 +25,37 @@ async function assertDynamicInitFence() {
   assert.throws(()=>executeFastly(edge,{request}),e=>e.detail?.errorStage===48 && !e.detail?.outboundRequests?.length);
   console.log('ok - dynamic init selector denied before dispatch on generator, Node Native and Fastly Native');
 }
+async function assertJsonWithStatus() {
+  const compiled = compileCanonicalSource(`export default async function handler(ctx) {
+    const result = await ctx.parallel({
+      success: ctx.fetch('${url}').jsonWithStatus(),
+      limited: ctx.fetch('${url}/limited', { errors: 'collect', timing: true }).jsonWithStatus()
+    });
+    return ctx.json(result);
+  }`, { strict: false });
+  const fixtures = {
+    [url]: { status: 201, body: '{"n":7}', headers: [['content-type', 'application/json']] },
+    [url + '/limited']: { status: 429, body: 'private error', headers: [['content-type', 'text/plain']] }
+  };
+  const plan = buildCanonicalNativePlan(compiled);
+  const wasm = compileCanonicalNativePlan(plan, { cwd: root, emitWat: false });
+  const edge = fastly.compileFastlyNativePlatformCapabilitiesPlan(plan, options);
+  const results = [
+    await node.executeCanonicalProgram(loadCanonicalModule(compiled), { fetches: fixtures }),
+    await native.executeCanonicalNativeModule(wasm, { providerAdapter: node.createNodeProviderAdapter({ fetches: fixtures }) }),
+    executeFastly(edge, { fixtures })
+  ];
+  for (const execution of results) {
+    const body = JSON.parse(execution.response.body);
+    assert.deepEqual(body.success, { status: 201, value: { n: 7 } });
+    assert.equal(body.limited.status, 'fulfilled');
+    assert.deepEqual(body.limited.value, { status: 429, value: null });
+    assert.ok(body.limited.elapsedMs === null || body.limited.elapsedMs >= 0);
+  }
+}
+
 async function main() {
+  await assertJsonWithStatus();
   await assertDynamicInitFence();
   let checks=3;
   compileCanonicalSource(`export default async function handler(ctx){const policy='collect';const result=await ctx.fetch('${url}',{errors:policy}).text();return ctx.json(result)}`,{target:'javascript',strict:false});
