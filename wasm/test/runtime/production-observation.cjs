@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { CANONICAL_PROVIDER_CAPABILITIES } = require('../../packages/contracts/src/provider/canonical-provider');
 const { createLauncherObservation } = require('../../../packages/provider-node/src/server/observation.js');
 const { compileCanonicalSource } = require('../../packages/compiler/src/canonical-api-compiler');
 const { buildCanonicalNativePlan } = require('../../packages/compiler/src/canonical-native-plan');
@@ -49,6 +50,36 @@ module.exports = async function productionObservation() {
       assert.equal(monitor.hasCapacity(),true);
       assert.ok(events.some(e=>e.type==='cleanup-settled' && e.late));
       assert.ok(!JSON.stringify(events).includes('private'));
+    }
+    // Only exact allowlist matches may reach observers, including on failure.
+    for (const target of ['native', 'javascript']) {
+      const events = [];
+      const monitor = create({ target, onObservation: event => events.push(event) });
+      const scope = monitor.begin(1);
+      const expected = [];
+      for (const [kind, label] of [
+        ['crypto.verifyMacText', 'crypto.verifyMacText'],
+        ['kv.getVersioned', 'kv.getVersioned'],
+        ['private arbitrary kind', 'other'],
+        ['kv.getVersioned.private', 'other']
+      ]) {
+        if (label !== 'other') assert.ok(CANONICAL_PROVIDER_CAPABILITIES.includes(kind));
+        const failure = new Error('private provider failure');
+        assert.equal(scope.effect(kind, () => 'private value'), 'private value');
+        assert.throws(() => scope.effect(kind, () => { throw failure; }), error => error === failure);
+        await assert.rejects(scope.effect(kind, async () => { throw failure; }), error => error === failure);
+        expected.push([label, 'completed'], [label, 'failed'], [label, 'failed']);
+      }
+      scope.finish({ failed: false, status: 200 });
+      assert.deepEqual(events.filter(e => e.type === 'effect-started').map(e => e.kind),
+        expected.map(([label]) => label));
+      assert.deepEqual(events.filter(e => e.type === 'effect-settled').map(e => [e.kind, e.outcome]), expected);
+      const snapshot = monitor.snapshot();
+      assert.doesNotMatch(JSON.stringify([events, snapshot]), /private/);
+      assert.equal(snapshot.effects.settled, expected.length);
+      assert.equal(snapshot.effects.failed, 8);
+      assert.equal(snapshot.effects.pending, 0);
+      assert.equal(snapshot.ownedRequests, 0);
     }
     // Primary execution failure survives both synchronous and asynchronous
     // disposal failures; observing cleanup must never replace it.

@@ -1,0 +1,87 @@
+{
+  "version": "pulse.scheduling-evidence.v1",
+  "attempts": [
+    {
+      "status": "passed",
+      "config": {
+        "quick": true,
+        "warmup": 16,
+        "longIdleMs": 1000,
+        "shortIdleMs": 100,
+        "tailWaves": 2
+      },
+      "sourceRevision": "8c4064e82a04301e25ef4a262807114807ba6ad2",
+      "workingDiffSha256": "fdc72d2ebc3098fa06f8f18929d73a571e0ec7a83725f91ad4690dc02abb2bfe",
+      "harness": {
+        "run.cjs": "9ca30cafcb6ceba20f033d1f1f60dd57424b7fe9df5ec38ee46776b3d656db1d",
+        "child.cjs": "ce566eb56baa25bb7f8b127fdd3b54fc280ededfe314001e206840774c31e37f",
+        "contract.cjs": "9f1faffbd2cd0818d7cf6c96744c0ad35b4618ac88f0dffbedc1df88a3e8715d",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "runtimeSha256": "28b37c62d85e1a78ec874c0688eaa5c90e7299984ca4241a9f8d1c05e6dcb568",
+      "build": {
+        "manifestSha256": "7de264d094ef374c035b03b62a6a0590c5d6c7c66181e0ecf7f17a0280918fdc",
+        "wasmSha256": "47aa4a862ae46fd272bb763787af99e9663e27fb5e307cc9c6d652548fee3434",
+        "wasmBytes": 109906,
+        "applicationSha256": "5b5ac246f81ead0c836a6649f0ac56983c7cf0ac1883df2f14f6bf61765e8d50"
+      }
+    },
+    {
+      "status": "passed",
+      "config": {
+        "quick": false,
+        "warmup": 2048,
+        "longIdleMs": 180000,
+        "shortIdleMs": 5000,
+        "tailWaves": 56
+      },
+      "sourceRevision": "94671197010bf2300ee5121e60db3493e913c1bf",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "harness": {
+        "run.cjs": "9ca30cafcb6ceba20f033d1f1f60dd57424b7fe9df5ec38ee46776b3d656db1d",
+        "child.cjs": "ce566eb56baa25bb7f8b127fdd3b54fc280ededfe314001e206840774c31e37f",
+        "contract.cjs": "9f1faffbd2cd0818d7cf6c96744c0ad35b4618ac88f0dffbedc1df88a3e8715d",
+        "../memory-attribution/fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c"
+      },
+      "runtimeSha256": "28b37c62d85e1a78ec874c0688eaa5c90e7299984ca4241a9f8d1c05e6dcb568",
+      "build": {
+        "manifestSha256": "7ce728db707f8b0a6f1161bf0fe7eed3eab55c5bc80100d5f2ca1b80d2c6d5d8",
+        "wasmSha256": "5203d9f1a50261bee64d6081fc151c939b09c94a24d1c70e1288605baa791b11",
+        "wasmBytes": 109906,
+        "applicationSha256": "2479860aaf6b2415b9af7826e0fd6fd694d02eae4a6c53318c3250b68e242cfe"
+      }
+    }
+  ],
+  "checks": {
+    "focused": "node-launcher, memory-attribution-analysis, suite-shape passed; terminal report, 3 completed",
+    "repository": "Final maintainer, docs, documentation contract and scope passed. First three checks failed stale generated context index; context:build repaired it; both attempts retained.",
+    "testedContentCommit": "6dbe2a430dff967aed17fe7233fca5eb1d3a039c",
+    "identityNote": "Full probe used clean 94671197. Focused tests ran before that commit with the same production/test/harness bytes; use hashes below. Later changes are evidence and generated documentation/context data. Not exact-source broad CI qualification.",
+    "focusedSha256": {
+      "packages/provider-node/src/server/observation.js": "a2c1e96ebe64e7a55bbf6bdab57c10b593da2e2779c4ceba0738273b8a4125ec",
+      "wasm/test/runtime/production-observation.cjs": "7776612a7b7123e5a4c4d1688416f2a32e6146bff926a8eba9ba9b9764abb81b",
+      "wasm/test/qualification/scheduling-visibility/contract.cjs": "9f1faffbd2cd0818d7cf6c96744c0ad35b4618ac88f0dffbedc1df88a3e8715d",
+      "wasm/test/qualification/scheduling-visibility/assert-contract.cjs": "8915d4cf168564a6af3451f7aba3c435e5aae5dfe3b55b84e9b6b84696e8bc9d",
+      "wasm/test/suite/registry.cjs": "e26c9cbca990214dca884004c9f636f24a11d9b9328df6c48c941f6e7b1f8a6d",
+      "wasm/test/suite/assert-suite-shape.cjs": "af97d7e685641e4a0d9a581e6bae9b3df448be9794e9df537bf88998ca431cfa"
+    }
+  },
+  "artifactsSha256": {
+    "analysis.json": "6588360481f71b08e069ef391f844c598165974201b7a906a71373ca807ea79b",
+    "scheduling-full-01.log.gz": "a85edde4ae7ac6a9cdedbc0782c60f53aa531fff66db443af138aeaf84d87935",
+    "scheduling-full-01.report.json.gz": "ae17d46ae0ced32e7147d4c75d64bcd1f53eaa4417c4133e1f55eabd9fa0a188",
+    "scheduling-smoke-01.log.gz": "61abea1e2ae023675656946b772885212df5354e352c148df35da90a898a02e6",
+    "scheduling-smoke-01.report.json.gz": "3d502f1a66468713189c4fd7c353e3a0de892ac4468d5e7dcd6d9db1740e8748",
+    "visibility-context-build.log.gz": "5bd37f8db471a2221f59a9a81111fb2f9cf299f3415b88f678047a697eca1186",
+    "visibility-doc-release-02.log.gz": "069e317c0eaefca3cba81e37b2034e5ac2e6ce2239324a10ea2eefb432267856",
+    "visibility-doc-release.log.gz": "a628fd99fd91fff8a78409dbb797a7284f09a993f38ab01d5f1b60e56384aa4c",
+    "visibility-docs-02.log.gz": "464227c98447e56915e18b5ae64943a4c2da9d657d4c0825804d185b0c3eaf74",
+    "visibility-docs.log.gz": "bfc57e065908abac4a9f075963e7114ef7ad4152dce175a4df87c66fae5b7744",
+    "visibility-maintainer-02.log.gz": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311",
+    "visibility-maintainer.log.gz": "cf877857dab067aed3bb08f40b4c31f4dc9bd4c443cbb1fafef71828d981a70b",
+    "visibility-scope-final.log.gz": "7ddc6afd12019fc846cb3332cf6995f72aafab0efbf016908a077e7322fdf07b",
+    "visibility-scope.log.gz": "51f1ea561e4f91fdb8229f93b93dcb5821b69a727fceb4504d267cabfbf53804",
+    "visibility-tests-01.json.gz": "5327ff6bec9af01891f714dea773d51c16371a7d82def888615fdb79338434ae",
+    "visibility-tests-01.log.gz": "b4fa2733985b15b219398f5669046c24b658a88d410bfec5256ba2551c605289"
+  }
+}

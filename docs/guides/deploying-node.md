@@ -195,6 +195,16 @@ or prove rollback of an already dispatched write. Use process-level resource
 limits and a supervisor kill deadline as well. The launcher sends generic HTTP
 errors and never returns exception messages or secrets to the client.
 
+The launcher's observation records use a fixed allowlist of effect names.
+Both start and settlement records preserve `crypto.verifyMacText` and
+`kv.getVersioned`, even on failure. Unknown names appear as `other`.
+
+Request timing starts when the launcher takes ownership after admission.
+Client latency also includes time before Node dispatches the HTTP request,
+such as transport and event-loop scheduling. When investigating a slow burst,
+compare client timings with event-loop utilization and delay. A low count
+of owned requests can coincide with a busy event loop.
+
 NODE-01 qualifies finite HTTP applications. Generated output, incoming body
 forwarding/transforms, S3 body bindings, and blob-specific production qualification
 remain separate launcher extensions. Unsupported launcher options fail closed.
