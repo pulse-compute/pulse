@@ -54,13 +54,16 @@ function main(){
   assert.deepEqual(p.required,{handles:7,backingBytes:3286,records:12,cleanupSteps:7,effects:1});
   assert.equal(p.encodingBytes,45);assert.equal(p.readerBytes,3077);assert.equal(p.storageBytes,2560);
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
-  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,fixtures:{[url]:{body:'hello',...fixture}},
+  const clockUnixSeconds=1_700_000_000;
+  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds,fixtures:{[url]:{body:'hello',...fixture}},
     traceBodyIo:true,allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cases=[],check=(name,fn)=>{try{fn();cases.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};
   function failure(fn,stage){let d;assert.throws(fn,e=>{d=e.detail;return e.code==='PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_MOCK_EXECUTION_FAILED' && (stage===undefined||d.errorStage===stage);});return d;}
   check('profile-closure-and-observer-parity',()=>{
     const a=run(plain),b=run();assert.deepEqual(a.response,b.response);assert.deepEqual(a.trace,b.trace);
+    const clocks=a.trace.filter(call=>call.name==='clock_time_get');
+    assert.deepEqual(new Set(clocks.map(call=>call.unixEpochSeconds)),new Set([clockUnixSeconds]));
     assert.deepEqual(metrics(b),[0,5,0,0]);const count=b.trace.length;b.instance.exports._start();
     assert.equal(b.trace.length,count);assert.equal(b.instance.exports.pulse_fastly_error_stage(),171);
     assert.deepEqual(metrics(run()),[0,5,0,0]);

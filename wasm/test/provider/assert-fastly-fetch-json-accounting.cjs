@@ -63,7 +63,8 @@ function main(){
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
   assert.deepEqual(typed.manifest.resourceAccounting.required,p.required);
   const body='{"name":"é雪😀","count":3}';
-  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,fixtures:{[url]:{body,headers:[['content-type','application/json']],...fixture}},
+  const clockUnixSeconds=1_700_000_000;
+  const run=(compiled=observed,fixture={},extra={})=>execute(compiled,{clockUnixSeconds,fixtures:{[url]:{body,headers:[['content-type','application/json']],...fixture}},
     traceBodyIo:true,allowHandledTransportError:true,allowHandledFetchDeadlineError:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cases=[],check=(name,fn)=>{try{fn();cases.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};
@@ -71,6 +72,8 @@ function main(){
   const headerCalls=d=>d.trace.filter(x=>x.module==='fastly_http_resp'&&x.name==='header_values_get');
   check('closed-inventory-observer-and-single-invocation',()=>{
     const a=run(plain),b=run();assert.deepEqual(a.response,b.response);assert.deepEqual(a.trace,b.trace);
+    const clocks=a.trace.filter(call=>call.name==='clock_time_get');
+    assert.deepEqual(new Set(clocks.map(call=>call.unixEpochSeconds)),new Set([clockUnixSeconds]));
     assert.deepEqual(JSON.parse(a.response.body),JSON.parse(body));assert.deepEqual(metrics(b),[0,6,0,0]);
     const n=b.trace.length;b.instance.exports._start();assert.equal(b.trace.length,n);assert.equal(b.instance.exports.pulse_fastly_error_stage(),171);
     assert.equal(headerCalls(a).length,1);

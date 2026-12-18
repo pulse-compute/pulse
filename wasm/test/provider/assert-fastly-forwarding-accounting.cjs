@@ -51,13 +51,16 @@ function main(){
   assert.deepEqual(p.required,{handles:11,backingBytes:34055,records:15,cleanupSteps:12,effects:1});
   assert.equal(p.storageBytes,2944);assert.equal(p.durationNs,2000000000);
   assert.deepEqual(plain.inspection.imports,observed.inspection.imports);
-  const run=(compiled,request={},fixture={},extra={})=>execute(compiled,{clockUnixSeconds:1_700_000_000,
+  const clockUnixSeconds=1_700_000_000;
+  const run=(compiled,request={},fixture={},extra={})=>execute(compiled,{clockUnixSeconds,
     request:{method:'POST',body:'abc',...request},fixtures:{[url]:{echoBody:true,...fixture}},allowAbortedResponse:true,...extra});
   const metrics=r=>['secret','crypto','clock','schema'].map(k=>r.instance.exports['pulse_fastly_jwt_'+k+'_calls']());
   const cells=[];
   const check=(name,fn)=>{try{fn();cells.push(name);}catch(e){e.message=name+': '+e.message;throw e;}};
   check('normal-profile-closure-identity-and-observer-parity',()=>{
     const a=run(plain),b=run(observed);assert.deepEqual(a.response,b.response);assert.deepEqual(a.trace,b.trace);
+    const clocks=a.trace.filter(call=>call.name==='clock_time_get');
+    assert.deepEqual(new Set(clocks.map(call=>call.unixEpochSeconds)),new Set([clockUnixSeconds]));
     assert.deepEqual(metrics(b),[0,4,0,0]);
     const before=b.trace.length;b.instance.exports._start();assert.equal(b.trace.length,before,'same instance cannot create another invocation');
     assert.equal(b.instance.exports.pulse_fastly_error_stage(),171);
