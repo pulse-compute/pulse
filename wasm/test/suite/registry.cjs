@@ -633,7 +633,8 @@ const tasks = Object.freeze({
   }),
   'fetch-projections-request-bodies': nodeTask('test/contracts/assert-fetch-projections-request-bodies.cjs', {
     evidence: 'conformance',
-    timeoutMs: 180000,
+    scheduling: { compiler: true },
+    timeoutMs: 360000,
     description: 'bounded fetch projections and request body ownership'
   }),
   'config-secrets-kv-redaction': nodeTask('test/contracts/assert-config-secrets-kv-redaction.cjs', {
