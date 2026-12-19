@@ -96,6 +96,7 @@ async function main() {
     sizeLedger.push(Object.freeze({ name, bytes: first.wasm.length, sha256: first.inspection.sha256 }));
   }
 
+  await require('../runtime/native-constructor-validation.cjs')(modules.get('hello'));
   let result = await execute(modules.get('hello'), nodeOptions({ request: { path: '/health' } }));
   assert.deepEqual(responseJson(result), { ok: true });
   result = await execute(modules.get('hello'), nodeOptions({ request: { path: '/hello' } }));

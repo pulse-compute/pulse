@@ -1,3 +1,4 @@
+const { normalizeReturningPin } = require('../src/toolchain/returning-pin.js') as { normalizeReturningPin(value: string): string };
 const { normalizeFastlyLogEndpoint } = require('../src/toolchain/logging.js') as { normalizeFastlyLogEndpoint(value?: string): string | undefined };
 const { normalizeBodyForwarding } = require('../src/toolchain/body-forwarding.js') as { normalizeBodyForwarding(value: PulseFastlyBodyForwardingOptions | undefined, maxDurationMs?: number): PulseFastlyBodyForwardingOptions | undefined };
 const { normalizeFastlyMaxWasmBytes } = require('../src/build/wasm-budget.js') as { normalizeFastlyMaxWasmBytes(value?: number): number };
@@ -40,6 +41,8 @@ export interface PulseFastlyProviderOptions {
   readonly timeoutDiagnostics?: boolean;
   /** Experimental Native metered pump; final close hands delivery to Fastly. */
   readonly bodyForwarding?: PulseFastlyBodyForwardingOptions;
+  /** Explicit grant for the reviewed Fastly Native returning package operations. */
+  readonly returningSha256?: string;
   /** Named production log stream; omitted preserves stdout. */
   readonly logEndpoint?: string;
   readonly configStore?: string;
@@ -62,6 +65,7 @@ export interface PulseFastlyProviderConfig {
   readonly kind: 'fastly';
   readonly version: typeof FASTLY_PROVIDER_API_VERSION;
   readonly bindings: {
+    readonly returningSha256?: string;
     readonly logEndpoint?: string;
     readonly configStore: string;
     readonly secretStore: string;
@@ -127,6 +131,7 @@ export function fastly(options: PulseFastlyProviderOptions = {}): PulseFastlyPro
     bodyForwarding: normalizeBodyForwarding(options.bodyForwarding, options.maxDurationMs),
     version: FASTLY_PROVIDER_API_VERSION,
     bindings: Object.freeze({
+      ...(options.returningSha256 === undefined ? {} : { returningSha256: normalizeReturningPin(options.returningSha256) }),
       ...(options.logEndpoint === undefined ? {} : { logEndpoint: normalizeFastlyLogEndpoint(options.logEndpoint) }),
       configStore: String(options.configStore ?? fastlyDefaults['fastly.configStore']),
       secretStore: String(options.secretStore ?? fastlyDefaults['fastly.secretStore']),

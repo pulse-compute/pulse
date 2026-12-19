@@ -43,6 +43,12 @@ function instrument(input, plan) {
   replace('const failure = __pulse_fetch_collect_failure(effectIndex)',
     '__pulse_timing_end(effectIndex); const failure = __pulse_fetch_collect_failure(effectIndex)');
   source += fs.readFileSync(path.join(__dirname,'native-fetch-timing.as.ts'),'utf8')
+    .replace('/*SKIP_HTTP_ERROR_BODY*/', timed.some(i => plan.effects[i].decoder === 'jsonWithStatus')
+      ? `if (${timed.filter(i => plan.effects[i].decoder === 'jsonWithStatus').map(i => 'index == ' + i).join(' || ')}) {
+          const status = __pulse_fastly_number(host_value_property(value, __pulse_fastly_string_value('status')));
+          if (__pulse_fastly_last_error != 0) return;
+          if (status < 200 || status >= 300) { __pulse_fetch_complete(index, 0, value); return; }
+        }` : '')
     .replace('/*TIMED*/',selected('index'))
     .replace('/*PROJECTED*/',projected.map(i=>`index == ${i}`).join(' || ') || 'false');
   return source;

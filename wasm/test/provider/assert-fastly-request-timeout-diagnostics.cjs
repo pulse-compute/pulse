@@ -23,7 +23,7 @@ function fixture({lifecycle = false, forwarding = false, fetchAccounting = false
 @external('diag', 'header') declare function fastly_http_req_header_value_get(handle: i32, name: usize, length: i32, value: usize, capacity: i32, written: usize): i32;
 const PULSE_FASTLY_EFFECT_COUNT: i32 = 4;
 const PULSE_FASTLY_PENDING_ASYNC: i32 = 1;
-const PULSE_ERROR_HOSTCALL: i32 = 1008;
+const PULSE_ERROR_HOSTCALL: i32 = 1003;
 let __pulse_fastly_request_handle: i32 = 1;
 let __pulse_fastly_last_error: i32 = 0, __pulse_fastly_error_stage: i32 = 0, __pulse_fastly_error_effect: i32 = -1;
 const __pulse_invocation_tickets = new StaticArray<i32>(4);
@@ -41,12 +41,15 @@ function host_value_object_set(object: i32, key: i32, value: i32): void { status
 function host_response_text(body: i32, options: i32): i32 { return 1; }
 function __pulse_fastly_send_result(handle: i32): i32 { return __request_check() ? 0 : 1; }
 class Forwarding {}
+let __fetch_ra: Forwarding | null = null;
+let __pulse_fastly_request_body_handle: i32 = 0;
+const PULSE_ERROR_TRANSPORT: i32 = 1006;
 let __fwd_ra: Forwarding | null = null;
 function __fwd_fail(value: i32): void { status = value; }
 function __fwd_error_response(): void { responseBody = 'Gateway Timeout'; }
 function __fca_error(): bool { if (shortcut) { status = 504; responseBody = 'Gateway Timeout'; } return shortcut; }
 ${nativeStdioSource}
-${budget.runtimeSource(hooks, forwarding, fetchAccounting, true)}
+${budget.runtimeSource(hooks, forwarding, fetchAccounting && { durationNs: 10000000000 }, { timeoutDiagnostics: true })}
 ${diagnostic.runtimeSource(plan, 10000)}
 export function test_start(): void {
   __pulse_fastly_last_error = 0; __pulse_fastly_error_stage = 0; __pulse_fastly_error_effect = -1;
@@ -69,7 +72,7 @@ export function test_emit(index: i32, phase: i32): void { __request_diag_emit(in
 export function test_send(): void { __request_send_timeout(); }
 export function test_forward(): void { __fwd_ra = new Forwarding(); }
 export function test_shortcut(): void { shortcut = true; }
-export function test_error(): void { __pulse_fastly_fail(1008, 123, 1); }
+export function test_error(): void { __pulse_fastly_fail(PULSE_ERROR_HOSTCALL, 123, 1); }
 export function test_status(): i32 { return status; }
 export function test_body_ok(): i32 { return responseBody == 'Gateway Timeout' ? 1 : 0; }
 export function test_error_stage(): i32 { return __pulse_fastly_error_stage; }

@@ -1,0 +1,274 @@
+{
+  "version": "pulse.memory-attribution-summary.v1",
+  "status": "completed-local-investigation",
+  "productionChanged": false,
+  "productionBase": "fcef16d2acfa074fbe995fe1e1274d190cd4178d",
+  "productionTree": "e933b837b0588120a9481bd2d60d9881d134607b",
+  "branch": "hardening/native-memory-attribution",
+  "checkedSourceCommit": "61e265215c24cc31de8d3c530f5038ae9ed76fa1",
+  "checkedSourceTree": "857f5d0d10c8c598dfac06bb71c7908a62c1e86f",
+  "measuredRequests": 36864,
+  "warmupAndSmokesExcluded": true,
+  "campaigns": {
+    "paced": {
+      "status": "passed",
+      "sourceRevision": "c85dd8893806654593c2f6be9f905ef914ad91f9",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "runtimeSha256": "28b37c62d85e1a78ec874c0688eaa5c90e7299984ca4241a9f8d1c05e6dcb568",
+      "harness": {
+        "run.cjs": "98c8db3c7b1e7eebcbd3d90653ce38cb68bab27df9d9e2209cf6290675b09d54",
+        "child.cjs": "89f9a784a0876d271d64d49511900a23bf130662eac350a5a0c5813115b6a662",
+        "fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c",
+        "allocator.c": "f4bbd888a5f386018f621dac6a33a4519d47b3ba1c365bf6998d2ecc96961161"
+      },
+      "build": {
+        "manifestSha256": "f81f7b2a48392446070116c5e40dea128e72b705782adb432e218461f1b7b6ff",
+        "wasmSha256": "3b36bacc943cdaea87925aabeb7fe039fe2893ce4c34d801f71605f6ac3f93f8",
+        "wasmBytes": 109906,
+        "applicationSha256": "3d98c8af41794583907411b0d00ec85083e4ad6abc71a6e66c0fb641e5861fb6"
+      },
+      "lanes": {
+        "plain": {
+          "requests": 9216,
+          "status": "passed",
+          "elapsedSeconds": 180.706433148,
+          "heapDeltaBytes": 1111392,
+          "rssDeltaBytes": 50499584,
+          "afterCloseRss": 187895808,
+          "beforeTrimRss": 187895808,
+          "afterReclaimRss": null,
+          "afterTrimRss": 179343360,
+          "gracefulClose": true
+        },
+        "heap": {
+          "requests": 9216,
+          "status": "passed",
+          "elapsedSeconds": 180.818598796,
+          "heapDeltaBytes": 1278224,
+          "rssDeltaBytes": 79949824,
+          "afterCloseRss": 180621312,
+          "beforeTrimRss": 180629504,
+          "afterReclaimRss": null,
+          "afterTrimRss": 92209152,
+          "gracefulClose": true
+        },
+        "sampled": {
+          "requests": 9216,
+          "status": "passed",
+          "elapsedSeconds": 180.647495849,
+          "heapDeltaBytes": 1116256,
+          "rssDeltaBytes": 80576512,
+          "afterCloseRss": 228749312,
+          "beforeTrimRss": 228880384,
+          "afterReclaimRss": null,
+          "afterTrimRss": 203415552,
+          "gracefulClose": true
+        },
+        "idle": {
+          "requests": 0,
+          "status": "passed",
+          "elapsedSeconds": 180.802385691,
+          "heapDeltaBytes": 183960,
+          "rssDeltaBytes": -2490368,
+          "afterCloseRss": 166600704,
+          "beforeTrimRss": 166760448,
+          "afterReclaimRss": null,
+          "afterTrimRss": 90497024,
+          "gracefulClose": true
+        }
+      }
+    },
+    "reclaim": {
+      "status": "passed",
+      "sourceRevision": "4e8a3c64b6fb294c61ab6cc1d5ad64e8f5726566",
+      "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "runtimeSha256": "28b37c62d85e1a78ec874c0688eaa5c90e7299984ca4241a9f8d1c05e6dcb568",
+      "harness": {
+        "run.cjs": "cde7d00bb114af9263f566b4b5a0c8754da3ddbe11f7e8ad6178a1c7c15c6cde",
+        "child.cjs": "3edb13bdc120603068223177af61c7538ce8b834dcf2437ed6fa8d68ba4fcfe2",
+        "fixture.cjs": "d0ede105bd4cc3feeb823becff87f9fcb64c66b67d6655639821e850bffbf38c",
+        "allocator.c": "f4bbd888a5f386018f621dac6a33a4519d47b3ba1c365bf6998d2ecc96961161"
+      },
+      "build": {
+        "manifestSha256": "5e7b788a3ba049694a6c91201dd628e65cf559604e141cb9d0519efee840c511",
+        "wasmSha256": "726e5db841e75df1d4e8beab76ccf544bcef97b5b4827da239d6cd28a19464f1",
+        "wasmBytes": 109906,
+        "applicationSha256": "c599e903d528434b9a860cb13d9dedddbd32f4ac4705e294641a7be50e9230b3"
+      },
+      "lanes": {
+        "plain": {
+          "requests": 9216,
+          "status": "passed",
+          "elapsedSeconds": 53.09702585,
+          "heapDeltaBytes": 1150192,
+          "rssDeltaBytes": 20647936,
+          "afterCloseRss": 162312192,
+          "beforeTrimRss": 162312192,
+          "afterReclaimRss": 104771584,
+          "afterTrimRss": 90112000,
+          "gracefulClose": true
+        }
+      }
+    }
+  },
+  "heapAttribution": {
+    "netShallowBytes": 997088,
+    "byType": {
+      "string": {
+        "count": 50,
+        "bytes": 308928
+      },
+      "code": {
+        "count": 1619,
+        "bytes": 514352
+      },
+      "hidden": {
+        "count": 793,
+        "bytes": 171528
+      },
+      "object shape": {
+        "count": 17,
+        "bytes": 1056
+      },
+      "array": {
+        "count": 0,
+        "bytes": 1016
+      },
+      "object": {
+        "count": 3,
+        "bytes": 56
+      },
+      "number": {
+        "count": 3,
+        "bytes": 48
+      },
+      "native": {
+        "count": 1,
+        "bytes": 40
+      },
+      "concatenated string": {
+        "count": 1,
+        "bytes": 32
+      },
+      "sliced string": {
+        "count": 1,
+        "bytes": 32
+      },
+      "synthetic": {
+        "count": 0,
+        "bytes": 0
+      },
+      "symbol": {
+        "count": 0,
+        "bytes": 0
+      },
+      "closure": {
+        "count": 0,
+        "bytes": 0
+      },
+      "regexp": {
+        "count": 0,
+        "bytes": 0
+      },
+      "bigint": {
+        "count": 0,
+        "bytes": 0
+      }
+    },
+    "collectorMapText": [
+      {
+        "shallowBytes": 307112,
+        "path": [
+          "synthetic",
+          "synthetic: (GC roots)",
+          "synthetic: (Global handles)",
+          "hidden: system / NativeContext",
+          "hidden: system / RegExpMatchInfo",
+          "sliced string",
+          "string"
+        ]
+      }
+    ],
+    "method": "Stable heap identity and one shortest non-weak root path; not dominators or retained-size attribution."
+  },
+  "validation": {
+    "finalSmoke": "quick-05: four lanes and analysis passed; node-include CLI path exercised",
+    "analysisUnit": "passed",
+    "suiteShape": "passed after repairing pre-existing owner/profile drift",
+    "testOrchestration": "passed (includes intentional child failure/timeout fixtures)",
+    "stab04EvidenceContract": "passed",
+    "nodeNativeSetupSmoke": "passed",
+    "nodeSaturationSmoke": "passed",
+    "evidenceMapping": "passed",
+    "maintainer": "passed",
+    "documentation": "passed after replacing harness environment input with CLI argument",
+    "preflight": "command passed; 11 proven, 10 pending, 0 blocked; no seal inferred",
+    "publicationControl": "local validation passed, no external action",
+    "scope": "pass; package-publication and release-authority declared for coverage-map path only",
+    "ci": "tracked separately in PR"
+  },
+  "attempts": [
+    "quick-01: missing npm-distributed header path before workload",
+    "quick-02: missing harness assert import after build",
+    "quick-03: four-lane smoke and initial analysis passed",
+    "paced: completed; collector RegExp retention detected and retained as original evidence",
+    "reclaim: completed after collector correction; targeted single-child diagnostic",
+    "quick-04: corrected collector smoke and analysis passed",
+    "quick-05: final explicit header CLI smoke and analysis passed",
+    "Initial evidence Scope value corrected; logs retained",
+    "Documentation detected uncatalogued harness environment input; replaced with explicit argument",
+    "Suite-shape failed on pre-existing S3 installed-owner expectation; baseline reproduced. Restored missing prior hardening profile entries, explicit external exclusions and runtime evidence mapping; final checks passed."
+  ],
+  "limits": [
+    "One source-workspace Node workload, not hosted/Fastly qualification",
+    "No production GC/trim/cache policy change",
+    "Positive late-half heap slope remains; indefinite RSS bound unproven",
+    "Snapshot/profile/collector effects separated and preserved; no pooling of incomparable builds",
+    "No throughput/p95 claim; offline analysis overlapped part of the reclamation follow-up"
+  ],
+  "evidenceSha256": {
+    "analysis-final.log.gz": "e8ef8f1798bf20415e34a19fb47d62ac035513aab06aa1575108d44f0ade6e16",
+    "analysis-registered.log.gz": "712e82befaa12157abd7a5d62d7559b42b401538171767d4261530a7fe83fae3",
+    "analysis-unit-01.log.gz": "33d7c71a20a7cff83bb87299c9f1af58b4f30167c126ef3e9f3714b5de68ccf7",
+    "memory-analysis-handoff.log.gz": "30e955d7fcd649793305c5884440366faab02fb9cd3fab283fe487b9835b96fa",
+    "memory-analysis-quick-04.log.gz": "6d2d0cb93ebf06f5f157a753ed300577f77fe505911c45950439f76b52ef2482",
+    "memory-analysis-quick-05.log.gz": "e437177c192845f8b1996f2a70423062762338ac9a84cd9ed12903d58cfad404",
+    "memory-doc-release.log.gz": "292514068f59ecff14c27084f2f137244520630cdc757eeecdda53adb01926e8",
+    "memory-docs-final.log.gz": "b93a05f6dbfb7bee2de124ef1caef68bee53cdbdc94c2cc4c64f7a6c90f1987b",
+    "memory-docs.log.gz": "250a7fcc87f3a80281b603345b54be2d8c5dc8599032c4a20ed4f1c13b3bb956",
+    "memory-evidence-mapping.log.gz": "a28efb905c9b62d78aef496487226a5d37a13bffcec4240033c72b3f554ae8f3",
+    "memory-maintainer-final.log.gz": "a2ac3422763c94cd073e135de18e860472456d080c6a5195089eef3dc1353bf5",
+    "memory-maintainer-handoff.log.gz": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311",
+    "memory-maintainer.log.gz": "a56d0d9786785c91c4dadeab484feff7b5c6e1efd3d727c887295444908b2311",
+    "memory-preflight.log.gz": "f24cf2c17bfa0f4f93925b9c23fdddd4168fbb5fd123453e58685d4a908accf5",
+    "memory-publication.log.gz": "fc12559a9ac4ebb68683f6da4c094fab641be8c127b9e471e12a9c43ac6ecd30",
+    "memory-quick-04.log.gz": "0a31df0fa1bac976a98983115000db8f566691fd8abdc14552cd178eb1afb8e8",
+    "memory-quick-05.log.gz": "8836fe0be382e78557ab53b391e227977702641414846992ab3f06a293797573",
+    "memory-registry-checks-03.log.gz": "9cd123f51ea3e93b0eaefb528aaaa93bed05a0cb45f8e9d8efeb07abd424d892",
+    "memory-registry-checks-final.log.gz": "c1ea0219414929ab77b83ad13605b2c87e25e4d526632acafb16e1f3bdfc7c03",
+    "memory-registry-checks.log.gz": "8f701d0b8f8c6192353a0840d4e1f81584b904b7d5cefee984493b742ee66805",
+    "memory-scope-map.log.gz": "f6ab0425b823a000871f7f8d42ac0c7af04293f053faaeec3a20071e896f76ed",
+    "memory-scope-pass.log.gz": "fd51e43e9a3286de895aff9585dfda349fcfec7a94d71279ce69de6d3b3579b2",
+    "memory-suite-baseline.log.gz": "db8f7f0c6f8852177a2e6639baafb5c7280af30ef65deae365d3d8165217310a",
+    "paced-analysis.json.gz": "44cf9a1263377e63c4566f7083aced9f1a9500f1db5f07b738a29aaff236db4f",
+    "paced-report.json.gz": "6cd8224002c2ebf5bc431308d88162e0144f535e29ba262f751c84611082beaa",
+    "paced-source.tar.gz": "9aa7c2c92a30ed1e0626d468398d043ceb1821e049fa912cf21c39377466ca58",
+    "paced.log.gz": "89aae1b582104492dd1f5cac6945a2ae3d97e7257642f6c5f38c11ff41b6ca5d",
+    "quick-01-failed-report.json.gz": "842221c67ad83bf44d04e0bfff3504d04a4fdfc302ada0b3d18eeb79e1d62ae1",
+    "quick-01.log.gz": "51d619671646b51d0614866710f491404a4d1374de93cfcc6439a7c8e5cce99d",
+    "quick-02-failed-report.json.gz": "8b225c48f0e380d737048971a0347d53eadf5542376be90118c36b88e5db9933",
+    "quick-02.log.gz": "3332bed495281761986c5da936c73bbbba51e21aea87d8be6a9317d336f916c1",
+    "quick-03-analysis.json.gz": "9e5f2d9b0b7ae0dfbf959c0740b18f9e9d219c634a7ea34e2e380d14edbb0889",
+    "quick-03-report.json.gz": "e5f6bee3a0e817f97c901688f00671b6af5f54589ff4f039ece7a44081a5dab4",
+    "quick-03.log.gz": "b04fa2360f09fce7e334dd6fc71119fc4f2589721cc17df010474e71800965f4",
+    "quick-04-analysis.json.gz": "7f5c0e274c0786b5e585feea8ac7b3f638bf0f71bc20b67d671131dcdb3026e5",
+    "quick-04-report.json.gz": "2c184b8212c3c6ec45b2e3853e16bc53099ca721c3603d4c4531733cb28515a5",
+    "quick-05-analysis.json.gz": "de18cbccf3123cfe78771e88e95bd1e2f56ae3fd913bb63a52c689f62cd826fb",
+    "quick-05-report.json.gz": "2b107c8e69787f2c18f5a4b314bbc910b5a76de752005c5a3a78311bcf1663a0",
+    "reclaim-report.json.gz": "503d2121d07fe239d60cdd3ab6cf1622aeed6b536f3d4c4ed107cb843b38c9a0",
+    "reclaim-source.tar.gz": "512a05bb28a9c7993dddd2caea6d8d383a96985253b6244d0ba03ef907fcedd4",
+    "reclaim.log.gz": "a634728a789d6483145f4ab8966119fa4c32107af057c1dfef88ec4fe9547873",
+    "scope-attempt-01.log.gz": "a2e16eca96584192d8b32aa1da96a6f5695704ce2ba28c15efa85514a558b96d",
+    "scope-final.log.gz": "837b8d58815300760d7ed23442053481d6e14c643ac879dd15cfc44b1d67cd69"
+  }
+}

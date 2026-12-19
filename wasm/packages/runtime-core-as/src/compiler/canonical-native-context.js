@@ -205,7 +205,7 @@ function prepareNativeEmissionInputs(plan) {
     const decoder = effect.result && effect.result.decoder;
     const decoderArguments = (decoder && decoder.arguments) || [];
     if (!decoder || decoderArguments.length === 0) continue;
-    const supportedSchemaDecoder = decoder.kind === 'json'
+    const supportedSchemaDecoder = (decoder.kind === 'json' || decoder.kind === 'jsonWithStatus')
       && decoderArguments.length === 1
       && decoderArguments[0].kind === 'literal'
       && typeof decoderArguments[0].value === 'string';

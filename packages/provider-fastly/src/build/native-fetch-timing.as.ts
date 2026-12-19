@@ -32,6 +32,7 @@ function __pulse_timing_active():bool {
   return false;
 }
 function __pulse_timing_headers(index:i32,value:i32):void {
+  /*SKIP_HTTP_ERROR_BODY*/
   if(!__pulse_timing_projected(index)){__pulse_fetch_complete(index,0,value);return;}
   if(__PULSE_SCHEMA_MAX_BYTES<=0||__PULSE_SCHEMA_MAX_BYTES>1073741823){__pulse_fastly_fail(PULSE_ERROR_SCHEMA,21,index);return;}
   // The member timeout ends at headers; enclosing authority still fences reads.

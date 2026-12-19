@@ -68,8 +68,15 @@ export default handler
 Every managed handler is async-shaped:
 
 ```ts
-type Handler = (ctx: PulseContext) => Promise<PulseResult | PulseFetchResponse>
+type Handler = (ctx: PulseContext) => Promise<PulseResult | PulseFetchResponse | PulsePackageResponse>
 ```
+
+`PulsePackageResponse` is a type-only Web `Response` marker for supported package
+facades, including Assets responses, `s3.getBody`, and GRIP response helpers.
+It makes those results assignable to handlers, middleware, and error handlers;
+it is not a runtime brand or proof of body ownership. A raw `Response` is not
+assignable to this marker. Native source admission and provider eligibility
+remain independent checks; a type assertion cannot grant Native support.
 
 For native targets the compiler erases the async wrapper. Awaited Pulse effects lower into the existing explicit effect and continuation state machine; no Promise runtime or Asyncify transform is linked. Awaiting a proven synchronous `ctx` expression is redundant and may warn, while arbitrary non-Pulse awaits mark the native eligibility boundary. The canonical [handler authoring reference](./docs/reference/handler-authoring.md) defines the static language subset; the [compatibility matrix](./docs/reference/compatibility-matrix.md) owns the tested four-mode claims.
 
@@ -250,7 +257,7 @@ durable storage and does not cross an invocation boundary.
 
 ```ts
 interface PulseFetchInitBase {
-  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH'
+  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
   readonly headers?: Readonly<Record<string, string>> | readonly [string, string][]
   readonly timeoutMs?: number
   readonly errors?: 'collect'
@@ -270,10 +277,11 @@ ctx.fetch(url: string, init?: PulseFetchInit & { errors?: undefined; timing?: fa
 ctx.fetch(url: string, init: PulseFetchInit): PulseFetchOperation<boolean, boolean>
 ```
 
-Outbound methods are `GET`, `HEAD`, `POST`, `PUT`, and `PATCH`. `GET` and
-`HEAD` cannot carry a body. `POST`, `PUT`, and `PATCH` accept text or JSON
-bodies; Native JSON requires a registered schema. Incoming opaque-body
-forwarding retains its separately admitted `POST`-only shape.
+Outbound methods are `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and
+`OPTIONS`. `GET` and `HEAD` cannot carry a body. `POST`, `PUT`, `PATCH`,
+`DELETE`, and `OPTIONS` accept text or JSON bodies; Native JSON requires a
+registered schema. Incoming opaque-body forwarding retains its separately
+admitted `POST`-only shape.
 
 Choose text/opaque `body` or `json`, never both. `schema` describes a JSON
 request body; it is invalid without `json`. `PulseIncomingBody` is the opaque
@@ -291,6 +299,27 @@ distinguishes per-fetch timeouts from terminal request deadlines.
 const user = await ctx.fetch('https://api.example.test/user').json<User>('app.User')
 return ctx.json({ found: true, user })
 ```
+
+Use `jsonWithStatus<T>(schemaId)` to branch on HTTP status with one dispatch.
+Supply exactly one registered schema ID even when `strict` is false. Use a
+literal in canonical source. The type argument alone cannot select a codec.
+
+```ts
+const result = await ctx.fetch('https://api.example.test/user').jsonWithStatus<User>('app.User')
+return ctx.json(result)
+```
+
+The projected value is `{ readonly status: number; readonly value: T | null }`.
+For HTTP 200–299 the usual bounded JSON reader, content-type policy and schema
+validation apply. Empty bodies (including 204), malformed JSON, overflow and
+schema failures remain errors. For other HTTP statuses Pulse releases the body
+without decoding it. A plain-text 429 returns `{ status: 429, value: null }`.
+Branch on status because a nullable schema may also validate JSON null.
+
+The same projection works in a fetch group. With `errors: 'collect'`, HTTP
+responses fulfill the outer outcome and eligible transport failures reject it.
+With `timing: true`, the outer outcome measures through headers when the
+body is skipped and through payload acquisition on success.
 
 Consecutive independent fetches may lower into a deterministic effect group. Results are presented in declaration order, not host completion order.
 
@@ -910,7 +939,7 @@ Older `/pulsewasm` imports are compatibility-only and are isolated in the
 
 ## Entities API
 
-`@pulse-compute/entities` is part of the synchronized `1.0.0-beta.10` package
+`@pulse-compute/entities` is part of the synchronized `1.0.0-rc.1` package
 set. The application surface has two runtime values:
 
 ```ts

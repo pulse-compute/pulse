@@ -812,6 +812,31 @@ Production qualification remains open. Applications must handle a continuing
 chain at the cap as incomplete rather than conclude that the searched value is
 absent.
 
+### Managed-host production observation and cleanup
+
+The Node production launcher owns a bounded metadata-only observation sink and
+fixed-size lifetime accounting, exposed through its existing `/server` export.
+Native invocation and JavaScript effect execution accept an internal trusted
+`executionObserver` seam: `effect(kind, work)`, `cleanup(kind, work)` and
+`kvOutcome(observation)`. It is host state, never a guest callback or an effect
+capability. Conditional KV accounts for the actual prepared operation's lifetime,
+including work outliving its timeout/cancellation race. Observations do not claim
+rollback or confirmed remote acceptance after an uncertain write.
+
+Response completion and cleanup settlement are distinct. HTTP Native disposal and
+body cancellation remain asynchronous, with failures observed and the original
+execution outcome preserved. Existing event and JavaScript disposal semantics
+remain unchanged. The Node launcher retains admission ownership while observed
+provider work or cleanup is pending, including across forced close and restart;
+it releases ownership only after handler completion and settlement. Shutdown has
+a finite drain deadline and reports unresolved counts rather than erasing them.
+A stuck provider may reduce availability until process recovery; it cannot reopen
+invalidated guest delivery authority. Observer errors cannot alter request results,
+and one pending observer promise causes drops rather than a delivery backlog.
+See [Node production observation](../guides/deploying-node.md#production-observation-and-cleanup-ownership)
+for the supported records, timing interpretation, bounds and generated-Fastly
+boundary. Existing internal execution traces retain their own semantics.
+
 ### Shared lifecycle planning and driver sites (P02/P03/P09A)
 
 The contracts package owns internal `executionLifecycle`, optional `httpLifecycle`
@@ -1401,6 +1426,16 @@ be mislabeled as transport time: the implementation must observe per-member
 acquisition completion independently. Timing must never force an opaque body
 read or buffering. The two endpoints describe different transport boundaries,
 so an opaque response's elapsed value is not a full-body latency measurement.
+
+The `jsonWithStatus<T>(schemaId)` fetch projection requires exactly one
+registered schema ID regardless of strict mode. Link the literal at compile
+time and fence invalid inline JavaScript calls before dispatch. Each member
+dispatches once and settles before wrapping. For 2xx, validate one bounded
+JSON snapshot with the selected codec, including the existing media type and
+size rules. Empty and malformed bodies remain fatal. For every other HTTP
+status release the unread body and return the numeric status with a null
+value. Stop transport timing at headers on that path. Collection and timing
+wrap the projection without changing failure classification or retry policy.
 
 Outcome settlement and the timing endpoint are distinct. A selected JSON result
 still requires parsing/validation before it can be fulfilled, even though its
@@ -2493,8 +2528,9 @@ selection, and `pulse.host-extension-import-policy.v1` import audit. The existin
 provider toolchain subpath exposes this owner as `hostExtensions`; a target may
 advertise `pulse.host-extension-admission.v1` with exact protocols and services.
 The generic `host.extension` provider requirement is transport vocabulary, not
-permission to invoke arbitrary host imports. Fastly Native advertises the initial
-`terminal-request-backend.v1` service; Node and JavaScript targets do not.
+permission to invoke arbitrary host imports. Fastly Native advertises
+`terminal-request-backend.v1` and opt-in `returning.v1` execution.
+Node and JavaScript targets advertise neither service.
 
 Admission uses reachable trusted package discovery without package-name tables,
 registration, or npm-version equality. Each used owned operation selects exactly
@@ -2582,7 +2618,7 @@ without moving package semantics into the compiler or widening the trust model.
 
 ## JWT verification
 
-The synchronized `1.0.0-beta.10` JWT/crypto packages compose
+The synchronized `1.0.0-rc.1` JWT/crypto packages compose
 `@pulse-compute/jwt` over the lower-level, provider-neutral verification
 contract owned by `@pulse-compute/crypto`. The executable algorithm set is
 HS256 and ES256. Crypto verifies a MAC or signature over caller-supplied bytes
@@ -2629,26 +2665,71 @@ an imported facade named `crypto` only for an exactly recognized package call;
 ambient crypto calls and authority in its arguments remain rejected. HMAC/JWT
 limits, fallback policy, and S3/Catalog capacity are separate contracts.
 
+MAC-01/02 provide the package-owned `crypto.verifyMacText` authoring and trusted
+runtime registration seam with direct-await placement, literal HS256/secret
+options, runtime message/tag inputs, and a closed `mac-text-verification`
+result. Static metadata demands both the operation and `secret.get`; no secret
+bytes enter compiler artifacts. The JavaScript facade bounds message/tag code
+units before the fixed operation-only 458,752-byte envelope is cloned. Existing
+providers advertise the implemented operation for Node/Fastly Native and
+JavaScript with explicit HS256 and secret authority. Native borrows the
+existing bounded Crypto frame; JavaScript uses Web Crypto verify. Validation
+precedes lookup, errors project closed statuses, and request cancellation or
+deadlines outrank projection. Owned staging is wiped on returned paths and
+the Node bridge clears its frame after caught traps; terminal Fastly guest
+traps abandon the instance without an in-guest erasure guarantee. Local
+provider/fixture parity is established. MAC-03 adds exact-tarball consumer
+qualification. Its retained Fastly Native Wasm passed all 18 hosted proof
+checks on 2026-11-27 with real secret bindings, unchanged Bearer headers and
+package identity verified before and after traffic. Temporary resources were
+removed; the receipt qualifies that development artifact, not a published
+beta.11 package or an aggregate release seal. See
+[Crypto](../packages/crypto.md#exact-text-mac-authoring-qualified-development-source).
+
 S3 operations require exact `SHA-256` and `HMAC-SHA256` selection. Native
 composes the same Crypto-owned source once; Node JavaScript explicitly selects
 Crypto's `runtime-builtin` Web Crypto byte realization through the trusted
 `@pulse-compute/crypto/provider` export. Both return 32-byte results, cap SHA-256
 data at 2 MiB, HMAC data at 64 KiB and HMAC keys at 8 KiB, and snapshot and wipe
-staging inputs. Large host-staged hashes use a separate lazy digest frame. Native
-also checks guest memory ranges. JWT verification retains its separate limits.
+staging inputs. The private Crypto guest-source v2 bridge stages host-provided
+digests in at most 64 KiB chunks through a demand-allocated 73,760-byte frame.
+Crypto owns incremental SHA-256/HMAC state and clears it and staging on returned
+paths; the host copies the result before release. Native also checks guest memory ranges. JWT verification retains its separate limits.
 No target probes or falls back to a different realization.
 
-The supported-extension `@pulse-compute/s3` package owns `head`, `getText` and `putText`,
-literal binding/options authority, runtime key/text lowering, SigV4 composition
+The supported-extension `@pulse-compute/s3` package owns `head`, `getText`, `getBody`,
+`putText`, `putBody`, `list` and `delete`, literal binding authority, runtime key/text/list-option
+lowering, literal PUT/body options, SigV4 composition
 and bounded results. Node and Fastly own fixed endpoint/bucket/region mappings,
 credential lookup, deadlines and transport. Fastly requires a static backend.
 Reads and writes bypass cache, disable decompression and redirects, preserve
 exact bytes and do not retry. PUT distinguishes pre-dispatch failure and
 complete rejection (`not-stored`) from unconfirmed dispatched writes (`unknown`).
 Only a complete 200 acknowledgement with a bounded empty body yields `stored`;
-its digest describes sent bytes, not durability. Request cancellation retains
+`putText` includes the sent-byte digest. Current-source `putBody` exclusively
+claims the inline incoming body, requires binding opt-in via `maxUploadBytes`,
+and signs one length-framed PUT with `UNSIGNED-PAYLOAD`. Success carries the
+measured length and optional opaque ETag. Installed and hosted upload
+qualification remain release gates. Request cancellation retains
 existing lifecycle behavior and does not fabricate a typed S3 outcome. Fastly
 pending requests lack a cancel ABI; invocation termination owns their release.
+
+LIST adds one ListObjectsV2 page per effect with runtime prefix, maximum keys
+(1–1000, default 100) and an opaque continuation token. Binding authority is
+unchanged. S3 owns query encoding/signing and a bounded 2 MiB XML parser in
+JavaScript and AssemblyScript; providers own transport and deadlines. The
+entire page, bucket/prefix, entry count and pagination metadata must validate
+before any inventory returns. Results contain keys, safe byte lengths, optional
+opaque ETags and a cursor only when truncated. No automatic traversal occurs.
+DELETE adds one exact-key effect. A complete empty 204 yields `deleted`, without
+asserting prior existence or erasure of version history; complete 4xx rejection
+except 408 yields `not-deleted`, and unconfirmed dispatched deletion yields
+`unknown`. No retries, bulk deletion, version selection or fallback is added.
+Both extend existing package admission and Node/Fastly Native realization;
+Fastly JavaScript remains blocked by raw-header evidence requirements. A shared
+three-target corpus covers signed pagination, malformed XML, deletion outcomes
+and cancellation, and repeats through installed tarballs. This is source/local
+ABI evidence, not deployed origin qualification or published beta.11 support.
 
 AST-01 consolidates JavaScript SigV4 canonicalization, key derivation and RFC3986
 segment encoding in S3's first-party `./signing` integration export. The existing
@@ -2707,7 +2788,7 @@ publish, promote, deploy, or activate the release.
 
 ## Support, release, and authority
 
-Pulse `1.0.0-beta.10` is a Beta intended for the `beta` channel.
+Pulse `1.0.0-rc.1` is a Release Candidate on the `rc` channel.
 Documented, evidence-backed behavior is intentional, but public surfaces may
 change deliberately before a compatibility-bearing release. Unsupported
 behavior fails explicitly, historical and implementation subpaths gain no
@@ -2786,9 +2867,42 @@ arithmetic compiled with Zig 0.13.0's Clang and statically linked by Cargo;
 source inventory, toolchain identity and final bytes are part of the trusted
 package catalog. The existing module/path identifiers are retained, while the
 ABI/build identities advance to v3. This expands neither linked-unit count
-nor the fixed memory/host-import policy. Native SHA/HMAC source composition
-remains rejected by that policy, and Fastly Native keeps one verification
-algorithm per artifact.
+nor the fixed memory/host-import policy. JWT-02.2 repairs Native SHA/HMAC and
+schema composition under that policy. Fastly Native keeps one signature
+verification algorithm per artifact; a separate HMAC operation can compose.
+
+Linked primaries use the runtime-core-owned fixed allocator on both canonical
+Node and Fastly paths. The heap remains [540928, 2097152); raw reset is forbidden
+while managed roots can exist. The private `pulse.primary-initialization.v1`
+export has exactly `() -> ()` type. Node initializes before managed export binding
+and rejects host calls during initialization. Fastly initializes before handler
+entry. Initialization is once per instance; failure/reentry poisons that instance
+and requires disposal. No request or event reset reruns the initializer.
+
+The mandatory linker audit still rejects implicit starts, memory growth and
+unsupported features. An inert constant layout witness proves primary static
+data plus its 32 KiB shadow stack end by 524288, before the signature frame.
+The final audit checks preservation and records heap/layout bounds. Generated
+source and manifests bind the shared allocator identity and content hash.
+Canonical compiler v4, host v8, Fastly compiler v2 and Crypto guest-source v2
+identify the revised private recipes. Unlinked runtime selection is unchanged.
+
+Linked schema builds automatically select the existing pinned, fail-closed
+json-as disabled-cache elision transform. Enabled-cache behavior and unlinked
+opt-in behavior are unchanged. Removing its unused 1 MiB arena fixes startup
+pressure; it does not promise arbitrary schema size or allocation workloads fit
+inside the fixed heap. The byte digest bridge preserves its 2 MiB input limit
+without retaining that input inside Wasm. The Node HS256 verifier uses the same
+bounded bridge up to its existing 1 MiB limit, with the full-tag comparison inside
+Crypto; it no longer grows memory to stage each verification. Other managed strings and objects
+remain subject to the fixed memory budget.
+
+Workspace composition, invalid-input, initializer and allocator tests are
+JWT-02.2 evidence. JWT-02.3 separately owns exact installed Node/Fastly acceptance
+and the generic composed-consumer matrix. These changes do not establish hosted
+qualification or a consumer migration. Returned crypto paths erase owned state
+and staging; terminal Fastly Wasm traps require instance disposal and cannot
+promise in-guest finalizers or whole-memory erasure.
 
 JWT owns strict private/public RSA JWK metadata and deterministic static JWKS
 selection. Crypto checks RSA/CRT consistency and signing output. No remote
@@ -2874,16 +2988,38 @@ Fastly JavaScript remains blocked by raw-header limitations.
 `createNodeLauncher` admits only an explicitly selected Node Native or JavaScript
 `pulse build` directory and bounded, host-owned configuration. Native startup
 checks plan/Wasm/package identity and ABI, then executes exact Wasm per request.
+Schema preflight codecs are generated once from the admitted Native plan and
+owned by that launcher across requests and restarts. Separate launchers do not
+share a codec cache. Guest instances, memory, Native codec bridges and request
+state remain invocation-owned.
 JavaScript loads the packaged application and codecs; neither target recompiles
 or reads development configuration at startup. Builds are trusted executable
 inputs, not a sandbox or an authenticity signature.
 
 The launcher owns readiness, connection/concurrency admission, request budgets,
-bounded drain and restart of the same immutable build. Request cancellation
+bounded drain and restart of the same immutable build. Optional host-owned
+admission partitions reserve fixed request-owner limits whose sum equals the
+global concurrency limit. Bounded static method/path-prefix rules select a
+partition using the request adapter's canonical pathname before body admission
+or application work. Longest segment prefix wins, then method specificity;
+unmatched requests use the configured default. There is no borrowing or queue.
+Capacity exhaustion returns 503, and readiness remains outside application
+admission. The default remains one shared pool. Outstanding effects and cleanup
+retain their original partition across completion, cancellation and restart;
+late registration restores that attribution. Status exposes per-partition
+capacity, rejection counts and outstanding-work ages; request observations
+carry only the configured partition name. Connections and CPU remain shared,
+and route assignment grants no authorization. Request cancellation
 remains with the existing runtime budget and provider adapters. Shutdown revokes
 request authority and destroys sockets at the configured deadline; it does not
 promise CPU preemption or rollback. It installs no process handlers and exits no
 process. Deployment owners wire signals and retain supervisor/release authority.
+Production observation status includes the oldest still-owned request age from
+original admission and oldest unsettled effect/cleanup ages from their starts.
+These monotonic millisecond snapshots return null for empty categories and
+preserve outstanding work across generations. Age tracking retains only live
+ownership timestamps, independently of observer delivery, and changes no
+admission, cancellation, settlement or recovery policy.
 Reference KV resets for each host generation and is not durable production KV.
 The core finite-response contract is separate from stream/blob launcher extensions.
 See [Node build and execution](../guides/deploying-node.md) for defaults and limits.
@@ -3007,6 +3143,78 @@ resolves them through the current build default or invents compiler measurements
 Guest linking retains its independent final optimizer, retention and merging
 posture; bounded and shrink0 primary compilation both use `native-default`
 link posture. This does not change the guest prebuilt recipe.
+
+### Fastly Native returning effect admission
+
+`returning.v1` describes how an external package binds a tagged object to an
+awaited local. The package owns its versioned domain identifier, operations,
+ordered inputs, result fields, import signatures and authoring API. The
+shared contract validates their structure and identity. Fastly Native checks
+that the effect, statement, local and single-effect continuation agree in a
+plain HTTP handler or ordinary Router route. A referenced result field must
+come from the declared producer in the same lexical path, even across an
+ordinary fetch. The existing `fastly.maxDurationMs` must be explicit.
+
+One plan selects one service and one returning owner. No groups, terminal
+handoff, response authority hooks or automatic target changes are allowed
+in a returning plan. Unused declarations grant no imports. Declaration-only
+contributions still fail execution with `PULSE_HOST_EXTENSION_TARGET`.
+
+An individual operation may opt into `bounded-wait.v1` through its
+[`definition.wait` record](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
+For a pinned operation the Fastly Native driver computes one absolute
+cutoff before package dispatch. The allowance is the smaller of the cap
+and the original request time left after reserving continuation time.
+With less than one whole millisecond available, the package supplies a
+typed skip result without starting the operation. Otherwise the package
+can borrow one timed select. Dispatch spends the same allowance. Neither
+a wake nor a second call can renew it. An unused sibling grants no wait
+capability. Omitting the record preserves the existing operation, grant
+and report format.
+
+A soft timeout can reach the handler once through its live ticket.
+The driver checks the original request deadline after select and before
+settlement, resume and downstream handoff. Hard expiry, a failed or
+regressing clock, or an unrepresentable deadline shuts off application
+delivery. Only the driver can send the protected timeout response.
+Select can occupy the invocation throughout the wait. Synchronous start,
+acquisition and cleanup may block independently and consume the reserve.
+
+Fastly Native builds with a request deadline may independently select
+[`timeoutDiagnostics`](../packages/provider-fastly.md#native-request-timeout-diagnostics).
+Omission and `false` add no probe reads, samples or timeout logging. Enabling
+the option permits one best-effort record of at most 1,024 UTF-8 bytes on hard
+expiry. A soft operation timeout alone does not trigger the record. Observation
+cannot renew the wait, change delivery or establish remote acceptance. Rebuild
+an artifact that lacks this selection or was compiled for a different setting.
+
+The provider owns readiness selection and the request clock. The trusted
+package keeps the pending handle private and owns acquisition and release.
+The application still receives only a tagged result. A report can verify
+the declared wait, runtime digest and import signatures without establishing
+that a wait ran or that a response met its deadline.
+
+For execution, pin the reviewed contribution set with
+`fastly.bindings.returningSha256`. Fastly Native checks the selected digest
+before emitting package code and when accepting provider-built bytes.
+The provider validates scalar arguments and tagged results, authenticates
+settlement against the active site, ticket and result, and resumes via the
+existing ready slot. Only the handler decides the HTTP response.
+
+A trusted returning package may hold one key-bound right in a single-start
+Wasm instance. The original reference survives delivery and subsequent
+awaits independently of effect tickets. A matching take consumes it before
+the package acts. Wrong keys and copied values cannot consume it. Normal
+invocation close revokes any remaining reference before disposal. The package
+owns its host operations and retained resources. A reported cleanup failure
+sets a separate per-invocation diagnostic bit. It cannot replace the primary
+driver error, reopen a ticket or claim response authority.
+
+Traps can skip disposal. A synchronous host call can block beyond the request
+budget. The driver rejects late results when execution returns to it. A 504
+does not establish that the wait was bounded or a mutation rolled back.
+This experimental path trusts the selected package with the
+module's privileges. Pulse ships no cache implementation. See the [contribution contract](../contributing/package-lowerer-contract.md#host-extension-contribution-v1).
 
 ### Fastly Native terminal service
 

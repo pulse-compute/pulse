@@ -100,6 +100,9 @@
       "minimum": 1,
       "maximum": 1048576
     },
+    "fastly.returningSha256": {
+      "kind": "optional-string"
+    },
     "fastly.logEndpoint": {
       "kind": "optional-string"
     }

@@ -187,7 +187,7 @@ function intrinsicForContextCall(parts) {
 
 function resultKindForEffect(site, decoder, continuation, resultMode) {
   if (site.fetchErrors === 'collect' || site.fetchTiming) return 'fetch-outcome-' + (site.decoder || 'response');
-  if (decoder && decoder.kind === 'json') return 'json';
+  if (site.decoder === 'jsonWithStatus' || (decoder && decoder.kind === 'json')) return 'json';
   if (decoder && decoder.kind === 'text') return 'string';
   if (resultMode === 'return' && continuation && continuation.kind === 'opaque-fetch-return') return 'opaque-response';
   if (site.result === 'opaque-response') return 'opaque-response';
@@ -301,12 +301,16 @@ class NativePlanBuilder {
     this.pureTypes = new Map();
     this.pureTypes.schemas = compiled.metadata.schemaRegistry;
     this.helperBodies = new Map((this.metadata.sourceHelpers || this.metadata.router?.helpers || []).map(helper => [helper.name, helper]));
-    if (this.metadata.capabilities?.some(id => ['request.body.forward', 'request.body.transform'].includes(id))
+    if (this.metadata.capabilities?.some(id => ['request.body.forward', 'request.body.transform', 's3.putBody'].includes(id))
       && this.metadata.capabilities.some(id => ['request.text', 'request.json'].includes(id))) {
       throw new CanonicalNativePlanError('Native incoming forwarding/transforms cannot be combined with structured request reads.', [
         diagnostic(undefined, undefined, contract.CANONICAL_NATIVE_PLAN_DIAGNOSTIC_CODES.EXPRESSION_UNSUPPORTED,
           'Native forwarding/transform applications cannot also project structured request bodies.', { automaticFallback: false })
       ]);
+    }
+    if (this.metadata.capabilities?.includes('s3.putBody') && this.metadata.capabilities.some(id =>
+      ['request.body.forward', 'request.body.transform'].includes(id))) {
+      throw new CanonicalNativePlanError('A Native S3 upload cannot share input ownership with another body transport.', []);
     }
     this.packageApplication = terminalPackageNativeForCompiled(compiled);
     this.routerBodies = new Map((this.metadata.router?.entries || [])
@@ -761,7 +765,7 @@ class NativePlanBuilder {
     const effectId = literalString(fields.get('id'));
     const kind = literalString(fields.get('kind'));
     const site = effectId ? this.effectSites.get(effectId) : undefined;
-    if (site?.fetchErrors === 'collect' || site?.fetchTiming) {
+    if (site?.fetchErrors === 'collect' || site?.fetchTiming || site?.decoder === 'jsonWithStatus') {
       const args = fields.get('projectionArgs');
       result = Object.freeze({ ...result, decoder: site.decoder ? this.decoderPlan({ kind: site.decoder,
         arguments: args && ts.isArrayLiteralExpression(args) ? [...args.elements] : [] }, scope) : undefined });
@@ -1587,7 +1591,7 @@ function validateResult(result, fail, localIds, detail = {}) {
   }
   if (result.localId && !localIds.has(result.localId)) fail('effect result references unknown local', { ...detail, localId: result.localId });
   if (result.decoder) {
-    if (!['json', 'text'].includes(result.decoder.kind)) fail('effect result decoder is unknown', { ...detail, decoder: result.decoder.kind });
+    if (!['json', 'text', 'jsonWithStatus'].includes(result.decoder.kind)) fail('effect result decoder is unknown', { ...detail, decoder: result.decoder.kind });
     for (const argument of result.decoder.arguments || []) validateExpression(argument, fail, localIds, detail);
   }
 }
@@ -2042,7 +2046,15 @@ function assertCanonicalNativePlan(plan) {
           || init.entries.some(entry => entry.kind !== 'property' || entry.key?.kind !== 'literal')
           || effect.result?.valueKind !== 'fetch-outcome-' + (effect.decoder || 'response'))
           || !timed && (timingSelector || hiddenErrors(init, new Set(), 'timing'))) fail('fetch timing selector must match literal admission and result shape', { effectId: effect.id });
-        if ((selected || timed) && (effect.result?.decoder?.kind || null) !== (effect.decoder || null)) fail('fetch outcome projection differs from settlement', { effectId: effect.id });
+        const projectsStatus = effect.decoder === 'jsonWithStatus' || effect.result?.decoder?.kind === 'jsonWithStatus';
+        if (projectsStatus) {
+          const args = effect.result?.decoder?.arguments;
+          if (args?.length !== 1 || args[0]?.kind !== 'literal' || typeof args[0].value !== 'string'
+            || !plan.schemas?.registry?.schemas?.some(schema => schema.id === args[0].value)) {
+            fail('jsonWithStatus requires one registered schema ID', { effectId: effect.id });
+          }
+        }
+        if ((selected || timed || projectsStatus) && (effect.result?.decoder?.kind || null) !== (effect.decoder || null)) fail('fetch outcome projection differs from settlement', { effectId: effect.id });
       }
     }
 

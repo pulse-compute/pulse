@@ -18,7 +18,7 @@ async function prepareNativeRequest(request, options) {
   let incomingBody;
   try {
     incomingBody = createIncomingBody(adapted.request, {
-      ...forwardingOptions(options), responseWriterOwnsCompletion: true
+      ...forwardingOptions(options), requestHeaders: adapted.headerPairs, responseWriterOwnsCompletion: true
     });
   } catch (error) {
     if (adapted.request.body && !adapted.request.body.locked) void adapted.request.body.cancel(error).catch(() => {});
@@ -34,8 +34,9 @@ async function prepareNativeRequest(request, options) {
 
 async function executeNativeWithIncomingBody(native, options) {
   const { executeCanonicalNativeModule } = require('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
-  if (!options.bodyTransform && !native.plan.capabilities.includes('request.body.forward')) return executeCanonicalNativeModule(native, options);
-  if (!options.bodyForwarding && !options.bodyTransform) throw new host.PulseRuntimeContractError('PULSE_REQUEST_FORWARDING_UNAVAILABLE', 'Node Native forwarding requires node.bodyForwarding.');
+  const upload = native.plan.capabilities.includes('s3.putBody');
+  if (!upload && !options.bodyTransform && !native.plan.capabilities.includes('request.body.forward')) return executeCanonicalNativeModule(native, options);
+  if (!upload && !options.bodyForwarding && !options.bodyTransform) throw new host.PulseRuntimeContractError('PULSE_REQUEST_FORWARDING_UNAVAILABLE', 'Node Native forwarding requires node.bodyForwarding.');
   const forwardedBodies = new Set();
   let incomingBody = options.incomingBody, result;
   if (!incomingBody) {
@@ -45,7 +46,10 @@ async function executeNativeWithIncomingBody(native, options) {
       method, headers: input.headers,
       ...(!['GET','HEAD'].includes(method) && input.body !== undefined ? {body:input.body,duplex:'half'} : {})
     });
-    incomingBody = createIncomingBody(request, forwardingOptions(options));
+    incomingBody = createIncomingBody(request, {
+      ...forwardingOptions(options), requestHeaders: Array.isArray(input.headers) ? input.headers : [...request.headers]
+    });
+    if (!incomingBody) throw new host.PulseRuntimeContractError('PULSE_REQUEST_BODY_OWNERSHIP', 'Missing request body binding.');
   }
   try {
     options.outputExecution?.bindInput(incomingBody);

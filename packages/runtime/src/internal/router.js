@@ -438,6 +438,7 @@ async function executeRouter(router, request, options = {}) {
   try {
     budget.check();
     effectExecution = createJavascriptEffectExecution({
+      executionObserver: options.executionObserver,
       outputExecution: options.outputExecution,
       effectAdapter: options.effectAdapter,
       capabilities: options.capabilities,

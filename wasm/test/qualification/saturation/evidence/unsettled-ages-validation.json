@@ -1,0 +1,69 @@
+{
+  "version": "pulse.node-unsettled-ages-evidence.v1",
+  "status": "passed",
+  "node": "24.18.0",
+  "base": {
+    "remoteCommit": "b975ef8517d51249b7c9f3a36dad05bf7d12c817",
+    "localEquivalentCommit": "900ea0cffc40ce71251ce1a8458d1c3250125fab",
+    "tree": "b958c3eac8f7e27be57c1d87d691e513baaa798c"
+  },
+  "implementationCommit": "a973d2e03c1a8d193f292c4d3156754cab2ac36c",
+  "implementationTree": "d59aac67dcd63ffd2d2af27dd7fe76558d23dd6b",
+  "sourceNote": "Focused tests ran with implementation edits in the working tree; the listed runtime/test bytes are identical to the implementation commit. Documentation generation completed before repository checks. This is development evidence, not a release checkpoint.",
+  "testedFiles": {
+    "packages/provider-node/src/server/observation.js": "17937073dc6d9a86f15ced9849fe7a38e5341fb601984ff7c72c6f2f02bb8bab",
+    "packages/provider-node/src/server/index.d.ts": "0b4f5767003016ce815767f31d82f4969e9f1f4d3e945e15d3e2fa800900ea88",
+    "wasm/test/runtime/assert-node-launcher.cjs": "efdf7009df658f9ba55ad3f8d5aab4b43c1cc8b78e4dfffd997ed6cca3ff6c14",
+    "wasm/test/runtime/production-observation-ages.cjs": "7b2c72068d97d915fbcb03353d2d3ee2897c41e619cdcad4011eb32e81d6ff2b",
+    "wasm/test/runtime/node01-fixture.cjs": "1e3b3e525713dde0f952c21611aef5f9b10af801f019188ff22a30192cb2ba90"
+  },
+  "checks": {
+    "node-launcher": {
+      "status": "passed",
+      "seconds": 22.79,
+      "coverage": [
+        "Native/JavaScript public HTTP lifecycle and status ages",
+        "typed public age fields",
+        "monotonic deterministic timing, tied starts and out-of-order settlement",
+        "old request re-registration and original admission age",
+        "synchronous/async/thenable failures",
+        "cancelled/deadline work across forced close and restart",
+        "observer absent/dropped, 10000 completed owners behind an unsettled operation",
+        "schema-codec build isolation regression"
+      ]
+    },
+    "node-saturation-smoke": {
+      "status": "passed",
+      "seconds": 11.08,
+      "extendedMemoryClaim": false
+    },
+    "maintainer:check": "passed",
+    "docs:sync": "passed",
+    "context:build": "passed",
+    "docs:check": "passed",
+    "documentation-release": "passed",
+    "typescript-workspace": "passed",
+    "maintainer-scope": "passed",
+    "diff-whitespace": "passed"
+  },
+  "archive": {
+    "file": "unsettled-ages-validation-logs.tar.gz",
+    "sha256": "a4f61e9e6c5373646d34a115fbb0f126037216c0eff3eec92ded1fab5158b3cb",
+    "logs": {
+      "unsettled-ages-context-build.log": "6297e3a1150eb5faf1ba2e6992d1c8834b67bffb17b2506bf89036e4b61f7b5d",
+      "unsettled-ages-docs-check.log": "54eb70299be7f135955ccbbe44baf9f3f2e432e46dd82254da771307dac22018",
+      "unsettled-ages-docs-release.log": "ce5a09bb2d5cc57ca028d75679e583c4fe6e0a5a990bacc046ed97bfc3e432e6",
+      "unsettled-ages-docs-sync.log": "c6f6634461d52bf69e2ae22cf37b1551162750e7be7f54034caa7813a2626662",
+      "unsettled-ages-maintainer.log": "c54c51d26a325157a95c1bb6065aba7f66a47c5b83ba4d07191e11326a0825bd",
+      "unsettled-ages-scope.log": "00afe3b6e7064abd5320907e38259a37441659d3a5a6e67a7095bb2d96f2e216",
+      "unsettled-ages-tests-01.log": "fd6cf1965de7d5ab893b2e685b3d3fae857d0d69a27c66533ccd32235508b597",
+      "unsettled-ages-tsc.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "limits": [
+    "Local source-workspace fixtures; no installed/deployed qualification",
+    "Status examines live request owners; age bookkeeping does not retain completed work or payloads",
+    "No new recovery or admission policy; no wall-clock, performance improvement or long-duration memory claim",
+    "Broad CI checkpoints remain separate"
+  ]
+}

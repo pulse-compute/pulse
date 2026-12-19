@@ -35,7 +35,7 @@ For Native build settings, see [Native build optimization](../reference/native-b
 ## Install
 
 ```bash
-npm install @pulse-compute/provider-fastly@1.0.0-beta.10
+npm install @pulse-compute/provider-fastly@1.0.0-rc.1
 ```
 
 ## Configure a project
@@ -253,8 +253,10 @@ effects, while preserving the original hostcall error for diagnostics.
 Timeout diagnostics are a build-time opt-in, disabled by default. Set
 `timeoutDiagnostics: true` alongside `maxDurationMs` in the Fastly provider
 configuration (or `fastly({ maxDurationMs: 10000, timeoutDiagnostics: true })`).
-Enabling diagnostics requires a configured request budget and the Native target;
-changing this option requires rebuilding the Native artifact.
+Enabling diagnostics requires a configured request budget and the Native target.
+Rebuild when changing the setting or reusing an older artifact that lacks it.
+Bounded waits are selected independently. Reaching a wait cutoff without
+exhausting the request budget emits no timeout record.
 
 When omitted or `false`, no diagnostic state, probe-header read, conditional-KV
 timing samples, timeout record or diagnostic-only imports are generated. The
@@ -400,7 +402,7 @@ Do not import Fastly SDK objects into canonical handlers. Bindings belong in pro
 - Dynamic backends are disabled unless explicitly enabled.
 - GRIP requires the documented Fanout/publish bindings for the operations used.
 - Full userland stream processing and provider SDK escape hatches remain
-  outside the Beta.
+  outside the Release Candidate.
 
 ## Related documentation
 

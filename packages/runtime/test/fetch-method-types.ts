@@ -16,15 +16,15 @@ const json: Promise<{ enabled: boolean }> = put.json('example.ItemUpdate')
 void projected
 void json
 ctx.fetch(url)
-for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH'] as const) ctx.fetch(url, { method })
-for (const method of ['POST', 'PUT', 'PATCH'] as const) {
+for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const) ctx.fetch(url, { method })
+for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const) {
   ctx.fetch(url, { method, body: 'text' })
   ctx.fetch(url, { method, json: { enabled: true }, schema: 'example.ItemUpdate' })
 }
 // @ts-expect-error arbitrary outgoing methods remain unsupported
-ctx.fetch(url, { method: 'DELETE' })
-// @ts-expect-error the fix does not add OPTIONS
-ctx.fetch(url, { method: 'OPTIONS' })
+ctx.fetch(url, { method: 'TRACE' })
+// @ts-expect-error CONNECT remains unsupported
+ctx.fetch(url, { method: 'CONNECT' })
 // @ts-expect-error body and json remain mutually exclusive
 ctx.fetch(url, { method: 'PATCH', body: 'text', json: { enabled: true } })
 // @ts-expect-error schema requires json
@@ -76,3 +76,17 @@ ctx.fetch(url, { timing: 'true' })
 // @ts-expect-error timing alone still wraps success
 const timedPlain: Promise<string> = ctx.fetch(url, { timing: true }).text()
 void [timed, timedCollected, untimed, timedPlain]
+
+type ItemStatus = { readonly status: number; readonly value: { enabled: boolean } | null }
+const statusResult: Promise<ItemStatus> = ctx.fetch(url).jsonWithStatus<{ enabled: boolean }>('example.ItemUpdate')
+const timedStatus: Promise<import('@pulse-compute/runtime').PulseTimedFetchOutcome<ItemStatus>> =
+  ctx.fetch(url, { errors: 'collect', timing: true }).jsonWithStatus<{ enabled: boolean }>('example.ItemUpdate')
+void statusResult
+void timedStatus
+// @ts-expect-error status projection requires a registered schema ID even in non-strict projects
+ctx.fetch(url).jsonWithStatus()
+// @ts-expect-error explicit undefined is not a schema ID
+ctx.fetch(url).jsonWithStatus(undefined)
+// @ts-expect-error successful HTTP status does not narrow the declared nullable result
+const unsafeStatus: Promise<{ status: number; value: number }> = ctx.fetch(url).jsonWithStatus<number>('example.Count')
+void unsafeStatus

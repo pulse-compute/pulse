@@ -1,0 +1,27 @@
+
+[pulsewasm:native] node-saturation-smoke
+[pulsewasm] Production launcher saturation, retry rejection, cancellation and restart ownership on both targets; short retention control (timeout 180.00s)
+{"target":"native","saturation":"passed"}
+{"target":"javascript","saturation":"passed"}
+{"lane":"native-idle","round":1,"heap":12822448,"requests":0}
+{"lane":"native-idle","round":2,"heap":12840784,"requests":0}
+{"lane":"native-observed","round":1,"heap":12889264,"requests":48}
+{"lane":"native-idle","round":3,"heap":12841816,"requests":0}
+{"lane":"native-unobserved","round":1,"heap":12975976,"requests":48}
+{"lane":"native-observed","round":2,"heap":12914496,"requests":96}
+[pulsewasm] Running node-saturation-smoke (execution); elapsed 10.00s
+{"lane":"native-unobserved","round":2,"heap":12910680,"requests":96}
+{"lane":"native-observed","round":3,"heap":12917680,"requests":144}
+{"lane":"native-unobserved","round":3,"heap":12914576,"requests":144}
+{"lane":"javascript-unobserved","round":1,"heap":12692888,"requests":48}
+{"lane":"javascript-observed","round":1,"heap":12641176,"requests":48}
+{"lane":"javascript-unobserved","round":2,"heap":12641592,"requests":96}
+{"lane":"javascript-observed","round":2,"heap":12649560,"requests":96}
+{"lane":"javascript-unobserved","round":3,"heap":12658176,"requests":144}
+{"lane":"javascript-observed","round":3,"heap":12658008,"requests":144}
+{"status":"passed","output":"/tmp/pulse-suite-task-node-saturation-smoke-jPckub/pulse-saturation-1795906382934"}
+[pulsewasm] node-saturation-smoke: passed in 11.85s
+
+[pulsewasm] test summary
+  passed        11.85s  node-saturation-smoke
+  total        11.86s

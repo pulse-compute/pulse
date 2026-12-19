@@ -499,6 +499,7 @@ function createJavascriptEffectExecution(options = {}) {
     signal: lifecycleController.signal,
     deadlineMonotonicMs: options.deadlineMonotonicMs,
     requestBudget: options.requestBudget,
+    executionObserver: options.executionObserver,
     registerRedactionValue(value) {
       if (typeof value === 'string' && value.length > 0) redaction.add(value);
     },
@@ -610,7 +611,7 @@ function createJavascriptEffectExecution(options = {}) {
       }
       dispatchedIds.add(descriptor.id);
       totalEffects += 1;
-      if (conditionalKv.isConditionalKv(kind)) conditionalKv.registerKvRedactions(descriptor, (value) => redaction.add(value));
+      if (conditionalKv.isConditionalKv(kind)) conditionalKv.registerKvRedactions(descriptor, (value) => redaction.add(value), (value) => redaction.addToken(value));
       const publicDescriptor = publicEffectDescriptor(descriptor, redaction);
       const root = { started: false, claimed: false, release: undefined };
       const ready = new Promise(resolve => { root.release = resolve; });
@@ -633,17 +634,18 @@ function createJavascriptEffectExecution(options = {}) {
             }
             if (conditionalKv.isConditionalKv(kind)) return conditionalKv.executeConditionalKv(descriptor,
               adapter.prepareConditionalKv || ((_admitted, kvExecution) => () => adapter.dispatch(descriptor, kvExecution)),
-              { ...operationExecution, onKvObservation: observe }, limits);
-            return Promise.resolve(adapter.dispatch(descriptor, operationExecution)).then(value => {
+              { ...operationExecution, registerRedactionToken: (value) => { redaction.addToken(value); }, onKvObservation: observe }, limits);
+            const dispatch = () => Promise.resolve(adapter.dispatch(descriptor, operationExecution)).then(value => {
               if (value instanceof Response && value.body) {
-                if (closed || operationSignal.signal.aborted) cancelResponseBody(value, operationSignal.signal.reason);
+                if (closed || operationSignal.signal.aborted) cancelResponseBody(value, operationSignal.signal.reason, options.executionObserver);
                 else {
                   ownedResponses.add(value);
-                  retainFetchResponseForBudget(value, options.requestBudget, () => ownedResponses.delete(value));
+                  retainFetchResponseForBudget(value, options.requestBudget, () => ownedResponses.delete(value), options.executionObserver);
                 }
               }
               return value;
             });
+            return options.executionObserver ? options.executionObserver.effect(kind, dispatch) : dispatch();
           })();
           const value = await raceWithSignal(pending, operationSignal.signal);
           options.requestBudget?.check();
@@ -961,7 +963,9 @@ function createJavascriptEffectExecution(options = {}) {
       if (pendingEffects.size > 0) await Promise.allSettled(Array.from(pendingEffects.keys()));
       if (removeSourceAbortListener) removeSourceAbortListener();
       try {
-        if (adapter.dispose) await adapter.dispose(externalExecution);
+        if (adapter.dispose) await (options.executionObserver
+          ? options.executionObserver.cleanup('provider', () => adapter.dispose(externalExecution))
+          : adapter.dispose(externalExecution));
       } catch (error) {
         transferredResponse = undefined;
         throw redaction.redactError(error);
@@ -970,7 +974,7 @@ function createJavascriptEffectExecution(options = {}) {
         // responses and successful siblings of a failed group remain owned.
         for (const response of ownedResponses) {
           if (response.body !== transferredResponse?.body) {
-            cancelResponseBody(response, lifecycleController.signal.reason);
+            cancelResponseBody(response, lifecycleController.signal.reason, options.executionObserver);
             releaseFetchResponseCancellation(response);
           }
         }

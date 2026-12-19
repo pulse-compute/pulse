@@ -35,7 +35,12 @@ function createNodeJavascriptFetchCapability(options = {}) {
       });
       execution.fetchTiming?.headers();
       if (execution.signal?.aborted) {
-        if (response instanceof Response && response.body) void response.body.cancel(execution.signal.reason).catch(() => {});
+        if (response instanceof Response && response.body) {
+          try {
+            const cancel = () => response.body.cancel(execution.signal.reason);
+            Promise.resolve(execution.executionObserver ? execution.executionObserver.cleanup('body', cancel) : cancel()).catch(() => {});
+          } catch (_) { /* preserve cancellation */ }
+        }
         throw execution.signal.reason;
       }
       if (!(response instanceof Response) && !runtimeHost.isPulseFetchResponse(response)) {

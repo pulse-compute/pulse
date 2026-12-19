@@ -1,4 +1,5 @@
 'use strict';
+const { jsonWithStatusResult } = require('./native-fetch-projection.js');
 
 const { fetchHeadersSource } = require('./native-fetch-headers.js');
 
@@ -79,7 +80,13 @@ const FASTLY_NATIVE_HTTP_EFFECTS_REQUIRED_IMPORTS = Object.freeze([
   Object.freeze(['fastly_http_body', 'write'])
 ]);
 
+const STATUS_CLOSE_IMPORTS = Object.freeze([
+  Object.freeze(['fastly_http_resp', 'close']),
+  Object.freeze(['fastly_http_body', 'close'])
+]);
+
 const FASTLY_NATIVE_HTTP_EFFECTS_ALLOWED_IMPORTS = new Set([
+  ...STATUS_CLOSE_IMPORTS.map(([moduleName, name]) => `${moduleName}:${name}`),
   'fastly_http_req:register_dynamic_backend',
   ...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS.map(([moduleName, name]) => `${moduleName}:${name}`)
 ]);
@@ -318,10 +325,15 @@ function effectResultSource(plan, bindings) {
     const result = effect.result || {};
     const decoder = result.decoder;
     lines.push(`    case ${index}: {`);
-    if (result.valueKind === 'json' || (decoder && decoder.kind === 'json' && result.valueKind !== 'fetch-response')) {
+    if (result.valueKind === 'json' || (decoder && (decoder.kind === 'json' || decoder.kind === 'jsonWithStatus') && result.valueKind !== 'fetch-response')) {
       const args = (decoder && decoder.arguments) || [];
       const schemaId = args.length === 1 && args[0].kind === 'literal' && typeof args[0].value === 'string' ? args[0].value : '';
-      lines.push(`      return host_fetch_json(response, ${schemaId ? `__pulse_fastly_string_value(${quote(schemaId)})` : 'host_value_undefined()'})`);
+      const schema = schemaId ? `__pulse_fastly_string_value(${quote(schemaId)})` : 'host_value_undefined()';
+      if (decoder?.kind === 'jsonWithStatus') {
+        lines.push(...jsonWithStatusResult(schema));
+      } else {
+        lines.push(`      return host_fetch_json(response, ${schema})`);
+      }
     } else if (result.valueKind === 'text' || (decoder && decoder.kind === 'text')) {
       lines.push('      return host_fetch_text(response)');
     } else {
@@ -339,7 +351,9 @@ function effectResultSource(plan, bindings) {
 function fastlyRuntimeSource(plan, bindings) {
   const effectCount = (plan.effects || []).length;
   return String.raw`
-@external("fastly_abi", "init") declare function fastly_abi_init(version: i64): i32
+@external("fastly_abi", "init") declare function fastly_abi_init(version: i64): i32${plan.effects.some(effect => effect.decoder === 'jsonWithStatus') ? `
+@external("fastly_http_resp", "close") declare function __pulse_fetch_close_response(handle: i32): i32
+@external("fastly_http_body", "close") declare function __pulse_fetch_close_body(handle: i32): i32` : ''}
 @external("fastly_http_req", "body_downstream_get") declare function fastly_http_req_body_downstream_get(requestOut: usize, bodyOut: usize): i32
 @external("fastly_http_req", "method_get") declare function fastly_http_req_method_get(handle: i32, buffer: usize, bufferLength: i32, writtenOut: usize): i32
 @external("fastly_http_req", "uri_get") declare function fastly_http_req_uri_get(handle: i32, buffer: usize, bufferLength: i32, writtenOut: usize): i32
@@ -782,9 +796,11 @@ function generateFastlyNativeHttpEffectsAssemblyScript(plan, options = {}) {
     groupedContinuationCount: (plan.continuations || []).filter((entry) => (entry.effectIds || []).length > 1).length,
     backends: bindings,
     ...(dynamicBackends.active(bindings) ? { dynamicBackends: dynamicBackends.describe((options.bindings || options).backends) } : {}),
-    allowedImports: dynamicBackends.active(bindings)
-      ? Object.freeze([...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS, Object.freeze(['fastly_http_req', 'register_dynamic_backend'])])
-      : FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS,
+    allowedImports: Object.freeze([
+      ...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS,
+      ...(plan.effects.some(effect => effect.decoder === 'jsonWithStatus') ? STATUS_CLOSE_IMPORTS : []),
+      ...(dynamicBackends.active(bindings) ? [Object.freeze(['fastly_http_req', 'register_dynamic_backend'])] : [])
+    ]),
     requiredExports: Object.freeze([
       '_start',
       'pulse_fastly_last_error',

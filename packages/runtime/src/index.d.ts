@@ -4,8 +4,18 @@ declare const pulseEffectBrand: unique symbol;
 declare const pulseParallelEffectBrand: unique symbol;
 declare const pulseEffectsBrand: unique symbol;
 declare const incomingBodyBrand: unique symbol;
+declare const packageResponseBrand: unique symbol;
 
-/** Single-use opaque marker, admitted only inline as a configured Node fetch body. */
+/**
+ * Web Response produced or adopted by a supported package facade.
+ * Type-only marker, not a runtime property or proof of ownership. Native source
+ * admission, provider eligibility and request-owned body handling still apply.
+ */
+export interface PulsePackageResponse extends Response {
+  readonly [packageResponseBrand]: true;
+}
+
+/** Single-use opaque marker, admitted inline for a configured fetch body or S3 upload. */
 export interface PulseIncomingBody { readonly [incomingBodyBrand]: true; }
 
 export interface PulseEffect<T> extends Promise<T> {
@@ -42,7 +52,7 @@ export interface PulseRequest {
 }
 
 export interface PulseFetchInitBase {
-  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH';
+  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
   readonly headers?: Readonly<Record<string, string>> | readonly HeaderPair[];
   readonly timeoutMs?: number;
   /** Collect transport failures and member timeouts; execution failures remain fatal. */
@@ -95,6 +105,8 @@ export type PulseFetchValue<T, Collect extends boolean, Timed extends boolean = 
   ? (Collect extends true ? PulseFetchOutcome<T> : { readonly status: 'fulfilled'; readonly value: T }) & { readonly elapsedMs: number | null }
   : Collect extends true ? PulseFetchOutcome<T> : T;
 export interface PulseFetchOperation<Collect extends boolean = false, Timed extends boolean = false> extends PulseParallelEffect<PulseFetchValue<PulseOpaqueResponse, Collect, Timed>> {
+  /** Project a successful JSON response and retain its HTTP status. Non-2xx responses carry null. */
+  jsonWithStatus<T = unknown>(schemaId: string): PulseParallelEffect<PulseFetchValue<{ readonly status: number; readonly value: T | null }, Collect, Timed>>;
   text(): PulseParallelEffect<PulseFetchValue<string, Collect, Timed>>;
   json<T = unknown>(schemaId?: string): PulseParallelEffect<PulseFetchValue<T, Collect, Timed>>;
 }
@@ -299,7 +311,7 @@ export interface PulseEventContext<Payload = unknown> extends PulseExecutionCont
 
 export type PulseEventHandler<Payload = unknown, Result = void> = (ctx: PulseEventContext<Payload>) => Promise<Result>;
 
-export type HandlerResult = PulseResult | PulseFetchResponse;
+export type HandlerResult = PulseResult | PulseFetchResponse | PulsePackageResponse;
 export type Handler = (ctx: PulseContext) => Promise<HandlerResult>;
 /** Terminal Router control transfer. The current handler never resumes after this value is returned. */
 export type RouterNext = (error?: unknown) => never;

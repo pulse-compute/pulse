@@ -37,6 +37,20 @@ for (const target of ['node', 'fastly']) describe(`${target} collected fetch out
     expect(await response.json()).toEqual(shape === 'direct' ? first : shape === 'keyed' ? { first, second } : [first, second])
     expect(calls).toBe(shape === 'direct' ? 1 : 2)
   })
+  it.each([[], [undefined], [''], ['app.Unknown'], ['app.User', 'app.User']])(
+    'fences invalid status projections before any inline group dispatch (%#)', async (...args) => {
+      const send = vi.fn(async () => new Response('private error', { status: 429 }))
+      const response = await execute(async (ctx: any) => ctx.json(await ctx.parallel({
+        a: ctx.fetch(url).text(),
+        b: ctx.fetch(url + '/bad', { errors: 'collect' }).jsonWithStatus(...args)
+      })), send, { schemaCodecs: {
+        ids: ['app.User'], has: (id: string) => id === 'app.User',
+        decodeJsonText: vi.fn(), encodeJsonText: vi.fn()
+      } })
+      expect(response.status).toBe(500)
+      expect(send).not.toHaveBeenCalled()
+    }
+  )
   it('preserves opaque ownership and repeated headers without reading the body', async () => {
     let pulls = 0
     const response = await execute(async (ctx: any) => {

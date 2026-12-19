@@ -115,7 +115,7 @@ function bodyAborted(label, reason) {
   );
 }
 
-async function readBodyBytes(owner, maxBytes, label, signal, onTransportEnd, onTransportFailure) {
+async function readBodyBytes(owner, maxBytes, label, signal, onTransportEnd, onTransportFailure, executionObserver) {
   if (!owner || typeof owner !== 'object') throw bodyUnavailable(label, { reason: 'missing-owner' });
   const declared = contentLength(owner.headers);
   if (declared !== undefined && declared > maxBytes) throw bodyTooLarge(label, declared, maxBytes);
@@ -142,10 +142,18 @@ async function readBodyBytes(owner, maxBytes, label, signal, onTransportEnd, onT
   const reader = owner.body.getReader();
   const chunks = [];
   let bytes = 0;
-  let removeAbortListener;
+  let removeAbortListener, cancelled = false;
+  const cancel = reason => {
+    if (cancelled) return;
+    cancelled = true;
+    try {
+      const work = () => reader.cancel(reason);
+      Promise.resolve(executionObserver ? executionObserver.cleanup('body', work) : work()).catch(() => undefined);
+    } catch (_) { /* preserve the read failure; host observation records cleanup */ }
+  };
   if (signal && typeof signal.addEventListener === 'function') {
     const onAbort = () => {
-      Promise.resolve(reader.cancel(bodyAborted(label, signal.reason))).catch(() => undefined);
+      cancel(bodyAborted(label, signal.reason));
     };
     signal.addEventListener('abort', onAbort, { once: true });
     removeAbortListener = () => signal.removeEventListener('abort', onAbort);
@@ -164,12 +172,13 @@ async function readBodyBytes(owner, maxBytes, label, signal, onTransportEnd, onT
         const error = bodyTooLarge(label, bytes, maxBytes);
         // Stop the request-owned structured projection as soon as the bound
         // is crossed. Cancellation is best effort and must not mask the size error.
-        try { Promise.resolve(reader.cancel(error)).catch(() => undefined); } catch (_) { /* best effort */ }
+        cancel(error);
         throw error;
       }
       chunks.push(chunk);
     }
   } catch (error) {
+    cancel(error);
     onTransportFailure?.();
     if (error instanceof PulseRuntimeContractError) throw error;
     if (signal && signal.aborted) throw bodyAborted(label, signal.reason);
@@ -206,7 +215,7 @@ function createStructuredBodyReader(owner, options = {}) {
   function bytes() {
     assertInspectable();
     if (!bytesPromise) {
-      bytesPromise = readBodyBytes(owner, maxBytes, label, signal, options.onTransportEnd, options.onTransportFailure);
+      bytesPromise = readBodyBytes(owner, maxBytes, label, signal, options.onTransportEnd, options.onTransportFailure, options.executionObserver);
       if (options.onReadSettled) bytesPromise = bytesPromise.finally(options.onReadSettled);
     }
     return bytesPromise;

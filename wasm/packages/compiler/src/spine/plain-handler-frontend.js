@@ -26,7 +26,7 @@ function loadCanonicalSchemaCodecTools() {
 const canonicalSchemaCodecTools = loadCanonicalSchemaCodecTools();
 
 const PLAIN_HANDLER_FRONTEND_VERSION = 'pulse.plain-handler-frontend.v1';
-const SUPPORTED_FETCH_DECODERS = Object.freeze(['json', 'text']);
+const SUPPORTED_FETCH_DECODERS = Object.freeze(['json', 'text', 'jsonWithStatus']);
 const ALLOWED_IMPORTS = Object.freeze(['@pulse-compute/runtime']);
 
 class CanonicalCompileError extends Error {
@@ -202,7 +202,12 @@ function analyzeHandler(sourceFile, handler, ctxName, diagnostics, schemaBundleI
       reject(call, 'PULSE_CANONICAL_DECODER_ARGUMENTS_UNSUPPORTED', 'text() does not accept a schema ID or other decoder arguments.', { usage, method, arguments: call.arguments.length });
       return;
     }
-    if (method !== 'json') return;
+    if (method !== 'json' && method !== 'jsonWithStatus') return;
+    if (method === 'jsonWithStatus' && call.arguments.length !== 1) {
+      reject(call, call.arguments.length ? 'PULSE_CANONICAL_DECODER_ARGUMENTS_UNSUPPORTED' : 'PULSE_SCHEMA_REQUIRED',
+        'jsonWithStatus() requires exactly one registered schema ID.', { usage, method, arguments: call.arguments.length });
+      return;
+    }
     if (call.arguments.length > 1) {
       reject(call, 'PULSE_CANONICAL_DECODER_ARGUMENTS_UNSUPPORTED', 'json() accepts zero arguments for generic JSON or one declared schema ID.', { usage, method, arguments: call.arguments.length });
       return;
@@ -363,7 +368,7 @@ function analyzeHandler(sourceFile, handler, ctxName, diagnostics, schemaBundleI
           } else if (surface.surfaceId === 'ctx.output.close') {
             capabilities.add('response.output');
           } else if (surface.surfaceId === 'ctx.req.body') {
-            capabilities.add('request.body.forward');
+            if (options.packageEffectForCall?.(node.parent)?.kind !== 's3.putBody') capabilities.add('request.body.forward');
           } else if (surface.surfaceId === 'ctx.state.get' || surface.surfaceId === 'ctx.state.set') {
             capabilities.add(surface.surfaceId.slice('ctx.'.length));
           } else if (surface.surfaceId.startsWith('ctx.log.')) {

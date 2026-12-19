@@ -55,6 +55,9 @@ export interface PulseConditionalKvExecution {
   readonly signal?: AbortSignal;
   readonly deadlineMonotonicMs?: number;
   registerRedactionValue?(value: string): void;
+  /** Registers KV-derived text that redacts only as a complete string or quoted
+   * JSON token. Without it, KV text uses `registerRedactionValue` substring matching. */
+  registerRedactionToken?(value: string): void;
   onKvObservation?(value: Readonly<Record<string, unknown>>): void;
 }
 export interface PulseKvClock {
@@ -506,6 +509,8 @@ export interface PulseIncomingBodyOwnership {
   bindInvalidation(callback: (error: unknown) => void): void;
   structured(): void;
   readTextChunk(budget: PulseRequestBudget): Promise<{ readonly done: boolean; readonly text: string }>;
+  claimUpload(marker: unknown): void;
+  takeUpload(): { body: ReadableStream<Uint8Array> | null; headers: readonly (readonly [string, string])[] };
   claim(marker: unknown, init: unknown): void;
   forward(url: string, init: unknown, execution: PulseJavascriptEffectHostExecution): Promise<Response>;
   close(): Promise<void>;
@@ -515,6 +520,7 @@ export interface PulseIncomingBodyOwnership {
 export declare function createIncomingBodyOwnership(transport: {
   readonly responseSignal?: AbortSignal;
   readTextChunk?(budget: PulseRequestBudget): Promise<{ readonly done: boolean; readonly text: string }>;
+  uploadInput?(): ReturnType<PulseIncomingBodyOwnership['takeUpload']>;
   validate(init: unknown): void;
   forward(url: string, init: unknown, execution: PulseJavascriptEffectHostExecution): Promise<Response>;
   cancel(reason?: unknown): unknown;
@@ -527,6 +533,6 @@ export interface PulseFetchTiming {
   headers(): void;
   body(complete?: boolean): void;
   fail(): void;
-  elapsed(projection?: string, rejected?: boolean): number | null;
+  elapsed(projection?: string, rejected?: boolean, status?: number): number | null;
 }
 export declare function createFetchTiming(clock?: { now(): number }): PulseFetchTiming;

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { instantiateCanonicalNativeModule } = require('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
+const { createSchemaCodecs, instantiateCanonicalNativeModule } = require('@pulse-compute/wasm-host-runtime/runtime/canonical-native-host');
 const { createNodeProviderAdapter } = require('../runtime/canonical-api-runtime.js');
 const { assertNodeJavascriptApplication } = require('../javascript/runtime-host.js');
 
@@ -52,9 +52,11 @@ function loadBuild(options) {
   const realizationArtifacts = portable.packageRealizationArtifacts.file ? json(portable.packageRealizationArtifacts.file) : [];
   if (sha256(stable(realizationArtifacts)) !== portable.packageRealizationArtifacts.sha256) throw new TypeError('Node Native package artifact hash mismatch.');
   const native = { wasm, plan, realizationArtifacts };
-  const preflight = instantiateCanonicalNativeModule(native, { providerAdapter: createNodeProviderAdapter(), ...options });
+  // Build-owned pure codecs; the Native host still owns a fresh guest bridge per invocation.
+  const schemaCodecs = createSchemaCodecs(plan.schemas && plan.schemas.registry);
+  const preflight = instantiateCanonicalNativeModule(native, { providerAdapter: createNodeProviderAdapter(), ...options, schemaCodecs });
   preflight.close();
-  return { native, identity: plan.planHash };
+  return { native, schemaCodecs, identity: plan.planHash };
 }
 
 module.exports = { loadBuild };

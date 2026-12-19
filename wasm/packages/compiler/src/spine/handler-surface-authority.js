@@ -100,7 +100,7 @@ function extractFetchChain(expression, ctxName, options = {}) {
   let decoderCall;
   let call = current;
   const outer = callTargetParts(current, options);
-  if (outer && ['json', 'text'].includes(outer.method)) {
+  if (outer && ['json', 'text', 'jsonWithStatus'].includes(outer.method)) {
     decoder = outer.method;
     decoderCall = outer.call;
     call = outer.receiver;

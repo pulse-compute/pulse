@@ -59,7 +59,7 @@ const examples = Object.freeze([
     id: '05-fastly-capabilities',
     provider: 'fastly',
     guestWasmBytes: 5181,
-    providerWasmBytes: 45928,
+    providerWasmBytes: 46756,
     wasiImports: ['clock_time_get', 'fd_write'],
     capabilities: [
       'config.get',
@@ -75,7 +75,7 @@ const examples = Object.freeze([
     id: '07-opaque-proxy',
     provider: 'fastly',
     guestWasmBytes: 2205,
-    providerWasmBytes: 36637,
+    providerWasmBytes: 37471,
     wasiImports: ['clock_time_get', 'fd_write'],
     capabilities: ['fetch'],
     opaque: true
@@ -124,8 +124,8 @@ const examples = Object.freeze([
   Object.freeze({
     id: '13-jwt-es256',
     provider: 'node',
-    guestWasmBytes: 35926,
-    applicationInputBytes: 2848,
+    guestWasmBytes: 38169,
+    applicationInputBytes: 5034,
     linkedGuestInputBytes: 36378,
     capabilities: ['jwt.verify', 'response.text'],
     crypto: Object.freeze({

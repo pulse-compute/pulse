@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "pulse.node-admission-partitions.evidence.v1",
+  "status": "passed-local",
+  "baseRemote": "d919d06a11cf1b83430353bfc506c9964f07d0ff",
+  "implementationCommit": "e8169af587b3ac9855a387a852d32df675997b14",
+  "implementationTree": "388d22311d99308244fb2da46ade05975e1d9a38",
+  "node": "24.18.0",
+  "workingTreeAtValidation": "clean for repository checks/build; focused regressions preceded documentation-only edits and commit, with identical implementation/test bytes",
+  "changedFilesSha256": {
+    "docs/architecture/current-contracts.md": "8c8465aa944d60425d9d5012f79a9bec629f9a276d528775a436b7cca8082d50",
+    "docs/guides/deploying-node.md": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+    "examples/12-pulse-context-mcp/application/.pulse/config.ts": "76a7659daa9635f1ce0634fb27c7671c800fd41932bc9e826717f626edeffa99",
+    "examples/12-pulse-context-mcp/application/src/diagnostic.ts": "71ed1513805cab8ea54f274ddc5643098de987ac4cea043b4512f214beed200b",
+    "examples/12-pulse-context-mcp/application/src/example.ts": "700ef7bdef0ef44b7b8bbf478506a9318271be785be51b1ac879493b0ec54bd8",
+    "examples/12-pulse-context-mcp/application/src/read.ts": "4a755d862c001ac3fb02d870ddbe415cacb4c9dfa2c3302144060bf71b42da51",
+    "examples/12-pulse-context-mcp/application/src/search.ts": "613100019e49dc589bc66fe084e3550bb69b4b7a82f810c017bc63f783c4726c",
+    "examples/12-pulse-context-mcp/application/src/start.ts": "3489838ee4fec69e92f09d84a852502cc1011a75a93f2d7cc1050351a509260f",
+    "examples/12-pulse-context-mcp/context-corpus.ts": "0b99df9a0d8f59e3a00b59da56bc54277156d821cf06d94b0fa1bebeb3d61071",
+    "examples/12-pulse-context-mcp/context-data/context-manifest.json": "82cc091cee3945cfd2b8480b4a0ec2e777f965380de884721f7af1b342575b96",
+    "examples/12-pulse-context-mcp/context-data/context-metadata.ts": "ec6899ee3d975a5d853267a00c0033404fef1f95b956e0ac770dbac0681f7312",
+    "examples/12-pulse-context-mcp/context-data/metadata.bin": "3ebd1d5a66e8634118a932aae10aeb355ef5e75ed2d835bbeaf1defbfcff890d",
+    "examples/12-pulse-context-mcp/context-data/resource-manifest.json": "ccc3c9eb812dce273a8ae207e9abd2f53ea9362e3037de62bdbaf22cc59d3b89",
+    "examples/12-pulse-context-mcp/context-data/text.bin": "3ebbdf71b84929979b8695bd576ea684f67a4888f76a5b2ab1403cc2d59cea50",
+    "examples/12-pulse-context-mcp/context-data/vector.bin": "2a3f11ecd0da1a47a79cfe1e908cf0edf45ceef2f897847ad772dc38f79ad79c",
+    "packages/provider-node/src/server/admission.js": "cd125144073084365c6f3116140ed50cbc7fbad15f63724da24e3a64a0349f3b",
+    "packages/provider-node/src/server/config.js": "41244021e89127769bd23b7e5aed2d7a2b4d62a4062221ce6f97c176c96ae345",
+    "packages/provider-node/src/server/index.d.ts": "c2fe253c3be24004f36beeb0eece117158ca996ca3160d56672377d292000bd9",
+    "packages/provider-node/src/server/index.js": "96a802a9f401192dbc0339e3adba9b3fb6531d96ba62eadb39c2aac154860408",
+    "packages/provider-node/src/server/observation.js": "315ff431346234f6a03250262f6bd8c21bb8770684c09969599a7b8af84a6078",
+    "wasm/packages/cli/docs/architecture/current-contracts.md": "39001e35a933792792eaa0791a53f6ee87f70093eee5d8b2490fb98a06337454",
+    "wasm/packages/cli/docs/guides/deploying-node.md": "6ee66ad4d71dd266ff67ae21e026faeb4ba4f1fbfa43afe13e738c3278b6a364",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/.pulse/config.ts": "76a7659daa9635f1ce0634fb27c7671c800fd41932bc9e826717f626edeffa99",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/src/diagnostic.ts": "71ed1513805cab8ea54f274ddc5643098de987ac4cea043b4512f214beed200b",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/src/example.ts": "700ef7bdef0ef44b7b8bbf478506a9318271be785be51b1ac879493b0ec54bd8",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/src/read.ts": "4a755d862c001ac3fb02d870ddbe415cacb4c9dfa2c3302144060bf71b42da51",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/src/search.ts": "613100019e49dc589bc66fe084e3550bb69b4b7a82f810c017bc63f783c4726c",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/application/src/start.ts": "3489838ee4fec69e92f09d84a852502cc1011a75a93f2d7cc1050351a509260f",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-corpus.ts": "0b99df9a0d8f59e3a00b59da56bc54277156d821cf06d94b0fa1bebeb3d61071",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/context-manifest.json": "82cc091cee3945cfd2b8480b4a0ec2e777f965380de884721f7af1b342575b96",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/context-metadata.ts": "ec6899ee3d975a5d853267a00c0033404fef1f95b956e0ac770dbac0681f7312",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/metadata.bin": "3ebd1d5a66e8634118a932aae10aeb355ef5e75ed2d835bbeaf1defbfcff890d",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/resource-manifest.json": "ccc3c9eb812dce273a8ae207e9abd2f53ea9362e3037de62bdbaf22cc59d3b89",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/text.bin": "3ebbdf71b84929979b8695bd576ea684f67a4888f76a5b2ab1403cc2d59cea50",
+    "wasm/packages/cli/examples/12-pulse-context-mcp/context-data/vector.bin": "2a3f11ecd0da1a47a79cfe1e908cf0edf45ceef2f897847ad772dc38f79ad79c",
+    "wasm/test/runtime/assert-node-launcher.cjs": "d29186f5e6e72298b6bcf3bb177077e111076999af2dcb593f6efd91d06c5730",
+    "wasm/test/runtime/node-admission-fixture.cjs": "b15888ee588cce53e75fa81b8b14cce1500e4f9ad094af7a7ff897fab6310193",
+    "wasm/test/runtime/node01-fixture.cjs": "4bc7ad095767420bb672b304e58602ac69624d290a0238da20ade3d68dbe45cd",
+    "wasm/test/runtime/production-admission.cjs": "13d01cf5da57790498ff735779ec84bdfd4ddaa2d11c6b069b0c8273bcafd81d"
+  },
+  "checks": [
+    {
+      "command": "node wasm/scripts/run-wasm-tests.cjs --task node-launcher --task node-saturation-smoke --no-report",
+      "exitCode": 0,
+      "tasks": {
+        "node-launcher": {
+          "status": "passed",
+          "seconds": 24.6
+        },
+        "node-saturation-smoke": {
+          "status": "passed",
+          "seconds": 9.96
+        }
+      }
+    },
+    {
+      "command": "npm run maintainer:check",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/documentation-release.cjs",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0
+    },
+    {
+      "command": "node scripts/maintainer-scope.cjs --base 901187a4 --head HEAD --declaration-file ../partitions-pr-body.md --check",
+      "exitCode": 0,
+      "status": "decision-required",
+      "direction": "Human requested implementation of admission partitioning; merge/protected review remains human authority."
+    }
+  ],
+  "coverage": [
+    "Native and JavaScript production HTTP launcher",
+    "Bidirectional foreground/worker isolation with retry rejection before invocation",
+    "Canonical path, method and segment matching, immutable configuration",
+    "Global ceiling and readiness under saturation",
+    "Cancellation, forced close, restart and delayed body cleanup retain partition ownership",
+    "10000 foreground completions with stalled worker accounting",
+    "Default shared-pool compatibility"
+  ],
+  "limitations": [
+    "No production deployment or remote load qualification",
+    "Fixed limits; no borrowing or admission queue",
+    "Shared connections, process memory and CPU; route assignment is not authorization",
+    "Broad CI checkpoints tracked in PR, not inferred from local focused evidence"
+  ],
+  "logs": {
+    "tests-01": "admission-partitions-tests-01.log.gz",
+    "maintainer": "admission-partitions-maintainer.log.gz",
+    "docs": "admission-partitions-docs.log.gz",
+    "doc-release": "admission-partitions-doc-release.log.gz",
+    "build": "admission-partitions-build.log.gz",
+    "scope": "admission-partitions-scope.log.gz"
+  }
+}

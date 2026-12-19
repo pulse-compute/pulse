@@ -4,6 +4,64 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add `ctx.fetch(url).jsonWithStatus<T>('app.User')` for a single request
+  with a required registered schema. Successful HTTP responses carry the
+  validated value. Other statuses carry null without reading the body.
+  Structural mocks of `PulseFetchOperation` need the new method.
+
+- Add experimental Fastly Native support for trusted host extensions that
+  return a result to the handler. Execution requires an explicit request
+  deadline and a SHA-256 pin for the reviewed contribution set. An operation
+  can opt into a bounded wait within that deadline. The cache fixtures remain
+  qualification examples outside the published package set.
+- Fix log and error redaction so a shorter registered secret can no longer split
+  a longer one and expose its remainder, and inserted `<redacted>` markers are
+  never rewritten. Redaction now makes one longest-first pass in the JavaScript
+  runtime, Fastly Native and the retained Entities adapter. Conditional KV text
+  now redacts as complete strings or quoted JSON tokens on both targets instead
+  of substrings, so short keys, field names and values no longer mask ordinary
+  words; Secret Store values keep substring redaction.
+
+## 1.0.0-rc.1 — Release Candidate (2026-11-26)
+
+- Add public incoming binary uploads through `s3.putBody` on Node JavaScript,
+  Node Native and Fastly Native. Each upload requires a binding byte cap.
+  A missing acknowledgement after dispatch leaves the write outcome unknown.
+- Repair Fastly Native host handle ownership and add resource-lifetime checks.
+- Add bounded secret-backed HMAC text verification and repair Native guest
+  composition for JWT with HMAC, digest, S3 and independently registered schemas.
+- Close Fastly host-backed asset bodies after reads and preserve Native asset
+  bytes through the public Node launcher, including GET/HEAD handling.
+- Add bounded S3 listing and single-key deletion, and avoid repeated unused
+  project-import admission scans within one compiler resolver.
+- Recheck conditional KV deadlines on rejected provider completions, including
+  overdue timers. Preserve write uncertainty and add contention, cancellation,
+  request/member deadline, and terminal qualification evidence regressions.
+- Fix public handler result declarations for supported Assets, S3 opaque-body,
+  and GRIP responses. Add strict installed-consumer coverage without widening
+  Native source admission or changing response ownership.
+- Align canonical host fetch admission with the JavaScript runtime: reject invalid
+  methods and malformed headers before dispatch, and preserve an explicit empty
+  JSON content type. Add installed-runtime DELETE/OPTIONS HTTP regressions.
+- Preserve exact historical manifest bytes during release-tag validation and
+  direct issue reporters to documentation for their installed release.
+
+## 1.0.0-beta.11 — Beta (2026-11-01)
+
+- Add opt-in per-fetch collected outcomes and transport timing across supported
+  execution paths. Preserve existing deadline lifetimes and opaque-body behavior;
+  new provider phase timeout policies remain deferred.
+- Add the versioned package host-extension contract with bounded Fastly Native
+  terminal handoff. Qualify GRIP WebSocket passthrough and Fanout plus an
+  independently named package through the same admission and lifecycle path.
+- Add schema-bound event result payloads and successful sequential Native event
+  instance reuse, preserving disposal after failure, cancellation or traps.
+- Expose installed JSON/HTML report comparison and improve source/freshness
+  diagnostics, package attribution, MCP guidance and cold-start instructions.
+- Fix outbound tuple headers and method declarations, forwarding composition,
+  late cancellation and disposal rejection handling. Retain bounded fetch
+  measurements without claiming a general CPU overhead or allocation guarantee.
+
 ## 1.0.0-beta.10 — Beta (2026-10-21)
 
 - Add bounded dynamic effect collections and `ctx.call` for shared authored

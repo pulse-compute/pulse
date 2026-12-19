@@ -140,7 +140,7 @@ function createFetchOperation(effectExecution, fetchEffect, fetchRequest, option
   const collect = fetchRequest.init.errors === 'collect';
   const envelope = (value, projection, failed = false) => Object.freeze({
     ...(failed ? outcome.rejected(value) : outcome.fulfilled(value)),
-    ...(timing ? { elapsedMs: timing.elapsed(projection, failed) } : {})
+    ...(timing ? { elapsedMs: timing.elapsed(projection, failed, projection === 'jsonWithStatus' && !failed ? value.status : undefined) } : {})
   });
   const wrap = (effect, projection = 'response') => collect || timing
     ? effectExecution.project(effect, 'fetch.outcome', value => envelope(value, projection), collect ? error => {
@@ -157,6 +157,26 @@ function createFetchOperation(effectExecution, fetchEffect, fetchRequest, option
         'text',
         (response) => projectFetchResponse(response, 'text', undefined, projectionOptions)
       ), 'text')
+    },
+    jsonWithStatus: {
+      enumerable: false,
+      value: (...args) => {
+        let id;
+        try {
+          if (args.length !== 1) {
+            throw new PulseRuntimeContractError('PULSE_SCHEMA_REQUIRED', 'jsonWithStatus requires exactly one registered schema ID.');
+          }
+          id = requireExplicitSchemaId(args[0], projectionOptions, 'fetch-response');
+        } catch (error) {
+          // The fetch root and earlier inline group members are already queued.
+          effectExecution.invalidateAdmission(error);
+          throw error;
+        }
+        return wrap(effectExecution.project(response, 'jsonWithStatus', async (result) => {
+          const value = result.ok ? await projectFetchResponse(result, 'json', id, projectionOptions) : null;
+          return Object.freeze({ status: result.status, value });
+        }), 'jsonWithStatus');
+      }
     },
     json: {
       enumerable: false,
