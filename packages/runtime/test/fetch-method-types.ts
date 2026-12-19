@@ -76,3 +76,17 @@ ctx.fetch(url, { timing: 'true' })
 // @ts-expect-error timing alone still wraps success
 const timedPlain: Promise<string> = ctx.fetch(url, { timing: true }).text()
 void [timed, timedCollected, untimed, timedPlain]
+
+type ItemStatus = { readonly status: number; readonly value: { enabled: boolean } | null }
+const statusResult: Promise<ItemStatus> = ctx.fetch(url).jsonWithStatus<{ enabled: boolean }>('example.ItemUpdate')
+const timedStatus: Promise<import('@pulse-compute/runtime').PulseTimedFetchOutcome<ItemStatus>> =
+  ctx.fetch(url, { errors: 'collect', timing: true }).jsonWithStatus<{ enabled: boolean }>('example.ItemUpdate')
+void statusResult
+void timedStatus
+// @ts-expect-error status projection requires a registered schema ID even in non-strict projects
+ctx.fetch(url).jsonWithStatus()
+// @ts-expect-error explicit undefined is not a schema ID
+ctx.fetch(url).jsonWithStatus(undefined)
+// @ts-expect-error successful HTTP status does not narrow the declared nullable result
+const unsafeStatus: Promise<{ status: number; value: number }> = ctx.fetch(url).jsonWithStatus<number>('example.Count')
+void unsafeStatus

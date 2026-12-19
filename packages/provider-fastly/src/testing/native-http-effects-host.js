@@ -265,6 +265,10 @@ function executeFastlyNativeHttpEffects(input, options = {}) {
       }
     },
     fastly_http_resp: {
+      close(handle) {
+        trace.push({ module: 'fastly_http_resp', name: 'close', handle: Number(handle) });
+        return responses.delete(Number(handle)) ? FASTLY_STATUS_OK : FASTLY_STATUS_BADF;
+      },
       new(handleOut) {
         const handle = alloc('response');
         responses.set(handle, { status: 200, headers: [], origin: false });
@@ -321,6 +325,10 @@ function executeFastlyNativeHttpEffects(input, options = {}) {
       }
     },
     fastly_http_body: {
+      close(handle) {
+        trace.push({ module: 'fastly_http_body', name: 'close', handle: Number(handle) });
+        return bodies.delete(Number(handle)) ? FASTLY_STATUS_OK : FASTLY_STATUS_BADF;
+      },
       new(handleOut) {
         const handle = alloc('body');
         bodies.set(handle, { bytes: Buffer.alloc(0), readOffset: 0, writes: [] });

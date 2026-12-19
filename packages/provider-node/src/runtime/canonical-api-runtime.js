@@ -290,7 +290,6 @@ async function executeLiveFetch(normalized, fetchImplementation, options = {}) {
           if (options.cancelResponseBody) options.cancelResponseBody(response.body);
           else void response.body.cancel().catch(() => {});
         }
-        options.fetchTiming?.body(true);
         return { status: response.status, kind: 'text', headers, body: '' };
       }
       const body = normalized.init.method === 'HEAD' || !responseStatusAllowsBody(response.status)
@@ -547,7 +546,9 @@ function createNodeProviderAdapter(baseOptions = {}) {
     }
     if (delayMs > 0) await delay(delayMs);
     executionOptions.fetchTiming?.headers();
-    executionOptions.fetchTiming?.body();
+    if (normalized.projection !== 'jsonWithStatus' || (fixture.status >= 200 && fixture.status < 300)) {
+      executionOptions.fetchTiming?.body();
+    }
     const provider = routeHandlerEffects.createNodeRouteHandlerEffectProvider({ plan: minimalEffectPlan(executionOptions.metadata), backends: providerData.backends });
     const handle = provider.executeFetch(effectToProviderEffect(normalized), { route: provider.plan.routes[0] });
     let snapshot = handle;

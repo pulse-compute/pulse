@@ -1427,6 +1427,16 @@ acquisition completion independently. Timing must never force an opaque body
 read or buffering. The two endpoints describe different transport boundaries,
 so an opaque response's elapsed value is not a full-body latency measurement.
 
+The `jsonWithStatus<T>(schemaId)` fetch projection requires exactly one
+registered schema ID regardless of strict mode. Link the literal at compile
+time and fence invalid inline JavaScript calls before dispatch. Each member
+dispatches once and settles before wrapping. For 2xx, validate one bounded
+JSON snapshot with the selected codec, including the existing media type and
+size rules. Empty and malformed bodies remain fatal. For every other HTTP
+status release the unread body and return the numeric status with a null
+value. Stop transport timing at headers on that path. Collection and timing
+wrap the projection without changing failure classification or retry policy.
+
 Outcome settlement and the timing endpoint are distinct. A selected JSON result
 still requires parsing/validation before it can be fulfilled, even though its
 transport clock has already stopped. A transform failure does not become a

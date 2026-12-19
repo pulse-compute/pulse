@@ -2047,6 +2047,13 @@ function assertCanonicalNativePlan(plan) {
           || effect.result?.valueKind !== 'fetch-outcome-' + (effect.decoder || 'response'))
           || !timed && (timingSelector || hiddenErrors(init, new Set(), 'timing'))) fail('fetch timing selector must match literal admission and result shape', { effectId: effect.id });
         const projectsStatus = effect.decoder === 'jsonWithStatus' || effect.result?.decoder?.kind === 'jsonWithStatus';
+        if (projectsStatus) {
+          const args = effect.result?.decoder?.arguments;
+          if (args?.length !== 1 || args[0]?.kind !== 'literal' || typeof args[0].value !== 'string'
+            || !plan.schemas?.registry?.schemas?.some(schema => schema.id === args[0].value)) {
+            fail('jsonWithStatus requires one registered schema ID', { effectId: effect.id });
+          }
+        }
         if ((selected || timed || projectsStatus) && (effect.result?.decoder?.kind || null) !== (effect.decoder || null)) fail('fetch outcome projection differs from settlement', { effectId: effect.id });
       }
     }

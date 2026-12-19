@@ -1532,7 +1532,7 @@ function createCanonicalHostRuntime(options = {}) {
         }
         if (normalized.kind === 'fetch' && (normalized.init.errors === 'collect' || fetchTiming)) {
           if (normalized.projection !== 'response' && normalized.projection !== 'jsonWithStatus') value = value[normalized.projection](...normalized.projectionArgs);
-          value = Object.freeze({ ...portableKv.fetchOutcomes.fulfilled(value), ...(fetchTiming ? { elapsedMs: fetchTiming.elapsed(normalized.projection) } : {}) });
+          value = Object.freeze({ ...portableKv.fetchOutcomes.fulfilled(value), ...(fetchTiming ? { elapsedMs: fetchTiming.elapsed(normalized.projection, false, normalized.projection === 'jsonWithStatus' ? value.status : undefined) } : {}) });
         }
         resolutionOrder.push(effect.id);
         recordTrace({ ...effectTraceResolved(adapter.id, executionId, normalized, value), invocationId: ticket.invocationId });

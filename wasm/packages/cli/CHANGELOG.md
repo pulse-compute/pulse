@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add `ctx.fetch(url).jsonWithStatus<T>('app.User')` for a single request
+  with a required registered schema. Successful HTTP responses carry the
+  validated value. Other statuses carry null without reading the body.
+  Structural mocks of `PulseFetchOperation` need the new method.
+
 - Add experimental Fastly Native support for trusted host extensions that
   return a result to the handler. Execution requires an explicit request
   deadline and a SHA-256 pin for the reviewed contribution set. An operation
