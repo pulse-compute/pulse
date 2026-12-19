@@ -3180,6 +3180,14 @@ delivery. Only the driver can send the protected timeout response.
 Select can occupy the invocation throughout the wait. Synchronous start,
 acquisition and cleanup may block independently and consume the reserve.
 
+Fastly Native builds with a request deadline may independently select
+[`timeoutDiagnostics`](../packages/provider-fastly.md#native-request-timeout-diagnostics).
+Omission and `false` add no probe reads, samples or timeout logging. Enabling
+the option permits one best-effort record of at most 1,024 UTF-8 bytes on hard
+expiry. A soft operation timeout alone does not trigger the record. Observation
+cannot renew the wait, change delivery or establish remote acceptance. Rebuild
+an artifact that lacks this selection or was compiled for a different setting.
+
 The provider owns readiness selection and the request clock. The trusted
 package keeps the pending handle private and owns acquisition and release.
 The application still receives only a tagged result. A report can verify

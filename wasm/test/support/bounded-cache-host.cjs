@@ -8,6 +8,7 @@ const ms = 1000000n;
 module.exports = function check(native, options, status, text, expected) {
   const { path = '/page', leader, prior = 0, dispatch = 0, value = 'Featured' } = options;
   const events = [];
+  let clockReads = 0;
   let pending = false, acquired = false, body, owner = false, writer = false, published;
   let writes = 0;
   let state = leader ? 'waiting' : 'owner', now = 0n, trace, stalled = false;
@@ -20,8 +21,9 @@ module.exports = function check(native, options, status, text, expected) {
     return options.fail?.includes(name) ? 1 : 0;
   };
   const run = () => execute(native, {
-    request: { path, headers: { 'x-case': 'r1' } },
+    request: { path, headers: { 'x-case': 'r1', ...options.headers } },
     monotonicClock() {
+      clockReads++;
       if (options.clockError && events.at(-1) === options.clockError) return { status: 1 };
       return { nanoseconds: now };
     },
@@ -160,6 +162,7 @@ module.exports = function check(native, options, status, text, expected) {
     assert(!pending && !acquired && !owner && body === undefined, events.join(' '));
   } else {
     const result = run();
+    options.observe?.(result, clockReads);
     const x = result.instance.exports;
     assert.deepEqual([result.response.status, result.response.body], [status, text]);
     assert(!pending && !acquired && !owner && body === undefined);
