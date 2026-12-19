@@ -80,7 +80,13 @@ const FASTLY_NATIVE_HTTP_EFFECTS_REQUIRED_IMPORTS = Object.freeze([
   Object.freeze(['fastly_http_body', 'write'])
 ]);
 
+const STATUS_CLOSE_IMPORTS = Object.freeze([
+  Object.freeze(['fastly_http_resp', 'close']),
+  Object.freeze(['fastly_http_body', 'close'])
+]);
+
 const FASTLY_NATIVE_HTTP_EFFECTS_ALLOWED_IMPORTS = new Set([
+  ...STATUS_CLOSE_IMPORTS.map(([moduleName, name]) => `${moduleName}:${name}`),
   'fastly_http_req:register_dynamic_backend',
   ...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS.map(([moduleName, name]) => `${moduleName}:${name}`)
 ]);
@@ -345,7 +351,9 @@ function effectResultSource(plan, bindings) {
 function fastlyRuntimeSource(plan, bindings) {
   const effectCount = (plan.effects || []).length;
   return String.raw`
-@external("fastly_abi", "init") declare function fastly_abi_init(version: i64): i32
+@external("fastly_abi", "init") declare function fastly_abi_init(version: i64): i32${plan.effects.some(effect => effect.decoder === 'jsonWithStatus') ? `
+@external("fastly_http_resp", "close") declare function __pulse_fetch_close_response(handle: i32): i32
+@external("fastly_http_body", "close") declare function __pulse_fetch_close_body(handle: i32): i32` : ''}
 @external("fastly_http_req", "body_downstream_get") declare function fastly_http_req_body_downstream_get(requestOut: usize, bodyOut: usize): i32
 @external("fastly_http_req", "method_get") declare function fastly_http_req_method_get(handle: i32, buffer: usize, bufferLength: i32, writtenOut: usize): i32
 @external("fastly_http_req", "uri_get") declare function fastly_http_req_uri_get(handle: i32, buffer: usize, bufferLength: i32, writtenOut: usize): i32
@@ -788,9 +796,11 @@ function generateFastlyNativeHttpEffectsAssemblyScript(plan, options = {}) {
     groupedContinuationCount: (plan.continuations || []).filter((entry) => (entry.effectIds || []).length > 1).length,
     backends: bindings,
     ...(dynamicBackends.active(bindings) ? { dynamicBackends: dynamicBackends.describe((options.bindings || options).backends) } : {}),
-    allowedImports: dynamicBackends.active(bindings)
-      ? Object.freeze([...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS, Object.freeze(['fastly_http_req', 'register_dynamic_backend'])])
-      : FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS,
+    allowedImports: Object.freeze([
+      ...FASTLY_NATIVE_HTTP_EFFECTS_IMPORTS,
+      ...(plan.effects.some(effect => effect.decoder === 'jsonWithStatus') ? STATUS_CLOSE_IMPORTS : []),
+      ...(dynamicBackends.active(bindings) ? [Object.freeze(['fastly_http_req', 'register_dynamic_backend'])] : [])
+    ]),
     requiredExports: Object.freeze([
       '_start',
       'pulse_fastly_last_error',

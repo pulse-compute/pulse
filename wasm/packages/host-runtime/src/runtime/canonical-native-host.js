@@ -1443,7 +1443,7 @@ async function executeCanonicalNativeInvocation(compiled, options = {}, invocati
           // redactions using these execution limits. Reuse only that internal
           // result; raw controller callers still use prepareEffectResult.
           let result = conditional ? rawResult : controller.prepareEffectResult(entry.index, rawResult);
-          if (entry.effect.fetchErrors === 'collect' || fetchTiming) result = Object.freeze({ ...portableKv.fetchOutcomes.fulfilled(result), ...(fetchTiming ? { elapsedMs: fetchTiming.elapsed(normalized.projection) } : {}) });
+          if (entry.effect.fetchErrors === 'collect' || fetchTiming) result = Object.freeze({ ...portableKv.fetchOutcomes.fulfilled(result), ...(fetchTiming ? { elapsedMs: fetchTiming.elapsed(normalized.projection, false, normalized.projection === 'jsonWithStatus' ? result.status : undefined) } : {}) });
           controller.trace.push(Object.freeze(redactValue({ type: 'native-effect-resolved', executionId, invocationId: entry.ticket.invocationId, provider: adapter.id, effectId: normalized.id, kind: normalized.kind, result: privateEffect || entry.effect.kind === 'secret.get' ? '<redacted>' : result && typeof result.toJSON === 'function' ? result.toJSON() : result }, controller.sensitiveValues)));
           resolutionOrder.push(entry.effect.id);
           return { entry, result };

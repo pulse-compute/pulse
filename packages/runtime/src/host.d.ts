@@ -533,6 +533,6 @@ export interface PulseFetchTiming {
   headers(): void;
   body(complete?: boolean): void;
   fail(): void;
-  elapsed(projection?: string, rejected?: boolean): number | null;
+  elapsed(projection?: string, rejected?: boolean, status?: number): number | null;
 }
 export declare function createFetchTiming(clock?: { now(): number }): PulseFetchTiming;

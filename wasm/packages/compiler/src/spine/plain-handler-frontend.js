@@ -203,6 +203,11 @@ function analyzeHandler(sourceFile, handler, ctxName, diagnostics, schemaBundleI
       return;
     }
     if (method !== 'json' && method !== 'jsonWithStatus') return;
+    if (method === 'jsonWithStatus' && call.arguments.length !== 1) {
+      reject(call, call.arguments.length ? 'PULSE_CANONICAL_DECODER_ARGUMENTS_UNSUPPORTED' : 'PULSE_SCHEMA_REQUIRED',
+        'jsonWithStatus() requires exactly one registered schema ID.', { usage, method, arguments: call.arguments.length });
+      return;
+    }
     if (call.arguments.length > 1) {
       reject(call, 'PULSE_CANONICAL_DECODER_ARGUMENTS_UNSUPPORTED', 'json() accepts zero arguments for generic JSON or one declared schema ID.', { usage, method, arguments: call.arguments.length });
       return;
