@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { checkOneShot, checkSchedule } = require('./assert-crypto-one-shot.cjs');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 process.chdir(repoRoot);
@@ -213,7 +214,9 @@ assert.deepEqual(cryptoEvidence.comparison, {
 assert.equal(first.source.includes(sourceContract.source.trimEnd()), true);
 assert.equal(first.inspection.imports.some((entry) => /wasi|js[_-]?compute/i.test(`${entry.module}:${entry.name}`)), false);
 
+checkSchedule(sourceContract.source);
 for (const compiled of [first, optimized]) {
+  checkOneShot(controllerFor(compiled).exports);
   const exports = new Set(compiled.inspection.exports.map((entry) => entry.name));
   assert.equal(exports.has('pulse_crypto_hs256_verify'), true);
   assert.equal(exports.has('pulse_crypto_sha256_digest'), true);

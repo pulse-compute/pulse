@@ -417,13 +417,82 @@ export function pulse_crypto_mac_verify_v2(): i32 {
   return valid ? __PULSE_CRYPTO_VALID : __PULSE_CRYPTO_INVALID_AUTHENTICATOR
 }
 
+// FIPS 180-4, sections 5.1.1 and 6.2. A complete input needs neither the
+// incremental frame nor a persistent block. Keep the chaining words in
+// locals and reuse the first 16 schedule words for the final padded block(s).
+function __pulse_crypto_sha256_one_shot(input: usize, length: i32, output: usize, schedule: usize): void {
+  let h0: u32 = 0x6a09e667, h1: u32 = 0xbb67ae85, h2: u32 = 0x3c6ef372, h3: u32 = 0xa54ff53a
+  let h4: u32 = 0x510e527f, h5: u32 = 0x9b05688c, h6: u32 = 0x1f83d9ab, h7: u32 = 0x5be0cd19
+  const constants = changetype<usize>(__PULSE_CRYPTO_SHA256_K)
+  // The caller bounds length at 2 MiB. Reserve a marker and an 8-byte length.
+  const padded = (length + 9 + 63) & ~63
+  for (let offset = 0; offset < padded; offset += 64) {
+    const remaining = length - offset
+    let block = input + <usize>offset
+    if (remaining < 64) {
+      block = schedule
+      memory.fill(block, 0, 64)
+      if (remaining > 0) memory.copy(block, input + <usize>offset, <usize>remaining)
+      // A negative remainder denotes the second padding block.
+      if (remaining >= 0) store<u8>(block + <usize>remaining, 0x80)
+      if (offset + 64 == padded) store<u64>(block + 56, bswap<u64>(<u64>length << 3))
+    }
+    // Byte offsets, including for unaligned caller input.
+    for (let i: usize = 0; i < 64; i += 4) {
+      store<u32>(schedule + i, bswap<u32>(load<u32>(block + i)))
+    }
+    for (let i: usize = 64; i < 256; i += 4) {
+      const word = schedule + i
+      const before15 = load<u32>(word - 15 * 4)
+      const before2 = load<u32>(word - 2 * 4)
+      const sigma0 = rotr<u32>(before15, 7) ^ rotr<u32>(before15, 18) ^ (before15 >>> 3)
+      const sigma1 = rotr<u32>(before2, 17) ^ rotr<u32>(before2, 19) ^ (before2 >>> 10)
+      store<u32>(word, load<u32>(word - 16 * 4) + sigma0 + load<u32>(word - 7 * 4) + sigma1)
+    }
+
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7
+    for (let i: usize = 0; i < 256; i += 4) {
+      const sum1 = rotr<u32>(e, 6) ^ rotr<u32>(e, 11) ^ rotr<u32>(e, 25)
+      const choose = (e & f) ^ ((~e) & g)
+      const temporary1 = h + sum1 + choose + load<u32>(constants + i) + load<u32>(schedule + i)
+      const sum0 = rotr<u32>(a, 2) ^ rotr<u32>(a, 13) ^ rotr<u32>(a, 22)
+      const majority = (a & b) ^ (a & c) ^ (b & c)
+      h = g
+      g = f
+      f = e
+      e = d + temporary1
+      d = c
+      c = b
+      b = a
+      a = temporary1 + sum0 + majority
+    }
+    h0 += a
+    h1 += b
+    h2 += c
+    h3 += d
+    h4 += e
+    h5 += f
+    h6 += g
+    h7 += h
+  }
+  memory.fill(schedule, 0, 256)
+  // All source bytes have been consumed, including for overlapping output.
+  store<u32>(output, bswap<u32>(h0))
+  store<u32>(output + 4, bswap<u32>(h1))
+  store<u32>(output + 8, bswap<u32>(h2))
+  store<u32>(output + 12, bswap<u32>(h3))
+  store<u32>(output + 16, bswap<u32>(h4))
+  store<u32>(output + 20, bswap<u32>(h5))
+  store<u32>(output + 24, bswap<u32>(h6))
+  store<u32>(output + 28, bswap<u32>(h7))
+}
+
 export function pulse_crypto_sha256_bytes_v1(dataPointer: i32, dataLength: i32, outputPointer: i32, outputLength: i32): i32 {
   if (dataLength < 0 || dataLength > 2097152 || outputLength != 32
     || !__pulse_crypto_memory_range_valid(dataPointer, dataLength)
     || !__pulse_crypto_memory_range_valid(outputPointer, outputLength)) return __PULSE_CRYPTO_INVALID_INPUT
-  const digest = __pulse_crypto_sha256_memory(<usize><u32>dataPointer, dataLength)
-  for (let i: i32 = 0; i < 32; i++) store<u8>(<usize><u32>outputPointer + <usize>i, unchecked(digest[i]))
-  __pulse_crypto_wipe(digest)
+  const schedule = new StaticArray<u32>(64)
+  __pulse_crypto_sha256_one_shot(<usize>dataPointer, dataLength, <usize>outputPointer, changetype<usize>(schedule))
   return __PULSE_CRYPTO_VALID
 }
 
