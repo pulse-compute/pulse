@@ -97,6 +97,7 @@ async function main() {
   const fx = createFixture(bounded);
   try {
     await require('./assert-fastly-returning-bounded-faults.cjs')(fx, compile);
+    require('./assert-fastly-returning-placement.cjs')(fx, compile);
     const hit = 'start select acquire state length body read read read read readerClose close';
     const owner = 'start select acquire state ';
     const publish = owner + 'insert write publish close';
