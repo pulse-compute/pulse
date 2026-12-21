@@ -1,5 +1,5 @@
 'use strict';
-// PULSE-00: characterize the provider boundary using authored Pulse projects.
+// Exercise private route ownership through the ordinary application dispatcher.
 // Keep the same public lookup/fill handler, request path and fixture grant.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -99,10 +99,25 @@ module.exports = function returningPlacement(fx, compile) {
     'start select acquire state length body read read read read readerClose close');
   check(native, {path: requestPath}, 200, 'Featured', 'start select acquire state insert write publish close');
 
-  // Mount, middleware and error entries each block placement independently.
-  // The composed case models admission before a separate mounted reader.
+  // Keep a placement failure separate from a missing grant or host binding.
+  function invalid(plan, options, change, placementReason) {
+    const broken = structuredClone(plan);
+    change(broken);
+    assert.throws(() => adapter.select(broken, options), err => {
+      assert.equal(err.code, 'PULSE_HOST_EXTENSION_PLACEMENT');
+      assert.equal(err.detail.placementReason, placementReason);
+      assert.equal(err.detail.sourceBasis, 'authored-entry');
+      assert.equal(err.detail.loc.file, 'leaf.ts');
+      return true;
+    });
+  }
+  const hit = 'start select acquire state length body read read read read readerClose close';
+  const fill = 'start select acquire state insert write publish close';
   for (const [source, imports, kinds, eligibility] of [
     [mount, ['child'], ['mount', 'route']],
+    [`app.use(async (ctx,next) => { ctx.state.set('family','read'); return next(); });
+      app.mount('${prefix}', child, {state:'family', equals:'read'});`, ['child'], ['use', 'mount', 'route'],
+      {state:'family', equals:'read'}],
     [`app.mount('${prefix}', child, {state:'family', equals:'read'});`, ['child'], ['mount', 'route'],
       {state:'family', equals:'read'}],
     [`app.use(${guard}); ${direct}`, ['leaf'], ['use', 'route']],
@@ -120,17 +135,40 @@ module.exports = function returningPlacement(fx, compile) {
       assert.equal(entry.childStartIndex, route.index);
       assert.equal(entry.parentContinueIndex, route.nextIndex);
       assert.deepEqual(entry.eligibility, eligibility);
+      invalid(plan, options, p => p.routing.entries[0].parentContinueIndex++, 'mount-range');
+      invalid(plan, options, p => p.routing.entries[0].childRouter = 'other', 'router-layout');
+      invalid(plan, options, p => p.routing.entries[0].eligibility = { state: 'x' }, 'mount-selector');
     }
-    // Supply the same reviewed fixture contribution set so a missing grant
-    // or backend cannot be mistaken for the expected placement diagnostic.
-    const generate = () => platform.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan,
-      {...options, bindings: {backends, returningSha256}});
-    assert.throws(generate, err => {
-      assert.equal(err.code, 'PULSE_HOST_EXTENSION_PLACEMENT');
-      assert.equal(err.detail.sourceBasis, 'authored-entry');
-      assert.deepEqual(err.detail.loc, route.nativeBody.source);
-      return true;
-    });
+    if (source === composed) {
+      invalid(plan, options, p => p.stages[0].registrations[0].nextIndex++, 'stage-registration');
+      invalid(plan, options, p => p.routing.entries[4].kind = 'lifecycle', 'router-entry');
+      invalid(plan, options, p => p.handlers.push(p.handlers[0]), 'route-owner');
+      invalid(plan, options, p => p.handlers[0].handlerId = 'foreign', 'route-owner');
+      invalid(plan, options, p => p.effects[1].routerEntryIndex = 1, 'route-owner');
+      invalid(plan, options, p => p.continuations[1].applicationEntryIndex = 1, 'route-resume');
+      invalid(plan, options, p => p.continuations[1].stateIndex = p.continuations[2].stateIndex, 'route-resume');
+      invalid(plan, options, p => p.states[2].effectIds = p.states[3].effectIds, 'route-resume');
+      invalid(plan, options, p => {
+        p.locals.find(l => l.id === p.effects[1].result.localId).scopeId = p.stages[0].id;
+      }, 'result-binding');
+      assert.throws(() => platform.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan,
+        {...options, bindings: {backends}}), {code:'PULSE_HOST_EXTENSION_BINDING'});
+    }
+    const built = compile({plan, options});
+    assert.equal(built.manifest.hostExtensions.contributions.length, 2);
+    if (kinds.includes('use') && !eligibility) {
+      const admission = fixture => ({path: requestPath, fixtures: {[policyUrl]: fixture}, expectedRequests: 1});
+      check(built, admission({body: 'no'}), 403, 'Denied', '');
+      check(built, admission({body: 'yes'}), 200, 'Featured', fill);
+      check(built, {...admission({body: 'yes'}), leader: 'fill'}, 200, 'Featured', hit);
+      check(built, admission({body: 'no'}), 403, 'Denied', '');
+      if (source === composed) check(built, admission({transportStatus: 1}), 503, 'Failed', '');
+    } else if (eligibility && kinds[0] === 'mount') {
+      check(built, {path: requestPath}, 404, 'Not Found', '');
+    } else {
+      check(built, {path: requestPath, leader: 'fill'}, 200, 'Featured', hit);
+      check(built, {path: requestPath}, 200, 'Featured', fill);
+    }
   }
 
   // Control: the identical admission and dispatch topology runs without cache.
@@ -145,5 +183,5 @@ module.exports = function returningPlacement(fx, compile) {
     assert.equal(result.outboundRequests.length, 1);
     assert.deepEqual([result.response.status, result.response.body], [status, body]);
   }
-  console.log('ok - PULSE-00 returning route ownership, placement exclusions and cache-free admission control');
+  console.log('ok - returning route ownership, composed admission and cache-free control');
 };
