@@ -2226,7 +2226,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
     ...(selectedExtensions.length && !returningSource ? [hostExtensions.source(selectedExtensions)] : []),
     ((plan.effects || []).some(effect => ['fetch', 'grip.publish', 'grip.broadcast'].includes(effect.kind)) || bindings.s3.length > 0)
       ? fs.readFileSync(path.join(__dirname, 'native-send-error-detail.as.ts'), 'utf8') : '',
-    require('./s3-native.js').s3NativeSource(plan, bindings),
+    require('./s3-native.js').s3NativeSource(plan, bindings, selectedExtensions.some(site => site.artifact.data.definition?.wait)),
     plan.effects.some(e => e.kind === 'assets.lookup') ? require('@pulse-compute/wasm-contracts/assets/contracts').embeddedNativeSource() + fs.readFileSync(path.join(__dirname, 'embedded-assets.as.ts'), 'utf8') : '',
     require('./time-native.js').timeNativeSource(plan),
     require('./digest-native.js').digestNativeSource(plan),

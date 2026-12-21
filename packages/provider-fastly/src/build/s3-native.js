@@ -12,7 +12,7 @@ const S3_IMPORTS = Object.freeze([
   'fastly_http_body:new', 'fastly_http_body:read', 'fastly_http_body:write', 'fastly_secret_store:open', 'fastly_secret_store:get', 'fastly_secret_store:plaintext',
   'wasi_snapshot_preview1:clock_time_get'
 ]);
-function s3NativeSource(plan, bindings) {
+function s3NativeSource(plan, bindings, boundedWait = false) {
   if (!bindings.s3.length) return '';
   const contribution = pulseS3AssemblyScriptSource();
   for (const name of contribution.cryptoRequirements) {
@@ -36,6 +36,9 @@ function s3NativeSource(plan, bindings) {
     'function __s3_upload_start(index: i32, req: i32, writer: i32, backend: Uint8Array, length: i32): void { unreachable(); }',
     'function __s3_upload_release_input(): void { unreachable(); }'
   ].join('\n');
-  return [contribution.source, uploadSource, fs.readFileSync(path.join(__dirname, 's3-native.as.ts'), 'utf8'), fs.readFileSync(path.join(__dirname, 's3-body.as.ts'), 'utf8'), lines.join('\n')].join('\n');
+  const driver = fs.readFileSync(path.join(__dirname, 's3-native.as.ts'), 'utf8');
+  const guarded = bindings.s3.filter(binding => binding.readBudget);
+  const source = guarded.length ? require('./s3-read-budget.js')(driver, guarded, bindings.maxDurationMs, boundedWait) : driver;
+  return [contribution.source, uploadSource, source, fs.readFileSync(path.join(__dirname, 's3-body.as.ts'), 'utf8'), lines.join('\n')].join('\n');
 }
 module.exports = { UPLOAD_IMPORTS, S3_IMPORTS, s3NativeSource };

@@ -70,15 +70,55 @@ for (const provider of ['node', 'fastly']) {
   for (const [key, [type, description, options]] of Object.entries(s3Fields)) add('s3', `<profile>.${provider}.bindings.s3.<name>.${key}`, type, description, { required: true, security: 'Credentials resolve from named secrets at execution; request data cannot override binding authority.', ...options });
 }
 add('s3', '<profile>.fastly.bindings.s3.<name>.backend', 'string', 'Named static Fastly backend for this S3 endpoint; dynamic backends are not permitted.', { required: true });
+add('s3', '<profile>.fastly.bindings.s3.<name>.readBudget', 'object', 'Experimental dedicated getText binding for a bounded returning plan. Requires explicit timeoutMs and maxDurationMs. One signed attempt across all opted-in bindings per request. All four allocations are required and their sum plus timeoutMs must fit strictly inside maxDurationMs.', { scope: 'Fastly Native S3' });
+for (const [name, purpose] of Object.entries({
+  verifyMs: 'checking the returned bytes',
+  finalMs: 'final authorization and revision checks',
+  sendMs: 'constructing and sending the response',
+  settleMs: 'settling a held returning right'
+})) add('s3', `<profile>.fastly.bindings.s3.<name>.readBudget.${name}`, 'integer', `Reserve for ${purpose}, in milliseconds.`, { allowed: '1–30,000', scope: 'Required within readBudget' });
 for (const [key, description] of Object.entries({ package: 'Package identity.', contractId: 'Package operation contract identity.', artifact: 'Opaque deployed artifact identifier; not an automatic filesystem path.', operations: 'Nonempty, unique allowlist of 1–16 operation names.', secret: 'Name of the authentication secret, not the secret value.', keyId: 'Authentication key identity.', keyVersion: 'Authentication key version.', trustDomain: 'Expected trust domain.', origin: 'Fixed HTTPS origin without a path, query, or fragment.' })) {
   add('packages', `<profile>.node.bindings.packages.<name>.${key}`, key === 'operations' ? 'readonly string[]' : 'string', description, { required: true, security: 'These values bind the remote package authority; handlers cannot substitute an endpoint or credential.' });
 }
 const sections = CONFIG_SECTIONS.map(section => ({ ...section,
   description: section.id === 'fastly' ? 'Options nested under `<profile>.fastly`; bindings and build metadata have separate objects.' : section.id === 'crypto' ? 'Declare algorithms globally or replace the complete declaration for one profile.' : section.description
 }));
+const s3Description = [
+  'Each logical S3 binding has this shape. Fastly additionally requires a static backend.',
+  '',
+  '### Guarded S3 text reads after a bounded wait',
+  '',
+  'A Fastly Native plan with a bounded returning operation and an explicit',
+  '`maxDurationMs` can opt a dedicated S3 `getText` binding into one signed',
+  'origin read. Configure `readBudget` on that binding with positive integer',
+  '`verifyMs`, `finalMs`, `sendMs` and `settleMs` allocations. Each is at most',
+  '30,000 ms. The binding must explicitly set `timeoutMs`. The sum of all',
+  'five must be strictly below the request limit. Other bindings keep their',
+  'ordinary behavior.',
+  '',
+  'The provider compares the original monotonic request time left with',
+  '`timeoutMs + verifyMs + finalMs + sendMs`, adding `settleMs` only while',
+  'a returning right is held. It requires strictly more time before reading',
+  'credentials and again after signing immediately before dispatch. Signing',
+  'spends the existing S3 timeout. A short budget, failed returning cleanup',
+  'or previously dispatched guarded read prevents dispatch and returns a',
+  'failed S3 read with reason `timeout` while the request is live. All opted-in',
+  'bindings share the one attempt, including a failed send. Waits use whole',
+  'ticks rounded down and late results are suppressed through response cleanup.',
+  'Hard request expiry retains the provider\'s timeout behavior.',
+  '',
+  'These allocations reserve headroom at admission. The original request',
+  'deadline remains in force across later effects. Choose measured costs and',
+  'check the actual completion path before adoption. Use one guarded path',
+  'for the entire required read. The handler still owns capacity admission,',
+  'verification, authority and revision checks, optional omission, and',
+  'one-use settlement. A soft timeout or skip can take that verified read',
+  'path without acquiring any right to fill. Never retry through an unguarded',
+  'binding. A burst can still send one origin request per eligible invocation.'
+].join('\n');
 sections.push(
   { id: 'resources', title: 'Binary resource fields', description: 'Required members when `pulse.binaryResources` is configured; no implicit resource budgets.' },
-  { id: 's3', title: 'S3 binding fields', description: 'Each logical S3 binding has this shape. Fastly additionally requires a static backend.' },
+  { id: 's3', title: 'S3 binding fields', description: s3Description },
   { id: 'packages', title: 'Node package binding fields', description: 'Each named remote package binding requires all fields below. At most 32 bindings may be configured.' },
   { id: 'facade', title: 'Programmatic helper option', description: 'This retained helper spelling is separate from the conventional configuration object.' }
 );

@@ -37,7 +37,8 @@ A conventional project uses `.pulse/config.ts`. Start with the property map, the
 | `<profile>.fastly.bindings` | [`logEndpoint`](#config-profile-fastly-bindings-logendpoint), [`s3`](#config-profile-fastly-bindings-s3), [`configStore`](#config-profile-fastly-bindings-configstore), [`secretStore`](#config-profile-fastly-bindings-secretstore), [`kv`](#config-profile-fastly-bindings-kv), [`backends`](#config-profile-fastly-bindings-backends), [`dynamicBackends`](#config-profile-fastly-bindings-dynamicbackends), [`grip`](#config-profile-fastly-bindings-grip) |
 | `<profile>.fastly.bindings.grip` | [`fanoutBackend`](#config-profile-fastly-bindings-grip-fanoutbackend), [`publishEndpoint`](#config-profile-fastly-bindings-grip-publishendpoint), [`publishUrl`](#config-profile-fastly-bindings-grip-publishurl), [`publishBackend`](#config-profile-fastly-bindings-grip-publishbackend), [`authentication`](#config-profile-fastly-bindings-grip-authentication), [`directHold`](#config-profile-fastly-bindings-grip-directhold) |
 | `<profile>.fastly.bindings.grip.authentication` | [`scheme`](#config-profile-fastly-bindings-grip-authentication-scheme), [`secretRef`](#config-profile-fastly-bindings-grip-authentication-secretref) |
-| `<profile>.fastly.bindings.s3.<name>` | [`endpoint`](#config-profile-fastly-bindings-s3-name-endpoint), [`bucket`](#config-profile-fastly-bindings-s3-name-bucket), [`region`](#config-profile-fastly-bindings-s3-name-region), [`accessKeyIdSecret`](#config-profile-fastly-bindings-s3-name-accesskeyidsecret), [`secretAccessKeySecret`](#config-profile-fastly-bindings-s3-name-secretaccesskeysecret), [`sessionTokenSecret`](#config-profile-fastly-bindings-s3-name-sessiontokensecret), [`maxTextBytes`](#config-profile-fastly-bindings-s3-name-maxtextbytes), [`timeoutMs`](#config-profile-fastly-bindings-s3-name-timeoutms), [`backend`](#config-profile-fastly-bindings-s3-name-backend) |
+| `<profile>.fastly.bindings.s3.<name>` | [`endpoint`](#config-profile-fastly-bindings-s3-name-endpoint), [`bucket`](#config-profile-fastly-bindings-s3-name-bucket), [`region`](#config-profile-fastly-bindings-s3-name-region), [`accessKeyIdSecret`](#config-profile-fastly-bindings-s3-name-accesskeyidsecret), [`secretAccessKeySecret`](#config-profile-fastly-bindings-s3-name-secretaccesskeysecret), [`sessionTokenSecret`](#config-profile-fastly-bindings-s3-name-sessiontokensecret), [`maxTextBytes`](#config-profile-fastly-bindings-s3-name-maxtextbytes), [`timeoutMs`](#config-profile-fastly-bindings-s3-name-timeoutms), [`backend`](#config-profile-fastly-bindings-s3-name-backend), [`readBudget`](#config-profile-fastly-bindings-s3-name-readbudget) |
+| `<profile>.fastly.bindings.s3.<name>.readBudget` | [`verifyMs`](#config-profile-fastly-bindings-s3-name-readbudget-verifyms), [`finalMs`](#config-profile-fastly-bindings-s3-name-readbudget-finalms), [`sendMs`](#config-profile-fastly-bindings-s3-name-readbudget-sendms), [`settleMs`](#config-profile-fastly-bindings-s3-name-readbudget-settlems) |
 | `<profile>.fastly.bodyForwarding` | [`requestMaxBytes`](#config-profile-fastly-bodyforwarding-requestmaxbytes), [`responseMaxBytes`](#config-profile-fastly-bodyforwarding-responsemaxbytes) |
 | `<profile>.fastly.build` | [`maxWasmBytes`](#config-profile-fastly-build-maxwasmbytes), [`name`](#config-profile-fastly-build-name), [`description`](#config-profile-fastly-build-description), [`authors`](#config-profile-fastly-build-authors) |
 | `<profile>.fastly.local` | [`networkFetch`](#config-profile-fastly-local-networkfetch) |
@@ -652,9 +653,9 @@ Opt in to bounded request-timeout logging, probe correlation and conditional-KV 
 
 ### `<profile>.fastly.bindings.s3`
 
-Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).
+Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000). An experimental readBudget on a dedicated getText binding requires explicit timeoutMs, maxDurationMs and a bounded returning operation.
 
-- **Type:** Readonly<Record<string, S3Binding & { backend: string }>>
+- **Type:** Readonly<Record<string, S3Binding & { backend: string, readBudget?: { verifyMs: number, finalMs: number, sendMs: number, settleMs: number } }>>
 - **Required/default:** Optional; default `{}`.
 - **Scope:** Fastly Native S3
 - **Security and safety:** Credentials resolve through the configured Secret Store at execution. Dynamic backend authority and guest endpoint overrides are forbidden.
@@ -996,6 +997,36 @@ Maximum number of logical bindings.
 
 Each logical S3 binding has this shape. Fastly additionally requires a static backend.
 
+### Guarded S3 text reads after a bounded wait
+
+A Fastly Native plan with a bounded returning operation and an explicit
+`maxDurationMs` can opt a dedicated S3 `getText` binding into one signed
+origin read. Configure `readBudget` on that binding with positive integer
+`verifyMs`, `finalMs`, `sendMs` and `settleMs` allocations. Each is at most
+30,000 ms. The binding must explicitly set `timeoutMs`. The sum of all
+five must be strictly below the request limit. Other bindings keep their
+ordinary behavior.
+
+The provider compares the original monotonic request time left with
+`timeoutMs + verifyMs + finalMs + sendMs`, adding `settleMs` only while
+a returning right is held. It requires strictly more time before reading
+credentials and again after signing immediately before dispatch. Signing
+spends the existing S3 timeout. A short budget, failed returning cleanup
+or previously dispatched guarded read prevents dispatch and returns a
+failed S3 read with reason `timeout` while the request is live. All opted-in
+bindings share the one attempt, including a failed send. Waits use whole
+ticks rounded down and late results are suppressed through response cleanup.
+Hard request expiry retains the provider's timeout behavior.
+
+These allocations reserve headroom at admission. The original request
+deadline remains in force across later effects. Choose measured costs and
+check the actual completion path before adoption. Use one guarded path
+for the entire required read. The handler still owns capacity admission,
+verification, authority and revision checks, optional omission, and
+one-use settlement. A soft timeout or skip can take that verified read
+path without acquiring any right to fill. Never retry through an unguarded
+binding. A burst can still send one origin request per eligible invocation.
+
 <a id="config-profile-node-bindings-s3-name-endpoint"></a>
 
 ### `<profile>.node.bindings.s3.<name>.endpoint`
@@ -1168,6 +1199,60 @@ Named static Fastly backend for this S3 endpoint; dynamic backends are not permi
 
 - **Type:** string
 - **Required/default:** Required when the containing object is configured.
+
+<a id="config-profile-fastly-bindings-s3-name-readbudget"></a>
+
+### `<profile>.fastly.bindings.s3.<name>.readBudget`
+
+Experimental dedicated getText binding for a bounded returning plan. Requires explicit timeoutMs and maxDurationMs. One signed attempt across all opted-in bindings per request. All four allocations are required and their sum plus timeoutMs must fit strictly inside maxDurationMs.
+
+- **Type:** object
+- **Required/default:** Optional; default omitted.
+- **Scope:** Fastly Native S3
+
+<a id="config-profile-fastly-bindings-s3-name-readbudget-verifyms"></a>
+
+### `<profile>.fastly.bindings.s3.<name>.readBudget.verifyMs`
+
+Reserve for checking the returned bytes, in milliseconds.
+
+- **Type:** integer
+- **Required/default:** Optional; default omitted.
+- **Allowed values or constraints:** 1–30,000
+- **Scope:** Required within readBudget
+
+<a id="config-profile-fastly-bindings-s3-name-readbudget-finalms"></a>
+
+### `<profile>.fastly.bindings.s3.<name>.readBudget.finalMs`
+
+Reserve for final authorization and revision checks, in milliseconds.
+
+- **Type:** integer
+- **Required/default:** Optional; default omitted.
+- **Allowed values or constraints:** 1–30,000
+- **Scope:** Required within readBudget
+
+<a id="config-profile-fastly-bindings-s3-name-readbudget-sendms"></a>
+
+### `<profile>.fastly.bindings.s3.<name>.readBudget.sendMs`
+
+Reserve for constructing and sending the response, in milliseconds.
+
+- **Type:** integer
+- **Required/default:** Optional; default omitted.
+- **Allowed values or constraints:** 1–30,000
+- **Scope:** Required within readBudget
+
+<a id="config-profile-fastly-bindings-s3-name-readbudget-settlems"></a>
+
+### `<profile>.fastly.bindings.s3.<name>.readBudget.settleMs`
+
+Reserve for settling a held returning right, in milliseconds.
+
+- **Type:** integer
+- **Required/default:** Optional; default omitted.
+- **Allowed values or constraints:** 1–30,000
+- **Scope:** Required within readBudget
 
 ## Node package binding fields
 
