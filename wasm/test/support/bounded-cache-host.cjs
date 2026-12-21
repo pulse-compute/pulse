@@ -21,6 +21,7 @@ module.exports = function check(native, options, status, text, expected) {
     return options.fail?.includes(name) ? 1 : 0;
   };
   const run = () => execute(native, {
+    fixtures: options.fixtures,
     request: { path, headers: { 'x-case': 'r1', ...options.headers } },
     monotonicClock() {
       clockReads++;
@@ -111,7 +112,9 @@ module.exports = function check(native, options, status, text, expected) {
           return event('close');
         }
       };
+      const select = imports.fastly_async_io.select;
       imports.fastly_async_io.select = (handles, count, ticks, out) => {
+        if (!pending && options.fixtures) return select(handles, count, ticks, out);
         assert(pending && !acquired);
         assert.equal(count, 1);
         assert.equal(view().getInt32(handles, true), 910);
@@ -166,7 +169,7 @@ module.exports = function check(native, options, status, text, expected) {
     const x = result.instance.exports;
     assert.deepEqual([result.response.status, result.response.body], [status, text]);
     assert(!pending && !acquired && !owner && body === undefined);
-    assert.equal(result.outboundRequests.length, 0);
+    assert.equal(result.outboundRequests.length, options.expectedRequests ?? 0);
     assert.equal(x.pulse_fastly_returning_cleanup_failed(), Number(!!options.cleanup));
     assert.equal(x.pulse_fastly_request_expired(), Number(status === 504));
     if (options.deliveries !== undefined) assert.equal(x.pulse_fastly_jwt_schema_calls(), options.deliveries);

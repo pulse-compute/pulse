@@ -131,6 +131,16 @@ const app=new Router(); app.get('/health', async ctx=>ctx.text('ordinary')); app
     fs.writeFileSync(path.join(ordinary.dir,'app.ts'),"export default async function handler(ctx){return ctx.text('ordinary');}");
     const after=cliBuild(ordinary.dir,root,false);for(const bytes of [before,after]) assert(!WebAssembly.Module.imports(new WebAssembly.Module(bytes)).some(i=>i.name.includes('redirect_to_')));
   });
+  check('placement diagnostics expose only bounded reasons', () => {
+    const code = 'PULSE_HOST_EXTENSION_PLACEMENT';
+    const project = (placementReason, value = code) =>
+      errorSummary({code: value, detail: {placementReason}}, {}, fanout.dir).detail;
+    assert.equal(project('mount-range').placementReason, 'mount-range');
+    assert.equal(project('route-resume').placementReason, 'route-resume');
+    assert.equal(project('route-owner', 'PULSE_HOST_EXTENSION_BINDING').placementReason, undefined);
+    assert.equal(project('PRIVATE_CANARY').placementReason, undefined);
+    assert.equal(project({source: 'PRIVATE_CANARY'}).placementReason, undefined);
+  });
   check('catalogued errors expose only identities and relative authored location',()=>{
     for(const suffix of ['INVALID','PROTOCOL','OWNER','CONFLICT','TARGET','SOURCE','SIGNATURE','IMPORT','PLACEMENT','BINDING']){
       const code='PULSE_HOST_EXTENSION_'+suffix,d=describeDiagnostic(code);assert.equal(d.exitCode,3);assert.equal(d.scope,'public');assert(d.docs.includes('#pulse-host-extension-'));
