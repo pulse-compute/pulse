@@ -94,6 +94,7 @@ function examples(fx) {
 }
 
 async function main() {
+  require('./assert-fastly-s3-read-budget.cjs')();
   const fx = createFixture(bounded);
   try {
     await require('./assert-fastly-returning-bounded-faults.cjs')(fx, compile);
