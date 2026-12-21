@@ -171,6 +171,71 @@ module.exports = function returningPlacement(fx, compile) {
     }
   }
 
+  // GET registrations that call next() run in the dispatcher. They can
+  // select or deny a request, but cannot own the later cache continuation.
+  fs.writeFileSync(path.join(fx.root, 'selector.ts'), `import {Router} from '@pulse-compute/runtime';
+    const selector = new Router();
+    selector.get('/elsewhere', async (ctx, next) => next());
+    selector.get('/:id', async (ctx, next) => {
+      if (ctx.param('id') === 'blocked') return ctx.text('Blocked', {status:403});
+      ctx.state.set('selected', 'yes');
+      return next();
+    });
+    export default selector;`);
+  const selectedRoute = `app.mount('${prefix}', selector);
+    app.mount('${prefix}', child, {state:'selected', equals:'yes'}); ${error}`;
+  {
+    const {plan, options} = project(fx, selectedRoute, ['selector', 'child']);
+    const entries = plan.routing.entries;
+    assert.deepEqual(entries.map(e => e.kind), ['mount', 'route', 'route', 'mount', 'route', 'error']);
+    const selector = entries[2], owner = entries[4];
+    assert.equal(selector.path, owner.path);
+    assert.equal(selector.method, owner.method);
+    assert.equal(selector.nativeBody, undefined);
+    assert.equal(owner.nativeBody.family, 'terminal-route');
+    assert.deepEqual(plan.handlers.map(h => h.id), [owner.stableId]);
+    const site = plan.effects.find(e => e.kind === 'host.extension');
+    assert.equal(site.routerEntryStableId, owner.stableId);
+    const built = compile({plan, options});
+    check(built, {path: prefix + '/blocked'}, 403, 'Blocked', '');
+    check(built, {path: '/unmatched'}, 404, 'Not Found', '');
+    check(built, {path: requestPath}, 200, 'Featured', fill);
+    check(built, {path: requestPath, leader: 'fill'}, 200, 'Featured', hit);
+    invalid(plan, options, p => { delete p.routing.entries[4].nativeBody; }, 'route-owner');
+    invalid(plan, options, p => { p.routing.entries[2].nativeBody = owner.nativeBody; }, 'route-owner');
+    invalid(plan, options, p => { p.routing.entries[2].stableId = entries[1].stableId; }, 'router-layout');
+    invalid(plan, options, p => { p.entry.body.push({kind:'handler-call', handlerId:selector.stableId}); }, 'route-owner');
+    invalid(plan, options, p => { p.entry.body.push({kind:'effect', effectId:site.id}); }, 'route-owner');
+    invalid(plan, options, p => {
+      p.entry.body.push({kind:'read-loop', body:[{kind:'effect-group', effectIds:[site.id]}]});
+    }, 'route-owner');
+    invalid(plan, options, p => {
+      p.continuations.find(c => c.id === site.continuationId).routerEntryStableId = selector.stableId;
+    }, 'route-resume');
+    invalid(plan, options, p => {
+      p.locals.find(l => l.id === site.result.localId).scopeId = selector.stableId;
+    }, 'result-binding');
+    assert.throws(() => platform.generateFastlyNativePlatformCapabilitiesAssemblyScript(plan,
+      {...options, bindings: {backends}}), {code:'PULSE_HOST_EXTENSION_BINDING'});
+  }
+
+  // Even with a legitimate returning leaf, a lookup authored in the
+  // continuing selector has no private owner and must fail placement.
+  fs.writeFileSync(path.join(fx.root, 'inline.ts'), `import {Router} from '@pulse-compute/runtime';
+    import {lookup} from '${fx.name}';
+    const router = new Router();
+    router.get('/:id', async (ctx, next) => {
+      const result = await lookup(ctx, 'public:v1:en:home:highlight:text:small:r1');
+      if (result.status === 'hit') return ctx.text(result.text);
+      return next();
+    });
+    export default router;`);
+  const inline = project(fx, `app.mount('${prefix}', inline); ${mount}`, ['inline', 'child']);
+  assert.equal(inline.plan.handlers.length, 1);
+  assert.deepEqual(inline.plan.effects.filter(e => e.kind === 'host.extension').map(e => e.routerEntryIndex), [1, 3, 3]);
+  assert.throws(() => adapter.select(inline.plan, inline.options), err =>
+    err.code === 'PULSE_HOST_EXTENSION_PLACEMENT' && err.detail.placementReason === 'route-owner');
+
   // Control: the identical admission and dispatch topology runs without cache.
   fs.writeFileSync(leafFile, "export default async function leaf(ctx) { return ctx.text(ctx.param('id')); }");
   const plain = project(fx, composed, ['admission', 'child']);

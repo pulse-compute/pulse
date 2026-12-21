@@ -8,7 +8,7 @@ function routerOwners(plan, handlers, sites, reject) {
   const { entries, entryRouter } = plan.routing;
   const owners = new Map(handlers.map(h => [h.id, h]));
   const registrations = new Map();
-  const routes = [];
+  const privateRoutes = [];
   const path = [entryRouter], ends = [entries.length];
   if (!entryRouter || owners.size !== handlers.length) reject('route-owner');
   for (const [index, entry] of entries.entries()) {
@@ -34,7 +34,12 @@ function routerOwners(plan, handlers, sites, reject) {
     if (entry.eligibility != null || entry.nextIndex !== index + 1) reject('router-layout');
     if (entry.kind === 'use' || (entry.kind === 'error' && path.length === 1)) continue;
     if (entry.kind !== 'route') reject('router-entry');
-    routes.push(entry.stableId);
+    // A continuing route (for example a selector calling next()) is
+    // lowered inline. It has a registration but neither a private body
+    // nor a handler-call. Never treat a partially wired body as inline.
+    if (!entry.handlerId) reject('route-owner');
+    if (!handler && entry.nativeBody === undefined) continue;
+    privateRoutes.push(entry.stableId);
     if (!handler || !handler.handlerId || handler.handlerId !== entry.handlerId
       || handler.family !== 'terminal-route' || entry.nativeBody?.family !== handler.family) reject('route-owner');
   }
@@ -42,19 +47,23 @@ function routerOwners(plan, handlers, sites, reject) {
   // Extension sites must occur only in the private route body. Never infer
   // permission for the dispatcher or an admission stage from its child.
   let calls = 0;
-  function dispatch(body, inStage) {
+  function dispatch(body, nested) {
     for (const statement of body) {
       if (statement.kind === 'if') {
-        dispatch(statement.then, inStage);
-        dispatch(statement.else, inStage);
+        dispatch(statement.then, nested);
+        dispatch(statement.else, nested);
+      }
+      if (statement.kind === 'pure-loop' || statement.kind === 'read-loop') dispatch(statement.body, true);
+      for (const id of statement.effectIds || []) {
+        if (sites.has(id)) reject('route-owner', sites.get(id).effect);
       }
       if (sites.has(statement.effectId)) reject('route-owner', sites.get(statement.effectId).effect);
       if (statement.kind !== 'handler-call') continue;
-      if (inStage || !statement.handlerId || routes[calls++] !== statement.handlerId) reject('route-owner');
+      if (nested || !statement.handlerId || privateRoutes[calls++] !== statement.handlerId) reject('route-owner');
     }
   }
   dispatch(plan.entry.body, false);
-  if (calls !== routes.length || calls !== owners.size) reject('route-owner');
+  if (calls !== privateRoutes.length || calls !== owners.size) reject('route-owner');
   for (const stage of plan.stages || []) {
     if (!Array.isArray(stage.body) || !stage.registrations?.length) reject('stage-registration');
     dispatch(stage.body, true);
