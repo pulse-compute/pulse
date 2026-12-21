@@ -1028,7 +1028,12 @@ function requiredImportsForPlan(plan, bindings) {
     'fastly_http_body:write'
   ]);
   if (bindings && bindings.maxDurationMs !== undefined) {
-    keys.add('wasi_snapshot_preview1:clock_time_get'); keys.add('fastly_async_io:select');
+    keys.add('wasi_snapshot_preview1:clock_time_get');
+    // The error driver omits settlement entirely with zero effects. Reading
+    // the request body can still wait for readiness outside settlement.
+    const noSettlement = plan.effects.length === 0 && applicationErrors.enabled(plan);
+    const readsBody = plan.capabilities?.some(id => id === 'request.text' || id === 'request.json');
+    if (!noSettlement || readsBody !== false) keys.add('fastly_async_io:select');
     if (bindings.timeoutDiagnostics) keys.add('fastly_http_req:header_value_get');
   }
   const kinds = new Set((plan.effects || []).map((effect) => effect.kind));

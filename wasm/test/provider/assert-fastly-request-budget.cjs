@@ -217,6 +217,7 @@ export default async function handler(ctx: PulseContext) { const result = await 
 const fetchNative = platform.compileFastlyNativePlatformCapabilitiesPlan(buildCanonicalNativePlan(fetchCompiled), {
   cwd: path.resolve(__dirname, '../../..'), maxDurationMs: 10000, timeoutDiagnostics: true, requirePlatformCapability: false, bindings: {backends: {'https://example.test': 'origin'}}
 });
+assert.ok(fetchNative.manifest.requiredImports.includes('fastly_async_io:select'));
 assert.equal(fetchNative.manifest.resourceAccounting.selection, 'canonical-fetch-cohorts');
 let preparedTooLate, preparationExpired = false; const afterPreparation = [];
 assert.throws(() => mock.executeFastlyNativePlatformCapabilities(fetchNative, {
@@ -276,3 +277,60 @@ assert.equal(mock.executeFastlyNativePlatformCapabilities(errorNative, {
   ...errorOptions, fixtures: {'https://budget.example.invalid/one': {body: 'ready'}}
 }).response.status, 200);
 console.log('ok - shared error-driver settlement preserves the fatal-return deadline fence and transport diagnostics');
+
+// The error driver emits one settlement site per effect. With no effects an
+// echo still needs its request clock, and a body read still needs select.
+const {compileCanonicalProject} = require('../../packages/compiler/src/canonical-project-compiler');
+function deadlineRouter(handler, mounted = false) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-budget-router-'));
+  try {
+    const router = "import {Router} from '@pulse-compute/runtime';\n";
+    const route = "app.get('/echo/:id', async ctx => { " + handler + " });\n";
+    if (mounted) fs.writeFileSync(path.join(root, 'child.ts'),
+      router + 'const app = new Router();\n' + route + 'export default app;');
+    const entry = path.join(root, 'app.ts');
+    fs.writeFileSync(entry, router + (mounted ? "import child from './child';\n" : '') +
+      'const app = new Router();\n' + (mounted ? "app.mount('/nested', child);\n" : route) +
+      "app.error(async (error, ctx, next) => ctx.text('Failed', {status: 503}));\nexport default app;");
+    const compiled = compileCanonicalProject(entry, {rootDir: root, workspaceRoot: root, strict: false});
+    const routerPlan = buildCanonicalNativePlan(compiled);
+    assert.equal(routerPlan.effects.length, 0);
+    return platform.compileFastlyNativePlatformCapabilitiesPlan(routerPlan, {
+      cwd: path.resolve(__dirname, '../../..'), maxDurationMs: 1000, requirePlatformCapability: false
+    });
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+}
+
+for (const mounted of [false, true]) {
+  const echo = deadlineRouter("return ctx.text(ctx.param('id'));", mounted);
+  const imports = echo.inspection.imports.map(i => i.module + ':' + i.name);
+  assert.ok(imports.includes('wasi_snapshot_preview1:clock_time_get'));
+  assert.ok(echo.manifest.requiredImports.includes('wasi_snapshot_preview1:clock_time_get'));
+  assert.ok(!imports.includes('fastly_async_io:select'));
+  assert.ok(!echo.manifest.requiredImports.includes('fastly_async_io:select'));
+  const request = {path: mounted ? '/nested/echo/value' : '/echo/value'};
+  for (const ms of [999, 1000, 1001]) {
+    const run = mock.executeFastlyNativePlatformCapabilities(echo, {
+      request, hostcallDelayMs: {'fastly_http_req.uri_get': ms}
+    });
+    assert.deepEqual([run.response.status, run.response.body],
+      ms < 1000 ? [200, 'value'] : [504, 'Gateway Timeout']);
+    assert.equal(run.trace.filter(x => x.name === 'send_downstream').length, 1);
+  }
+}
+for (const handler of [
+  'const value = await ctx.req.text(); return ctx.text(value);',
+  'const value = await ctx.req.json(); return ctx.json(value);'
+]) {
+  const reader = deadlineRouter(handler);
+  assert.ok(reader.manifest.requiredImports.includes('fastly_async_io:select'));
+  const request = {path: '/echo/value', body: '{"ok":true}'};
+  const live = mock.executeFastlyNativePlatformCapabilities(reader, {request});
+  assert.deepEqual([live.response.status, live.response.body], [200, request.body]);
+  const late = mock.executeFastlyNativePlatformCapabilities(reader, {request: {...request, readyDelayMs: 1000}});
+  assert.equal(late.response.status, 504);
+  assert.equal(late.trace.filter(x => x.name === 'send_downstream').length, 1);
+}
+console.log('ok - zero-effect error routes retain deadlines and audit request body waits');
