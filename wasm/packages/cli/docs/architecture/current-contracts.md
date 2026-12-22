@@ -3204,11 +3204,16 @@ existing ready slot. Only the handler decides the HTTP response.
 A trusted returning package may hold one key-bound right in a single-start
 Wasm instance. The original reference survives delivery and subsequent
 awaits independently of effect tickets. A matching take consumes it before
-the package acts. Wrong keys and copied values cannot consume it. Normal
-invocation close revokes any remaining reference before disposal. The package
-owns its host operations and retained resources. A reported cleanup failure
-sets a separate per-invocation diagnostic bit. It cannot replace the primary
-driver error, reopen a ticket or claim response authority.
+the package acts. Wrong keys and copied values cannot consume it.
+
+Before downstream send, the Fastly Native driver revokes any remaining
+reference and runs the selected operation disposers. Both the normal and
+error paths check the original request deadline after disposal. Invocation
+close performs the same cleanup if the send path was skipped. The driver
+runs each disposer at most once. The package owns its host operations and
+retained resources. A reported cleanup failure sets a separate per-invocation
+diagnostic bit. It cannot replace the primary driver error, reopen a ticket
+or claim response authority.
 
 Traps can skip disposal. A synchronous host call can block beyond the request
 budget. The driver rejects late results when execution returns to it. A 504

@@ -195,7 +195,8 @@ try {
 const sample = createFixture({ name:'@outside/sensor', definitions: {
   sample: { id:'sensor.v1', operation:'sample', inputs:[{name:'channel',type:'number'}],
     variants:[{status:'ready',fields:[{name:'ok',type:'boolean'}]}],
-    imports:[{module:'sensor',name:'measure',parameters:['i64'],results:['f32']}] }
+    imports:[{module:'sensor',name:'measure',parameters:['i64'],results:['f32']},
+      {module:'sensor',name:'release',parameters:[],results:['i32']}] }
 } });
 try {
   fs.mkdirSync(path.join(sample.pkg,'runtime'));
@@ -212,14 +213,37 @@ function __fixture_sample_run(channel:f64): PulseResult {
   if (reading < 0) return result.numeric("ok", reading)
   return result.flag("ok", reading > 0)
 }
-function __fixture_sample_dispose():void {}`);
+function __fixture_sample_dispose():void {
+  pulseReturningCleanup(__fixture_sample_release())
+}`);
   const native = compile(sample.compile(`const result = await sample(ctx,7);
     if (result.ok) return ctx.text(result.status); return ctx.text('off');`,false,'sample'));
-  const measure = value => execute(native,{attachReturningHost({imports}) {
-    imports.sensor = {measure(channel) {assert.equal(channel,7n); return value;}};
-  }});
-  assert.equal(measure(1).response.body,'ready');
-  assert.equal(measure(0).response.body,'off');
+  // This immediate extension has no wait or cache dependency. Charge the
+  // synchronous disposer to the original 1 s request, including on timeout.
+  const measure = (value, delay = 0, failure = 0) => {
+    const events = [];
+    const result = execute(native,{
+      hostcallDelayMs:{'sensor.release':delay},
+      attachReturningHost({imports}) {
+        imports.sensor = {
+          measure(channel) {assert.equal(channel,7n); events.push('measure'); return value;},
+          release() {events.push('release'); return failure;}
+        };
+        const send = imports.fastly_http_resp.send_downstream;
+        imports.fastly_http_resp.send_downstream = (...args) => {
+          events.push('send');
+          return send(...args);
+        };
+      }
+    });
+    assert.deepEqual(events,['measure','release','send']);
+    assert.equal(result.instance.exports.pulse_fastly_returning_cleanup_failed(),failure);
+    return result.response;
+  };
+  assert.equal(measure(1,999).body,'ready');
+  assert.equal(measure(0,0,1).body,'off');
+  assert.equal(measure(1,1000).status,504);
+  assert.equal(measure(1,1001,1).status,504);
   assert.throws(()=>measure(-1),e=>e.detail?.errorStage===292);
 } finally { sample.close(); }
 console.log('ok - CACHE-02B authorized external operations, normal resume, bounded body I/O and cleanup');
