@@ -248,6 +248,45 @@ present empty value returns `""`. Native lookup hostcall failures or malformed
 host results terminate the request with an explicit 500 response before later
 effects, while preserving the original hostcall error for diagnostics.
 
+### Compute execution metadata
+
+Native and JavaScript HTTP handlers and middleware can read three synchronous
+fields. Direct reads select the `fastly.execution` capability. Other providers
+reject that requirement at build time.
+
+| Field | Fastly source | Meaning |
+| --- | --- | --- |
+| `ctx.fastly.pop` | `FASTLY_POP` | POP executing this Compute instance |
+| `ctx.fastly.region` | `FASTLY_REGION` | Geographic region of that POP |
+| `ctx.fastly.traceId` | `FASTLY_TRACE_ID` | Fastly sandbox identifier for correlating logs |
+
+```ts
+app.get('/health', async ctx => {
+  const pop = ctx.fastly.pop || 'unknown'
+  const trace = ctx.fastly.traceId || 'unknown'
+  ctx.log.info('health pop=' + pop + ' trace=' + trace)
+  return ctx.text('ok')
+})
+```
+
+Use direct field reads. Each field is a read-only `string | undefined`.
+The provider reads [Fastly's execution environment](https://www.fastly.com/documentation/reference/compute/ecp-env/)
+independently of incoming headers. A sandbox can handle multiple requests, so
+retain a separate request ID when correlating individual requests. POP and
+region describe the executing service, including when its caller is a relay.
+They do not describe the visitor.
+
+A build with no reads adds no environment imports. Native snapshots the three
+fields on first access, with at most 128 environment entries and 8 KiB total.
+JavaScript reads each field on first access. Missing, empty or invalid values,
+ordinary host errors and over-limit snapshots yield `undefined`. Each value
+allows up to 64 visible ASCII characters. Local runtimes without Compute
+metadata yield `undefined`, while Viceroy supplies simulator values.
+
+Pulse adds no headers, log fields or cache keys automatically. If a diagnostic
+response needs this data, add headers after cache retrieval and keep per-request
+identifiers out of shared cached responses.
+
 ### Native request-timeout diagnostics
 
 Timeout diagnostics are a build-time opt-in, disabled by default. Set

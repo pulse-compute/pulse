@@ -180,6 +180,7 @@ function createDriver() {
           'jwt.verify.es256',
           'jwt.verify.rs256',
           'secret.get',
+          'fastly.execution',
           'time.wall-clock'
         ]),
         keyTypes: Object.freeze(['secret', 'jwk', 'jwks']),

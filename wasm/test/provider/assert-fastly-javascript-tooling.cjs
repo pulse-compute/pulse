@@ -78,7 +78,41 @@ async function settleGeneratedRootCleanup(roots) {
   );
 }
 
+function checkMetadataSelection() {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pulse-execution-'));
+  try {
+    const scope = path.join(root, 'node_modules', '@pulse-compute');
+    fs.mkdirSync(scope, { recursive: true });
+    fs.symlinkSync(path.join(repoRoot, 'packages/runtime'), path.join(scope, 'runtime'), 'dir');
+    fs.mkdirSync(path.join(root, '.pulse'));
+    fs.writeFileSync(path.join(root, '.pulse/config.ts'), `import { defineConfig } from '@pulse-compute/pulse'
+export default defineConfig((_scope) => ({
+  pulse: { entry: 'index.ts', defaultProfile: 'edge', strict: false },
+  edge: { host: 'fastly', target: 'javascript' },
+  server: { host: 'node', target: 'javascript' },
+  nativeServer: { host: 'node', target: 'native' }
+}))`);
+    fs.writeFileSync(path.join(root, 'index.ts'), `import { Router } from '@pulse-compute/runtime'
+const app = new Router()
+app.get('/', async ctx => ctx.text(ctx.fastly.pop || 'unknown'))
+export default app`);
+    const result = parseJson(run(['build', '--json'], root));
+    const entry = fs.readFileSync(result.files.entry, 'utf8');
+    assert.match(entry, /import .*env.* from 'fastly:env'/);
+    assert.match(entry, /apis: .*Logger, env/);
+    for (const profile of ['server', 'nativeServer']) {
+      const rejected = run(['build', '--profile', profile, '--json'], root);
+      assert.notEqual(rejected.status, 0);
+      assert.equal(JSON.parse(rejected.stderr).error.code, 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED');
+      assert.match(rejected.stderr, /fastly\.execution/);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function main() {
+  checkMetadataSelection();
   const projectRoot = fixtureRoot;
   const generatedRoots = Object.freeze([
     path.join(projectRoot, '.tooling-build-a'),
@@ -335,6 +369,7 @@ async function main() {
     assert.equal(deployment.candidate.file, path.basename(first.files.deploymentCandidate));
     assert.equal(deployment.candidate.status, candidate.status);
     assert.ok(candidate.files.every((entry) => sha256(path.join(buildA, entry.file)) === entry.sha256));
+    assert.doesNotMatch(fs.readFileSync(first.files.entry, 'utf8'), /fastly:env/);
     assert.match(fs.readFileSync(first.files.entry, 'utf8'), /addEventListener\('fetch'/);
     assert.equal(snapshot(buildA).some(([file]) => /\.(?:wasm|wat)$/i.test(file)), false);
     assert.doesNotMatch(JSON.stringify(candidate), /representative-(?:user|grip)-token/);

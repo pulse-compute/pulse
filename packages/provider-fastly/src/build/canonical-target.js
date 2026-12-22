@@ -7,6 +7,7 @@ const path = require('node:path');
 const { CANONICAL_NATIVE_PLAN_VERSION } = require('@pulse-compute/wasm-contracts/handler/canonical-native-plan');
 const {
   FASTLY_NATIVE_PLATFORM_CAPABILITIES_VERSION,
+  assertExecutionImports,
   compileFastlyNativePlatformCapabilitiesPlan,
   resolveCapabilityBindings,
   writeFastlyNativePlatformCapabilitiesModule
@@ -69,7 +70,7 @@ function metadataFromCanonicalPlans(plan, providerPlan) {
   });
 }
 
-function assertExactProviderNative(native, bindings) {
+function assertExactProviderNative(native, bindings, plan = native?.plan) {
   if (!isFastlyNativeArtifact(native)) {
     throw providerBuildError(
       'PULSE_FASTLY_NATIVE_ARTIFACT_INVALID',
@@ -89,6 +90,7 @@ function assertExactProviderNative(native, bindings) {
       }
     );
   }
+  if (plan) assertExecutionImports(plan, WebAssembly.Module.imports(new WebAssembly.Module(native.wasm)));
   if (native.manifest.effectKinds?.['host.extension'] && !native.manifest.hostExtensions)
     throw providerBuildError('PULSE_HOST_EXTENSION_IMPORT', 'Missing host extension evidence.', { automaticFallback: false });
   if (native.manifest.hostExtensions) {
@@ -252,7 +254,7 @@ function inspectFastlyCanonicalTarget(options = {}) {
   const maxWasmBytes = normalizeFastlyMaxWasmBytes(providerConfig.build?.maxWasmBytes);
   if (isFastlyNativeArtifact(options.native)) assertFastlyWasmBudget(options.native.wasm.length, maxWasmBytes);
   const native = isFastlyNativeArtifact(options.native)
-    ? assertExactProviderNative(options.native, bindings)
+    ? assertExactProviderNative(options.native, bindings, plan)
     : compileFastlyNativePlatformCapabilitiesPlan(plan, {
         cwd: options.cwd || options.projectRoot || process.cwd(),
         projectRoot: options.projectRoot,
@@ -346,7 +348,7 @@ function writeFastlyCanonicalTarget(options = {}) {
   const maxWasmBytes = normalizeFastlyMaxWasmBytes(providerConfig.build?.maxWasmBytes);
   if (isFastlyNativeArtifact(options.native)) assertFastlyWasmBudget(options.native.wasm.length, maxWasmBytes);
   const auditedNative = isFastlyNativeArtifact(options.native)
-    ? assertExactProviderNative(options.native, bindings)
+    ? assertExactProviderNative(options.native, bindings, plan)
     : null;
   if (auditedNative) {
     assertTimeoutDiagnosticsSelection(auditedNative, providerConfig);

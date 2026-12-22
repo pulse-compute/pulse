@@ -161,6 +161,8 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
   Object.freeze(['fastly_kv_store', 'delete_wait']),
   Object.freeze(['fastly_log', 'endpoint_get']),
   Object.freeze(['fastly_log', 'write']),
+  Object.freeze(['wasi_snapshot_preview1', 'environ_sizes_get']),
+  Object.freeze(['wasi_snapshot_preview1', 'environ_get']),
   Object.freeze(['wasi_snapshot_preview1', 'fd_write']),
   Object.freeze(['wasi_snapshot_preview1', 'clock_time_get'])
 ].filter(([module, name], index, entries) => entries.findIndex((item) => item[0] === module && item[1] === name) === index));
@@ -711,7 +713,7 @@ function validatePlanBoundary(plan, options = {}) {
     });
   }
   const platformEffects = effects.filter((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind));
-  if (platformEffects.length === 0 && options.requirePlatformCapability !== false) {
+  if (platformEffects.length === 0 && !plan.capabilities?.includes('fastly.execution') && options.requirePlatformCapability !== false) {
     fail('Pass98 requires at least one Fastly platform capability effect.', 'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITY_REQUIRED');
   }
   const packageEffects = effects.filter((effect) => effect.package || effect.contractId);
@@ -1015,6 +1017,17 @@ function planRequiresFetchBodyRead(plan) {
   return visit(plan.entry) || visit(plan.handlers) || visit(plan.stages) || visit(plan.helpers);
 }
 
+// The toolchain ceiling covers all applications. Bind environment access to
+// the selected application as well, including reuse during packaging.
+function assertExecutionImports(plan, imports) {
+  const selected = plan?.capabilities?.includes('fastly.execution') === true;
+  const names = new Set(imports.filter(row => row.module === 'wasi_snapshot_preview1').map(row => row.name));
+  if (['environ_sizes_get', 'environ_get'].some(name => names.has(name) !== selected)) {
+    fail('Fastly execution metadata imports do not match the application plan.',
+      'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORT_UNSUPPORTED', { selected });
+  }
+}
+
 function requiredImportsForPlan(plan, bindings) {
   const keys = new Set([
     'fastly_abi:init',
@@ -1027,6 +1040,10 @@ function requiredImportsForPlan(plan, bindings) {
     'fastly_http_body:new',
     'fastly_http_body:write'
   ]);
+  if (plan.capabilities?.includes('fastly.execution')) {
+    keys.add('wasi_snapshot_preview1:environ_sizes_get');
+    keys.add('wasi_snapshot_preview1:environ_get');
+  }
   if (bindings && bindings.maxDurationMs !== undefined) {
     keys.add('wasi_snapshot_preview1:clock_time_get');
     // The error driver omits settlement entirely with zero effects. Reading
@@ -2245,6 +2262,8 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
     require('./native-request-body.js').runtimeSource(),
     require('./native-request-headers.js').runtimeSource(),
     require('./native-header-lookup.js').runtimeSource(),
+    ...(plan.capabilities?.includes('fastly.execution')
+      ? [fs.readFileSync(path.join(__dirname, 'execution-metadata.as.ts'), 'utf8')] : []),
     fs.readFileSync(path.join(__dirname, 'native-transport-details.as.ts'), 'utf8'),
     require('./native-fetch-errors.js').runtimeSource(dynamicBackends.active(bindings)),
     require('./native-fetch-deadlines.js').runtimeSource(plan, fetchAccounting),
@@ -2391,7 +2410,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
       schemas: 'fetch JSON decode and structured response encode',
       opaqueResponse: 'origin fetch response/body handles and direct GRIP hold responses pass through without JavaScript runtime ownership',
       transportErrors: 'host status failures remain distinct from HTTP response status',
-      platformCapabilities: (plan.effects || []).some((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind)),
+      platformCapabilities: plan.capabilities?.includes('fastly.execution') || (plan.effects || []).some((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind)),
       canonicalBuildLifecycle: options.canonicalBuild === true,
       realFastlyExecution: false
     }),
@@ -2687,6 +2706,7 @@ function compileFastlyNativePlatformCapabilitiesPlan(plan, options = {}) {
       if (emitWat) fs.writeFileSync(watFile, wat, 'utf8');
     }
     const inspection = inspectFastlyNativePlatformCapabilitiesWasm(wasm, { maxWasmBytes, extensionPolicy: generated.manifest.hostExtensions?.importPolicy });
+    assertExecutionImports(plan, inspection.imports);
     const imported = new Set(inspection.imports.map((entry) => `${entry.module}:${entry.name}`));
     const requiredImports = requiredImportsForPlan(plan, generated.bindings);
     const missingRequiredImports = requiredImports.filter((key) => !imported.has(key));
@@ -2786,6 +2806,7 @@ module.exports = Object.freeze({
   FastlyNativePlatformCapabilitiesError,
   resolveCapabilityBindings,
   planRequiresFetchBodyRead,
+  assertExecutionImports,
   requiredImportsForPlan,
   generateFastlyNativePlatformCapabilitiesAssemblyScript,
   compileFastlyNativePlatformCapabilitiesPlan,

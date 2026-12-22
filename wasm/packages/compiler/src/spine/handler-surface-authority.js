@@ -308,6 +308,10 @@ function recognizeHandlerSurface(node, options = {}) {
 
   if (ts.isPropertyAccessExpression(current)) {
     const receiver = expressionFor(current.expression, options);
+    if (receiver && ts.isPropertyAccessExpression(receiver) && isIdentifierNamed(receiver.expression, ctxName, options) && receiver.name.text === 'fastly') {
+      const path = `fastly.${current.name.text}`;
+      if (contract.FASTLY_EXECUTION_READS.includes(path)) return createRecognition(`ctx.${path}`, current, {}, options);
+    }
     if (receiver && ts.isPropertyAccessExpression(receiver) && isIdentifierNamed(receiver.expression, ctxName, options) && receiver.name.text === 'req') {
       const surfaceId = Object.freeze({
         method: 'ctx.req.method',
@@ -477,6 +481,7 @@ function capabilityForHandlerSurface(fact) {
   if (fact.detail?.provider) return fact.detail.provider.capability;
   if (fact.detail?.packageEffect) return String(fact.detail.packageEffect.capability || fact.detail.packageEffect.kind);
   const id = fact.surfaceId;
+  if (id.startsWith('ctx.fastly.')) return 'fastly.execution';
   if (id === 'ctx.req.body') return 'request.body.forward';
   if (id.startsWith('ctx.fetch.')) return 'fetch';
   if (id.startsWith('ctx.req.')) return id.slice(4);

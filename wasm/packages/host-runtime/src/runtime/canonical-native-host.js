@@ -822,6 +822,9 @@ function instantiateCanonicalNativeModule(compiled, options = {}) {
     },
     request_method() { requireHttpSurface('ctx.req.method'); return put(context.ctx.req.method); },
     request_url() { requireHttpSurface('ctx.req.url'); return put(context.ctx.req.url); },
+    request_execution_metadata() {
+      throw new CanonicalNativeHostError('Execution metadata requires Fastly Compute.', 'PULSE_FASTLY_EXECUTION_UNSUPPORTED');
+    },
     request_path() { requireHttpSurface('ctx.req.path'); return put(context.ctx.req.path); },
     package_http_version() { return 1; },
     request_headers() { requireHttpSurface('ctx.req.headers'); return put(context.ctx.req.headers); },

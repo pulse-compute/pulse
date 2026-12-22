@@ -151,7 +151,8 @@ async function main() {
     const wasmExports = WebAssembly.Module.exports(wasmModule);
     assert.equal(wasmImports.some((entry) => entry.module === 'env' || /pulse_host|js[_-]?compute/i.test(`${entry.module}:${entry.name}`)), false, 'real Fastly module must not import env.abort, pulse_host, or a JavaScript runtime');
     assert.deepEqual(wasmImports.filter(entry => /wasi/i.test(entry.module)).map(entry => `${entry.module}:${entry.name}`).sort(),
-      ['wasi_snapshot_preview1:clock_time_get', 'wasi_snapshot_preview1:fd_write'], 'only deadline clock and stdout writer are permitted');
+      ['wasi_snapshot_preview1:clock_time_get', 'wasi_snapshot_preview1:environ_get',
+        'wasi_snapshot_preview1:environ_sizes_get', 'wasi_snapshot_preview1:fd_write'], 'only clock, execution metadata and stdout are permitted');
     assert.equal(wasmImports.some(entry => entry.module === 'fastly_log'), false);
     assert.ok(wasmExports.some((entry) => entry.name === '_start' && entry.kind === 'function'));
     assert.ok(wasmExports.some((entry) => entry.name === 'pulse_crypto_hs256_verify' && entry.kind === 'function'));
@@ -205,6 +206,13 @@ async function main() {
     }
     assert.equal(server.child.spawnfile, inspection.binary);
 
+    const execution = await fastly.requestFastlyCompute(server, {
+      path: '/execution', headers: { 'fastly-pop': 'spoofed', 'fastly-trace-id': 'spoofed' }, timeoutMs: 45000
+    });
+    assert.equal(execution.status, 200);
+    assert.match(headerValues(execution, 'x-execution-pop')[0], /^[A-Z0-9]{3}$/);
+    assert.match(headerValues(execution, 'x-execution-region')[0], /^(?!unavailable$)[!-~]{1,64}$/);
+    assert.match(execution.body.toString(), /^[a-f0-9-]{32,36}$/i);
     const structured = await fastly.requestFastlyCompute(server, {
       method: 'POST',
       path: '/structured',

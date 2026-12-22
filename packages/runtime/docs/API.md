@@ -36,6 +36,7 @@ process, provider SDK, or global network surface behind it.
 | Member | Category | Available in | Purpose |
 |---|---|---|---|
 | [`ctx.req`](#ctxreq) | Context | HTTP handlers and middleware | Method, URL, path, ordered headers, and bounded body reads. |
+| [`ctx.fastly`](docs/packages/provider-fastly.md#compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region and sandbox trace ID. |
 | [`ctx.req.header(name)`](#request-metadata-and-headers) | Context | HTTP handlers and middleware | Case-insensitive first-value header lookup. |
 | [`ctx.param(name)`](#ctxparam) | Context | Matched route handlers | Named parameters from the static route pattern. |
 | [`ctx.state`](#ctxstate) | Context | HTTP and event handlers | Invocation-local string state shared across one execution. |

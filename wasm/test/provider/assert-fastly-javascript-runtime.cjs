@@ -42,7 +42,33 @@ function streamText(text, onCancel, keepOpen = false) {
   });
 }
 
+async function checkExecutionMetadata() {
+  const reads = [];
+  const app = new Router();
+  app.get('/', async ctx => ctx.json({ pop: ctx.fastly.pop, again: ctx.fastly.pop,
+    trace: ctx.fastly.traceId || 'unknown', region: ctx.fastly.region || 'unknown',
+    frozen: Object.isFrozen(ctx.fastly) }));
+  app.get('/skip', async ctx => ctx.text('skip'));
+  const handle = createFastlyJavascriptHandler(app, { apis: { env(key) {
+    reads.push(key);
+    if (key === 'FASTLY_TRACE_ID') throw new Error('unavailable');
+    if (key === 'FASTLY_REGION') return 'bad\nvalue';
+    return reads.length === 1 ? 'IAD' : 'LHR';
+  } } });
+  assert.equal(await (await handle(new Request('https://meta.test/skip'))).text(), 'skip');
+  assert.deepEqual(reads, []);
+  for (const pop of ['IAD', 'LHR']) {
+    const response = await handle(new Request('https://meta.test/', { headers: { 'fastly-pop': 'fake' } }));
+    assert.deepEqual(await response.json(), { pop, again: pop, trace: 'unknown', region: 'unknown', frozen: true });
+  }
+  const local = await createFastlyJavascriptHandler(app)(new Request('https://meta.test/'));
+  assert.deepEqual(await local.json(), { trace: 'unknown', region: 'unknown', frozen: true });
+  const keys = ['FASTLY_POP', 'FASTLY_TRACE_ID', 'FASTLY_REGION'];
+  assert.deepEqual(reads, [...keys, ...keys]);
+}
+
 async function main() {
+  await checkExecutionMetadata();
   assert.equal(
     createHash('sha256').update('abc').digest('hex'),
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
