@@ -14,7 +14,18 @@ function failure(expectation, actual, expected, testCase = {}, response) {
   try { harness.check({ name: 'safe case', ...testCase }, expectation, () => assert.deepEqual(actual, expected), response); }
   catch (caught) { error = caught; }
   assert(error);
-  return errorSummary(error, { key: secret });
+  return errorSummary(error, testCase.secrets || { key: secret });
+}
+// Configured literals can coincide with the marker or overlap one another.
+for (const values of [['red', 'item', 'item.large', 'large.end'], ['large.end', 'item.large', 'item', 'red']]) {
+  const secrets = { ...values, empty: '', duplicate: 'item', ignored: 7 };
+  const message = 'item.large.end / itemitem / red / itemXlarge';
+  const expected = '<redacted> / <redacted><redacted> / <redacted> / <redacted>Xlarge';
+  const out = errorSummary({ message, detail: { nested: [message] }, execution: { executionId: message } }, secrets);
+  assert.equal(out.message, expected);
+  assert.equal(out.detail.nested[0], expected);
+  assert.equal(out.execution.executionId, expected);
+  assert.equal(failure('response.headers.x-test', message, 'other', { name: message, secrets }).detail.case, expected);
 }
 const circular = {}; circular.self = circular;
 for (const value of [secret.repeat(10000), Buffer.from(secret), circular, [secret]]) {
