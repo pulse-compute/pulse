@@ -160,7 +160,8 @@ function contextPath(node, ctxName) {
 function contextValueKind(parts) {
   const key = parts.join('.');
   if (['req.method', 'req.url', 'req.path'].includes(key)) return 'string';
-  if (contract.FASTLY_EXECUTION_READS.includes(key)) return 'string-or-undefined';
+  const metadata = contract.fastlyMetadataCapability(key);
+  if (metadata) return metadata === 'fastly.device' ? 'boolean-or-undefined' : 'string-or-undefined';
   if (key === 'req.headers') return 'headers';
   if (key === 'event.payload') return 'json';
   return 'unknown';
@@ -1403,7 +1404,7 @@ class NativePlanBuilder {
       // A disabled log statement drops its entire expression before lowering.
       // Do not require metadata imports for reads that disappeared with it.
       capabilities: Object.freeze([...new Set([...(this.metadata.capabilities || []), ...(this.packageApplication?.capabilities || [])])]
-        .filter(id => (id !== 'fastly.execution' && id !== 'fastly.geo') || this.metadataReads.has(id)).map(String).sort()),
+        .filter(id => !contract.FASTLY_METADATA_CAPABILITIES.includes(id) || this.metadataReads.has(id)).map(String).sort()),
       schemas: Object.freeze({
         sourceHash: this.metadata.schemaSourceHash,
         ids: Object.freeze([...(this.metadata.schemaIds || [])].map(String)),

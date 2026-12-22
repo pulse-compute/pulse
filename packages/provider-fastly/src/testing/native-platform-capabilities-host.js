@@ -438,6 +438,17 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
         return options.clientAddressStatus || 0;
       }
     },
+    fastly_device_detection: {
+      lookup(pointer, length, buffer, capacity, written) {
+        trace.push({ module: 'fastly_device_detection', name: 'lookup' });
+        if (options.deviceStatus) return options.deviceStatus;
+        const payload = options.devices?.get(readUtf8(pointer, length));
+        if (payload === undefined) return FASTLY_STATUS_INVALID_ARGUMENT;
+        const status = writeUtf8(payload, buffer, capacity, written);
+        if (options.deviceWritten !== undefined) writeU32(written, options.deviceWritten);
+        return status;
+      }
+    },
     fastly_geo: {
       lookup(address, length, buffer, capacity, written) {
         trace.push({ module: 'fastly_geo', name: 'lookup', length });

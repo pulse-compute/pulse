@@ -1,5 +1,11 @@
 import { defineSchemaRegistry, schema } from '@pulse-compute/pulse/schema';
 
+export interface RealityDevice {
+  mobile: boolean | null;
+  tablet: boolean | null;
+  bot: boolean | null;
+}
+
 export interface RealityInput {
   name: string;
   active: boolean;
@@ -24,6 +30,7 @@ export interface RealityStored {
 
 export default defineSchemaRegistry({
   schemas: {
+    'reality.Device': schema<RealityDevice>(),
     'reality.Input': schema<RealityInput>(),
     'reality.OriginUser': schema<RealityOriginUser>(),
     'reality.Output': schema<RealityOutput>(),

@@ -3,6 +3,13 @@ import { grip } from '@pulse-compute/grip/pulsewasm';
 import type { RealityInput, RealityOriginUser, RealityOutput } from './schemas';
 
 export default async function handler(ctx: PulseContext): Promise<PulseResult> {
+  if (ctx.req.path === '/device') {
+    return ctx.json({
+      mobile: ctx.fastly.device.isMobile ?? null,
+      tablet: ctx.fastly.device.isTablet ?? null,
+      bot: ctx.fastly.device.isBot ?? null
+    }, { schema: 'reality.Device' });
+  }
   if (ctx.req.path === '/location') {
     const country = ctx.fastly.geo.countryCode || 'unknown';
     const subdivision = ctx.fastly.geo.region || 'unknown';

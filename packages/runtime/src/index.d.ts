@@ -300,6 +300,12 @@ export interface PulseContext extends PulseExecutionContext {
       readonly countryCode: string | undefined;
       readonly region: string | undefined;
     };
+    /** Independent hints from the request's User-Agent. Unknown flags are undefined. */
+    readonly device: {
+      readonly isMobile: boolean | undefined;
+      readonly isTablet: boolean | undefined;
+      readonly isBot: boolean | undefined;
+    };
   };
   json(value: unknown, descriptor?: PulseJsonResponseOptions | string): PulseResult;
   text(value: string, options?: PulseResponseOptions): PulseResult;

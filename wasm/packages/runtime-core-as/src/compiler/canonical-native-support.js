@@ -1,5 +1,6 @@
 'use strict';
 
+const { FASTLY_METADATA_CAPABILITIES } = require('@pulse-compute/wasm-contracts/handler/canonical-native-plan');
 const { runtimeContract, eventContract } = require('./canonical-native-context.js');
 
 // Resume data is complete before support emission; only these local string
@@ -9,7 +10,7 @@ function prepareNativeRuntimeSupport({
   stateEnabled, eventEntries, eventReachable, blocks, resumeRequirements
 }) {
   const imports = runtimeContract.CANONICAL_NATIVE_IMPORTS.filter(([name]) => {
-    if (name === 'request_execution_metadata') return plan.capabilities.some(id => id === 'fastly.execution' || id === 'fastly.geo');
+    if (name === 'request_execution_metadata') return plan.capabilities.some(id => FASTLY_METADATA_CAPABILITIES.includes(id));
     return name !== 'router_error_take' || applicationErrors;
   }).map(([name, parameters, results]) => {
     const args = parameters.map((type, index) => `arg${index}: ${type}`).join(', ');

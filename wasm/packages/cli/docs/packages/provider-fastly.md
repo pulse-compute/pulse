@@ -320,6 +320,42 @@ Native record leaves both fields undefined. Pulse ignores forwarding headers
 for this lookup and exposes neither the peer address nor the full record.
 There are no automatic changes to headers, logging or cache keys.
 
+### Device classification
+
+Fastly Native and JavaScript HTTP handlers and middleware can read three
+independent `boolean | undefined` hints derived from the request's User-Agent.
+Direct reads select `fastly.device`. Node targets reject this capability at
+build time. With no device reads, Native omits the lookup import and the
+JavaScript bootstrap omits `fastly:device`. The underlying JavaScript engine
+can still contain the device host import. Neither target performs a lookup
+on a path that skips the device fields.
+
+| Field | Meaning when true |
+| --- | --- |
+| `ctx.fastly.device.isMobile` | Fastly identifies a mobile phone |
+| `ctx.fastly.device.isTablet` | Fastly identifies a tablet |
+| `ctx.fastly.device.isBot` | Fastly identifies a bot |
+
+```ts
+app.get('/health', async ctx => {
+  const phone = ctx.fastly.device.isMobile
+  const signal = phone === undefined ? 'unknown' : phone ? 'yes' : 'no'
+  ctx.log.info('mobile=' + signal)
+  return ctx.text('ok')
+})
+```
+
+Each flag can be unknown independently. A known `false` for a phone does
+not establish that the client is a desktop. A caller can choose its User-Agent,
+so use these hints for observation and keep them out of authorization and
+bot enforcement. Pulse adds no headers, log fields or cache keys automatically.
+
+The first device read snapshots all three flags for the request. A missing,
+empty, unrecognized or over-4-KiB User-Agent, or a failed lookup, leaves
+the flags undefined. Native also caps the host record at 4 KiB. JavaScript
+uses the Fastly Device SDK. The snapshot exposes only the flags. Local
+Viceroy tests can map synthetic agents in `local_server.device_detection`.
+
 ### Native request-timeout diagnostics
 
 Timeout diagnostics are a build-time opt-in, disabled by default. Set

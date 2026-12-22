@@ -8,13 +8,17 @@ const CALLABLE_COMPUTATION_VERSION = 'pulse.computation-call.v1';
 // Stable execution metadata slots. No author-supplied environment keys.
 const FASTLY_EXECUTION_READS = Object.freeze([
   'fastly.pop', 'fastly.region', 'fastly.traceId',
-  'fastly.geo.countryCode', 'fastly.geo.region'
+  'fastly.geo.countryCode', 'fastly.geo.region',
+  'fastly.device.isMobile', 'fastly.device.isTablet', 'fastly.device.isBot'
 ]);
 
 function fastlyMetadataCapability(path) {
   if (!FASTLY_EXECUTION_READS.includes(path)) return undefined;
+  if (path.startsWith('fastly.device.')) return 'fastly.device';
   return path.startsWith('fastly.geo.') ? 'fastly.geo' : 'fastly.execution';
 }
+
+const FASTLY_METADATA_CAPABILITIES = Object.freeze([...new Set(FASTLY_EXECUTION_READS.map(fastlyMetadataCapability))]);
 
 const HANDLER_SURFACE_CLASSES = Object.freeze([
   'handler-wrapper',
@@ -717,6 +721,7 @@ function defaultHandlerSurfaceContract() {
 
 module.exports = {
   FASTLY_EXECUTION_READS,
+  FASTLY_METADATA_CAPABILITIES,
   fastlyMetadataCapability,
   CALLABLE_COMPUTATION_VERSION,
   HANDLER_SURFACE_CONTRACT_VERSION,

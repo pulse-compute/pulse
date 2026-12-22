@@ -98,7 +98,45 @@ async function checkClientGeo() {
   }
 }
 
+async function checkDevice() {
+  const app = new Router();
+  app.get('/', async ctx => ctx.json({
+    mobile: ctx.fastly.device.isMobile ?? null, tablet: ctx.fastly.device.isTablet ?? null,
+    bot: ctx.fastly.device.isBot ?? null, frozen: Object.isFrozen(ctx.fastly.device),
+    keys: Object.keys(ctx.fastly.device)
+  }));
+  app.get('/skip', async ctx => ctx.text('skipped'));
+  let reads = 0;
+  const Device = { lookup(agent) {
+    reads++;
+    if (agent === 'phone') return { isMobile: true, isTablet: false, isBot: false, model: 'private' };
+    if (agent === 'partial') return { isMobile: null, isTablet: true, isBot: 'false' };
+    if (agent === 'bot') return { isBot: true };
+    if (agent === 'broken') throw new Error('lookup failed');
+    return null;
+  } };
+  const request = (agent, path = '/') => new Request('https://meta.test' + path, {
+    headers: { 'x-device-mobile': 'true', ...(agent === undefined ? {} : { 'user-agent': agent }) }
+  });
+  const expected = (mobile = null, tablet = null, bot = null) =>
+    ({ mobile, tablet, bot, frozen: true, keys: ['isMobile', 'isTablet', 'isBot'] });
+  const handle = createFastlyJavascriptHandler(app, { apis: { Device } });
+  assert.equal(await (await handle(request('phone', '/skip'))).text(), 'skipped');
+  assert.deepEqual(await (await createFastlyJavascriptHandler(app)(request('phone'))).json(), expected());
+  for (const agent of [undefined, '', 'a'.repeat(4097)]) {
+    assert.deepEqual(await (await handle(request(agent))).json(), expected());
+  }
+  assert.equal(reads, 0);
+  for (const [agent, value] of [['phone', expected(true, false, false)], ['partial', expected(null, true)],
+    ['bot', expected(null, null, true)], ['unknown', expected()], ['broken', expected()]]) {
+    const before = reads;
+    assert.deepEqual(await (await handle(request(agent))).json(), value);
+    assert.equal(reads, before + 1);
+  }
+}
+
 async function main() {
+  await checkDevice();
   await checkClientGeo();
   await checkExecutionMetadata();
   assert.equal(

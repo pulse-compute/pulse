@@ -63,7 +63,30 @@ function requestHeaderPairs(request) {
 }
 
 const unavailableGeo = Object.freeze({ countryCode: undefined, region: undefined });
-const unavailableExecution = Object.freeze({ pop: undefined, region: undefined, traceId: undefined, geo: unavailableGeo });
+const unavailableDevice = Object.freeze({ isMobile: undefined, isTablet: undefined, isBot: undefined });
+const unavailableExecution = Object.freeze({
+  pop: undefined, region: undefined, traceId: undefined, geo: unavailableGeo, device: unavailableDevice
+});
+
+function deviceSnapshot(request, Device) {
+  let snapshot;
+  const flag = value => typeof value === 'boolean' ? value : undefined;
+  return () => {
+    if (snapshot) return snapshot;
+    snapshot = unavailableDevice;
+    try {
+      const agent = request.headers.get('user-agent');
+      if (!agent || agent.length > 4096 || new TextEncoder().encode(agent).length > 4096) return snapshot;
+      const data = Device.lookup(agent);
+      if (data) snapshot = Object.freeze({
+        isMobile: flag(data.isMobile), isTablet: flag(data.isTablet), isBot: flag(data.isBot)
+      });
+    } catch {
+      // Optional observations cache failures without surfacing the input or SDK error.
+    }
+    return snapshot;
+  };
+}
 
 function geoSnapshot(readClientGeo) {
   let snapshot;
@@ -86,7 +109,8 @@ function geoSnapshot(readClientGeo) {
 }
 
 // One immutable view per HTTP execution. Even an unavailable value is cached.
-function executionMetadata(env, readClientGeo) {
+function executionMetadata(request, { apis: { env, Device } = {}, readClientGeo }) {
+  if (!env && !readClientGeo && !Device) return unavailableExecution;
   function field(key) {
     let loaded = false;
     let value;
@@ -107,6 +131,7 @@ function executionMetadata(env, readClientGeo) {
     pop: { enumerable: true, get: field('FASTLY_POP') },
     region: { enumerable: true, get: field('FASTLY_REGION') },
     traceId: { enumerable: true, get: field('FASTLY_TRACE_ID') },
+    device: Device ? { enumerable: true, get: deviceSnapshot(request, Device) } : { enumerable: true, value: unavailableDevice },
     geo: readClientGeo ? { enumerable: true, get: geoSnapshot(readClientGeo) } : { enumerable: true, value: unavailableGeo }
   }));
 }
@@ -141,8 +166,7 @@ async function executeFastlyJavascriptApplication(application, request, options 
     strict: options.strict === true,
     target: 'javascript',
     provider: 'fastly',
-    fastlyExecution: options.apis?.env || options.readClientGeo
-      ? executionMetadata(options.apis?.env, options.readClientGeo) : unavailableExecution,
+    fastlyExecution: executionMetadata(request, options),
     reporting: options.reporting,
     log: options.log || createFastlyJavascriptLogEmitter({ console: options.console, logEndpoint: options.bindings?.logEndpoint, Logger: options.apis?.Logger }),
     redactionValues: options.redactionValues,

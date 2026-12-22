@@ -36,7 +36,7 @@ process, provider SDK, or global network surface behind it.
 | Member | Category | Available in | Purpose |
 |---|---|---|---|
 | [`ctx.req`](#ctxreq) | Context | HTTP handlers and middleware | Method, URL, path, ordered headers, and bounded body reads. |
-| [`ctx.fastly`](#fastly-compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region, sandbox trace ID and client location codes. |
+| [`ctx.fastly`](#fastly-compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region, sandbox trace ID, client location codes and device flags. |
 | [`ctx.req.header(name)`](#request-metadata-and-headers) | Context | HTTP handlers and middleware | Case-insensitive first-value header lookup. |
 | [`ctx.param(name)`](#ctxparam) | Context | Matched route handlers | Named parameters from the static route pattern. |
 | [`ctx.state`](#ctxstate) | Context | HTTP and event handlers | Invocation-local string state shared across one execution. |
@@ -216,6 +216,13 @@ The independent `fastly.geo` capability provides two optional read-only strings.
 `ctx.fastly.geo.region` is its subdivision code. Both targets look up the
 location on first access and return `undefined` for each unavailable field.
 The peer may be a relay or shield. Treat location as approximate.
+
+The independent `fastly.device` capability provides three read-only
+`boolean | undefined` fields on both Compute targets. Read
+`ctx.fastly.device.isMobile`, `ctx.fastly.device.isTablet` or
+`ctx.fastly.device.isBot` to classify the request's User-Agent. A missing
+or unrecognized agent leaves the flags undefined. Check explicitly for
+`undefined` when a known `false` matters. These hints are caller-influenced.
 
 ### Request metadata and headers
 

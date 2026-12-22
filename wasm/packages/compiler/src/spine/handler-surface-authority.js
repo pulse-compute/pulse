@@ -309,11 +309,11 @@ function recognizeHandlerSurface(node, options = {}) {
   if (ts.isPropertyAccessExpression(current)) {
     const receiver = expressionFor(current.expression, options);
     if (receiver && ts.isPropertyAccessExpression(receiver)) {
-      const geo = receiver.name.text === 'geo';
-      const namespace = geo ? expressionFor(receiver.expression, options) : receiver;
+      const nested = receiver.name.text === 'geo' || receiver.name.text === 'device';
+      const namespace = nested ? expressionFor(receiver.expression, options) : receiver;
       if (namespace && ts.isPropertyAccessExpression(namespace) && namespace.name.text === 'fastly'
         && isIdentifierNamed(namespace.expression, ctxName, options)) {
-        const path = `fastly.${geo ? 'geo.' : ''}${current.name.text}`;
+        const path = `fastly.${nested ? receiver.name.text + '.' : ''}${current.name.text}`;
         if (contract.fastlyMetadataCapability(path)) return createRecognition(`ctx.${path}`, current, {}, options);
       }
     }

@@ -182,6 +182,7 @@ function createDriver() {
           'secret.get',
           'fastly.execution',
           'fastly.geo',
+          'fastly.device',
           'time.wall-clock'
         ]),
         keyTypes: Object.freeze(['secret', 'jwk', 'jwks']),
