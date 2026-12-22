@@ -332,21 +332,22 @@ on a path that skips the device fields.
 
 | Field | Meaning when true |
 | --- | --- |
-| `ctx.fastly.device.isMobile` | Fastly identifies a mobile phone |
+| `ctx.fastly.device.isMobile` | Fastly classifies the device as mobile |
 | `ctx.fastly.device.isTablet` | Fastly identifies a tablet |
 | `ctx.fastly.device.isBot` | Fastly identifies a bot |
 
 ```ts
 app.get('/health', async ctx => {
-  const phone = ctx.fastly.device.isMobile
-  const signal = phone === undefined ? 'unknown' : phone ? 'yes' : 'no'
+  const mobile = ctx.fastly.device.isMobile
+  const signal = mobile === undefined ? 'unknown' : mobile ? 'yes' : 'no'
   ctx.log.info('mobile=' + signal)
   return ctx.text('ok')
 })
 ```
 
-Each flag can be unknown independently. A known `false` for a phone does
-not establish that the client is a desktop. A caller can choose its User-Agent,
+A tablet can have both `isMobile` and `isTablet` set to `true`. Each flag can
+be unknown independently. An `isMobile` value of `false` does not establish
+that the client is a desktop. A caller can choose its User-Agent,
 so use these hints for observation and keep them out of authorization and
 bot enforcement. Pulse adds no headers, log fields or cache keys automatically.
 
