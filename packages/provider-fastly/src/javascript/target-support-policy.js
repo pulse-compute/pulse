@@ -18,6 +18,7 @@ function classifyFastlyJavascriptCapability(id, restrictions = {}) {
   const capability = String(id);
   if (capability === 'request.body.transform') return decision(capability, 'blocked', 'fastly-body-transform-unavailable', 'provider-fastly');
   if (capability === 'request.body.forward' || capability === 'req.body') return decision(capability, 'blocked', 'fastly-incoming-body-forwarding-unavailable', 'provider-fastly');
+  if (capability === 'fastly.geo') return decision(capability, 'eligible', 'fastly-compute-client-geo', 'provider-fastly');
   if (capability === 'fastly.execution') return decision(capability, 'eligible', 'fastly-compute-execution-metadata', 'provider-fastly');
   if (capability === 'crypto.verifyMacText') return decision(capability, 'eligible', 'fastly-javascript-crypto-hs256-runtime-builtin', 'provider-fastly');
   if (capability === 'crypto.digestText') return decision(capability, 'eligible', 'fastly-javascript-crypto-sha256-runtime-builtin', 'provider-fastly');
@@ -109,6 +110,7 @@ function classifyFastlyJavascriptCapability(id, restrictions = {}) {
 
 function classifyFastlyJavascriptProviderRequirement(id, restrictions = {}) {
   const requirement = String(id);
+  if (requirement === 'fastly.geo') return decision(requirement, 'eligible', 'fastly-compute-client-geo', 'provider-fastly');
   if (requirement === 'fastly.execution') return decision(requirement, 'eligible', 'fastly-compute-execution-metadata', 'provider-fastly');
   if (requirement === 'crypto.verifyMacText') return decision(requirement, 'eligible', 'fastly-javascript-crypto-hs256-runtime-builtin', 'provider-fastly');
   if (requirement === 'crypto.digestText') return decision(requirement, 'eligible', 'fastly-javascript-crypto-sha256-runtime-builtin', 'provider-fastly');

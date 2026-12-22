@@ -48,7 +48,7 @@ function __meta_load(): void {
   memory.fill(start, 0, length)
 }
 
-function host_request_execution_metadata(slot: i32): i32 {
+function __meta_read(slot: i32): i32 {
   if (!__meta_loaded) __meta_load()
   const value = slot == 0 ? __meta_pop : slot == 1 ? __meta_region : slot == 2 ? __meta_trace : ""
   return value.length == 0 ? host_value_undefined() : __pulse_fastly_string_value(value)

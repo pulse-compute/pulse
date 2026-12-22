@@ -9,7 +9,7 @@ function prepareNativeRuntimeSupport({
   stateEnabled, eventEntries, eventReachable, blocks, resumeRequirements
 }) {
   const imports = runtimeContract.CANONICAL_NATIVE_IMPORTS.filter(([name]) => {
-    if (name === 'request_execution_metadata') return plan.capabilities.includes('fastly.execution');
+    if (name === 'request_execution_metadata') return plan.capabilities.some(id => id === 'fastly.execution' || id === 'fastly.geo');
     return name !== 'router_error_take' || applicationErrors;
   }).map(([name, parameters, results]) => {
     const args = parameters.map((type, index) => `arg${index}: ${type}`).join(', ');

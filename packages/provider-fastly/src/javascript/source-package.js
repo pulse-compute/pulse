@@ -154,7 +154,9 @@ function abortControllerCompatibilitySource() {
 }
 
 function bootstrapSource(deployment, runtimeConfig) {
-  const execution = deployment.targetSupport?.project?.capabilities?.some(entry => entry.id === 'fastly.execution');
+  const capabilities = deployment.targetSupport?.project?.capabilities || [];
+  const execution = capabilities.some(entry => entry.id === 'fastly.execution');
+  const geo = capabilities.some(entry => entry.id === 'fastly.geo');
   return [
     "import { enforceExplicitBackends } from 'fastly:backend';",
     ...(execution ? ["import { env } from 'fastly:env';"] : []),
@@ -171,6 +173,7 @@ function bootstrapSource(deployment, runtimeConfig) {
     'if (pulseRuntimeConfig.bindings.dynamicBackends !== true) enforceExplicitBackends();',
     'export const handler = createFastlyJavascriptHandler(application, {',
     '  ...pulseRuntimeConfig,',
+    ...(geo ? ['  clientGeo: true,'] : []),
     `  apis: { ConfigStore, SecretStore, KVStore, Logger${execution ? ', env' : ''} },`,
     '  fetchImplementation: globalThis.fetch.bind(globalThis),',
     '  console: globalThis.console,',

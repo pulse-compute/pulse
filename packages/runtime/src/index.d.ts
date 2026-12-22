@@ -295,6 +295,11 @@ export interface PulseContext extends PulseExecutionContext {
     readonly region: string | undefined;
     /** Fastly sandbox identifier. May span requests in a reused sandbox. */
     readonly traceId: string | undefined;
+    /** Approximate location of the downstream peer, which may be a relay. */
+    readonly geo: {
+      readonly countryCode: string | undefined;
+      readonly region: string | undefined;
+    };
   };
   json(value: unknown, descriptor?: PulseJsonResponseOptions | string): PulseResult;
   text(value: string, options?: PulseResponseOptions): PulseResult;

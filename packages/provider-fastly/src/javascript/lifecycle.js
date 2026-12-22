@@ -25,6 +25,8 @@ function createFastlyJavascriptHandler(application, options = {}) {
       const request = requestForInput(input);
       return await executeFastlyJavascriptApplication(normalizedApplication, request, {
         ...options,
+        // FetchEvent.client is a host boundary. A plain Request has no peer metadata.
+        readClientGeo: options.clientGeo && input !== request ? () => input.client?.geo : undefined,
         signal: options.signal || request.signal
       });
     } catch (error) {

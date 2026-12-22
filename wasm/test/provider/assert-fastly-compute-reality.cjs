@@ -181,6 +181,17 @@ async function main() {
       secretStores: { reality_secrets: { API_TOKEN: secret } },
       kvStores: { reality_state: {} }
     }));
+    fs.appendFileSync(manifestFile, `
+[local_server.geolocation]
+use_default_loopback = false
+format = "inline-toml"
+[local_server.geolocation.addresses."127.0.0.1"]
+country_code = "JP"
+region = "01"
+[local_server.geolocation.addresses."192.0.2.41"]
+country_code = "AU"
+region = "VIC"
+`);
     const localManifest = fs.readFileSync(manifestFile, 'utf8');
     assert.match(localManifest, /^language = "other"$/m, 'native Fastly local packages must be declared as language=other');
 
@@ -206,6 +217,11 @@ async function main() {
     }
     assert.equal(server.child.spawnfile, inspection.binary);
 
+    const location = await fastly.requestFastlyCompute(server, {
+      path: '/location', headers: { 'x-forwarded-for': '192.0.2.41', 'fastly-client-ip': '192.0.2.41' }, timeoutMs: 45000
+    });
+    assert.equal(location.status, 200);
+    assert.equal(location.body.toString(), 'JP/01');
     const execution = await fastly.requestFastlyCompute(server, {
       path: '/execution', headers: { 'fastly-pop': 'spoofed', 'fastly-trace-id': 'spoofed' }, timeoutMs: 45000
     });

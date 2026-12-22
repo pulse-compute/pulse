@@ -221,7 +221,7 @@ class NativePlanBuilder {
     this.localIndex = 0;
     this.effectOrder = 0;
     this.reporting = loggingContract.reportingDescriptor(options.reporting);
-    this.readsExecutionMetadata = false;
+    this.metadataReads = new Set();
     this.enabledLogCount = 0;
     this.prunedLogCount = 0;
     this.summary = {
@@ -521,7 +521,8 @@ class NativePlanBuilder {
         if (!contract.CANONICAL_NATIVE_CONTEXT_READS.includes(key)) {
           this.fail(current, contract.CANONICAL_NATIVE_PLAN_DIAGNOSTIC_CODES.EXPRESSION_UNSUPPORTED, `Context read ctx.${key} is not part of the canonical native context contract.`, { path: ctxPath });
         }
-        if (contract.FASTLY_EXECUTION_READS.includes(key)) this.readsExecutionMetadata = true;
+        const capability = contract.fastlyMetadataCapability(key);
+        if (capability) this.metadataReads.add(capability);
         return Object.freeze({ kind: 'context-read', path: Object.freeze(ctxPath), valueKind: contextValueKind(ctxPath) });
       }
       const resource = ts.isIdentifier(current.expression) && scope.get(current.expression.text)?.resourceId;
@@ -1400,9 +1401,9 @@ class NativePlanBuilder {
       continuations: Object.freeze(continuations),
       states: Object.freeze(states),
       // A disabled log statement drops its entire expression before lowering.
-      // Do not require environment imports for reads that disappeared with it.
+      // Do not require metadata imports for reads that disappeared with it.
       capabilities: Object.freeze([...new Set([...(this.metadata.capabilities || []), ...(this.packageApplication?.capabilities || [])])]
-        .filter(id => id !== 'fastly.execution' || this.readsExecutionMetadata).map(String).sort()),
+        .filter(id => (id !== 'fastly.execution' && id !== 'fastly.geo') || this.metadataReads.has(id)).map(String).sort()),
       schemas: Object.freeze({
         sourceHash: this.metadata.schemaSourceHash,
         ids: Object.freeze([...(this.metadata.schemaIds || [])].map(String)),
