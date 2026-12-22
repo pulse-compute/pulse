@@ -62,6 +62,33 @@ function requestHeaderPairs(request) {
   return Object.freeze(Array.from(request.headers.entries(), ([name, value]) => Object.freeze([name, value])));
 }
 
+const unavailableExecution = Object.freeze({ pop: undefined, region: undefined, traceId: undefined });
+
+// One immutable view per HTTP execution. Even an unavailable value is cached.
+function executionMetadata(env) {
+  function field(key) {
+    let loaded = false;
+    let value;
+    return () => {
+      if (!loaded) {
+        loaded = true;
+        try {
+          const candidate = env?.(key);
+          if (typeof candidate === 'string' && /^[!-~]{1,64}$/.test(candidate)) value = candidate;
+        } catch {
+          // Optional observations must not fail the request.
+        }
+      }
+      return value;
+    };
+  }
+  return Object.freeze(Object.defineProperties({}, {
+    pop: { enumerable: true, get: field('FASTLY_POP') },
+    region: { enumerable: true, get: field('FASTLY_REGION') },
+    traceId: { enumerable: true, get: field('FASTLY_TRACE_ID') }
+  }));
+}
+
 async function executeFastlyJavascriptApplication(application, request, options = {}) {
   if (options.maxDurationMs !== undefined || options.requestBudget !== undefined) {
     throw new runtimeHost.PulseRuntimeContractError('PULSE_REQUEST_DURATION_UNSUPPORTED', 'Fastly JavaScript does not implement the request deadline; select Native.');
@@ -92,6 +119,7 @@ async function executeFastlyJavascriptApplication(application, request, options 
     strict: options.strict === true,
     target: 'javascript',
     provider: 'fastly',
+    fastlyExecution: options.apis?.env ? executionMetadata(options.apis.env) : unavailableExecution,
     reporting: options.reporting,
     log: options.log || createFastlyJavascriptLogEmitter({ console: options.console, logEndpoint: options.bindings?.logEndpoint, Logger: options.apis?.Logger }),
     redactionValues: options.redactionValues,

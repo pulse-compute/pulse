@@ -8,7 +8,10 @@ function prepareNativeRuntimeSupport({
   plan, stages, stageSites, maxStageSites, helpers, applicationErrors,
   stateEnabled, eventEntries, eventReachable, blocks, resumeRequirements
 }) {
-  const imports = runtimeContract.CANONICAL_NATIVE_IMPORTS.filter(([name]) => name !== 'router_error_take' || applicationErrors).map(([name, parameters, results]) => {
+  const imports = runtimeContract.CANONICAL_NATIVE_IMPORTS.filter(([name]) => {
+    if (name === 'request_execution_metadata') return plan.capabilities.includes('fastly.execution');
+    return name !== 'router_error_take' || applicationErrors;
+  }).map(([name, parameters, results]) => {
     const args = parameters.map((type, index) => `arg${index}: ${type}`).join(', ');
     const result = results.length > 0 ? results[0] : 'void';
     return `@external("${runtimeContract.CANONICAL_NATIVE_IMPORT_MODULE}", "${name}") declare function host_${name}(${args}): ${result}`;

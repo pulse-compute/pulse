@@ -220,6 +220,8 @@ function createContext(frame) {
       return decodeSchemaText(id, text, options, { source: 'application-text' });
     },
     ...(eventContext ? {} : { req }),
+    ...(!eventContext && options.provider === 'fastly' && options.fastlyExecution
+      ? { fastly: options.fastlyExecution } : {}),
     state,
     get workspace() { return require('./workspace.js').createNumericWorkspaceContext(effects); },
     get resources() { return require('./resources.js').createResourceContext(options.binaryResources, effects); },

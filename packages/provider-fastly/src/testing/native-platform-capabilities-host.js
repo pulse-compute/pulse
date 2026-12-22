@@ -114,6 +114,7 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
   const url = String(requestInput.url || `https://pulse.test${pathValue.startsWith('/') ? pathValue : `/${pathValue}`}`);
   const requestHeaders = normalizeHeaders(requestInput.headers);
   const trace = [];
+  const environment = Object.entries(options.environment || {}).map(([key, value]) => Buffer.from(`${key}=${value}\0`));
   let monotonicMs = 0;
   const privateUrls = new Set();
   let nextHandle = 10;
@@ -313,6 +314,22 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
       }
     },
     wasi_snapshot_preview1: {
+      environ_sizes_get(count, size) {
+        trace.push({ module: 'wasi_snapshot_preview1', name: 'environ_sizes_get' });
+        writeU32(count, environment.length);
+        writeU32(size, environment.reduce((sum, entry) => sum + entry.length, 0));
+        return options.environmentSizeStatus || 0;
+      },
+      environ_get(entries, pointer) {
+        trace.push({ module: 'wasi_snapshot_preview1', name: 'environ_get' });
+        for (const entry of environment) {
+          writeU32(entries, pointer);
+          new Uint8Array(memory().buffer, pointer, entry.length).set(entry);
+          entries += 4;
+          pointer += entry.length;
+        }
+        return options.environmentReadStatus || 0;
+      },
       fd_write(fd, iovs, count, writtenOut) {
         // WASI errno values, independent of the Fastly status enum.
         if (Number(fd) !== 1) return 8; // BADF

@@ -73,6 +73,18 @@ This catches unsupported behavior before a request reaches a provider runtime. R
 - [`PULSE_FASTLY_BACKEND_REQUIRED`](../reference/diagnostics.md#pulse-fastly-backend-required);
 - [`PULSE_FASTLY_KV_BINDINGS_INVALID`](../reference/diagnostics.md#pulse-fastly-kv-bindings-invalid).
 
+## Fastly Compute execution metadata
+
+Fastly Compute HTTP handlers may read `ctx.fastly.pop`, `ctx.fastly.region`
+and `ctx.fastly.traceId`. These direct reads select the `fastly.execution`
+provider requirement. They are synchronous, have no continuation sites and
+expose neither an SDK nor arbitrary environment lookup. Native uses a fixed
+metadata slot at the portable boundary. The Fastly provider replaces it with
+a bounded, invocation-local snapshot and checks environment imports against
+the plan. JavaScript uses the selected Compute bootstrap and request-local
+getters. [Execution metadata](../packages/provider-fastly.md#compute-execution-metadata)
+documents availability and sandbox identity.
+
 ## Bindings are configuration, not userland APIs
 
 A Fastly provider configuration maps logical canonical resources to deployment bindings:

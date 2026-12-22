@@ -3,6 +3,11 @@ import { grip } from '@pulse-compute/grip/pulsewasm';
 import type { RealityInput, RealityOriginUser, RealityOutput } from './schemas';
 
 export default async function handler(ctx: PulseContext): Promise<PulseResult> {
+  if (ctx.req.path === '/execution') {
+    return ctx.text(ctx.fastly.traceId || 'unavailable', {
+      headers: { 'x-execution-pop': ctx.fastly.pop || 'unavailable', 'x-execution-region': ctx.fastly.region || 'unavailable' }
+    });
+  }
   if (ctx.req.path === '/structured') {
     const input = await ctx.req.json<RealityInput>('reality.Input');
     const apiBase = await ctx.config.get('API_BASE');

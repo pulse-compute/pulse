@@ -85,7 +85,11 @@ assert.match(declarations, /bodyHandle: unknown/);
 assert.match(declarations, /export declare class Router/);
 assert.match(declarations, /param\(name: string\): string \| undefined/);
 assert.match(declarations, /RouterNext = \(error\?: unknown\) => never/);
-assert.doesNotMatch(declarations, /AsyncIterable|Symbol\.asyncIterator|ctx\.fastly|ctx\.cloudflare|providerSdk/i);
+assert.doesNotMatch(declarations, /AsyncIterable|Symbol\.asyncIterator|ctx\.cloudflare|providerSdk/i);
+const fastlyFields = declarations.match(/readonly fastly: \{([^}]+)\}/)?.[1].replace(/\/\*[^]*?\*\//g, '').trim();
+assert.deepEqual(fastlyFields?.split(/;\s*/).filter(Boolean), [
+  'readonly pop: string | undefined', 'readonly region: string | undefined', 'readonly traceId: string | undefined'
+]);
 assert.doesNotMatch(declarations, /bytes\(\)|stream\(\)|transformStream|backgroundTask/i);
 assert.match(pulseDeclarations, /export declare class Pulse extends Router/);
 assert.match(pulseDeclarations, /export type PulseEventDeclaration/);

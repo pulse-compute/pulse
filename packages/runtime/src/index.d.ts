@@ -289,6 +289,13 @@ export interface PulseContext extends PulseExecutionContext {
     close(): PulseResult;
   };
   readonly req: PulseRequest;
+  /** Fastly Compute HTTP only. Missing execution metadata is undefined. */
+  readonly fastly: {
+    readonly pop: string | undefined;
+    readonly region: string | undefined;
+    /** Fastly sandbox identifier. May span requests in a reused sandbox. */
+    readonly traceId: string | undefined;
+  };
   json(value: unknown, descriptor?: PulseJsonResponseOptions | string): PulseResult;
   text(value: string, options?: PulseResponseOptions): PulseResult;
   response(input?: PulseResponseOptions & { readonly body?: string }): PulseResult;

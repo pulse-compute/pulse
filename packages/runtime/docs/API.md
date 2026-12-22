@@ -36,6 +36,7 @@ process, provider SDK, or global network surface behind it.
 | Member | Category | Available in | Purpose |
 |---|---|---|---|
 | [`ctx.req`](#ctxreq) | Context | HTTP handlers and middleware | Method, URL, path, ordered headers, and bounded body reads. |
+| [`ctx.fastly`](#fastly-compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region and sandbox trace ID. |
 | [`ctx.req.header(name)`](#request-metadata-and-headers) | Context | HTTP handlers and middleware | Case-insensitive first-value header lookup. |
 | [`ctx.param(name)`](#ctxparam) | Context | Matched route handlers | Named parameters from the static route pattern. |
 | [`ctx.state`](#ctxstate) | Context | HTTP and event handlers | Invocation-local string state shared across one execution. |
@@ -200,6 +201,15 @@ reject these capabilities. The [bodies guide](https://pulsecompute.io/v1.0.0-rc.
 byte/read/write limits and separates installed output qualification from pending
 installed transform qualification. The production `/server` launcher remains
 qualified for finite HTTP, as described in [Node deployment](https://pulsecompute.io/v1.0.0-rc.1/guides/deploying-node/).
+
+### Fastly Compute execution metadata
+
+Fastly Native and JavaScript HTTP handlers and middleware can read
+`ctx.fastly.pop`, `ctx.fastly.region` and `ctx.fastly.traceId` synchronously.
+Each field is a read-only `string | undefined`. POP and region describe where
+Compute executes. The trace ID identifies a sandbox and can span requests.
+Direct reads require the `fastly.execution` capability. Pulse adds no response
+headers automatically.
 
 ### Request metadata and headers
 

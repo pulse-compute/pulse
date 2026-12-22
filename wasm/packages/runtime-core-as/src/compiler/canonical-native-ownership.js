@@ -1,5 +1,7 @@
 'use strict';
 
+const { FASTLY_EXECUTION_READS } = require('@pulse-compute/wasm-contracts/handler/canonical-native-plan');
+
 // Private Fastly realization selector, never an authoring or host ABI option.
 const HANDLE_OWNERSHIP_POLICY = 'fastly-handle-tracing-v1';
 const { CANONICAL_NATIVE_PURE_HELPER_VERSION,
@@ -43,7 +45,7 @@ function prepareHandleOwnership({ plan, policy, schemaActive, budgeted, expressi
       || e.kind === 'pure-helper-call' && !(plan.helpers || []).some(h => h.id === e.helperId && h.version === CANONICAL_NATIVE_PURE_HELPER_VERSION)
       || e.kind === 'intrinsic' && !intrinsics.has(e.name)
       || e.kind === 'method-call' && !['string.trim', 'text', 'json', 'header'].includes(e.method)
-      || e.kind === 'context-read' && !['req.method', 'req.url', 'req.path', 'req.headers'].includes((e.path || []).join('.'))) decline('unaudited-expression');
+      || e.kind === 'context-read' && ![...FASTLY_EXECUTION_READS, 'req.method', 'req.url', 'req.path', 'req.headers'].includes((e.path || []).join('.'))) decline('unaudited-expression');
   }
   function statements(body, inLoop = false) {
     for (const s of body || []) {

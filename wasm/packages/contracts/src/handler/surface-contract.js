@@ -5,6 +5,9 @@ const HANDLER_SURFACE_CONTRACT_ID = 'pulse.handler-surface';
 // Optional extension: call-free plans retain their existing format and identity.
 const CALLABLE_COMPUTATION_VERSION = 'pulse.computation-call.v1';
 
+// Stable execution metadata slots. No author-supplied environment keys.
+const FASTLY_EXECUTION_READS = Object.freeze(['fastly.pop', 'fastly.region', 'fastly.traceId']);
+
 const HANDLER_SURFACE_CLASSES = Object.freeze([
   'handler-wrapper',
   'sync',
@@ -104,6 +107,17 @@ const HANDLER_SURFACE_DEFINITIONS = Object.freeze([
     nativeBehavior: 'direct-context-lookup',
     status: 'existing-alias-normalization'
   }),
+  ...FASTLY_EXECUTION_READS.map(path => surface({
+    id: `ctx.${path}`,
+    class: 'sync',
+    canonicalOperation: `context.${path}`,
+    publicForms: [`ctx.${path}`],
+    awaitPolicy: 'optional-redundant-warning',
+    validPositions: ['expression', 'return', 'condition'],
+    targetSupport: { javascript: true, native: true },
+    nativeBehavior: 'provider-execution-metadata',
+    status: 'supported'
+  })),
   surface({
     id: 'ctx.req.method',
     class: 'sync',
@@ -694,6 +708,7 @@ function defaultHandlerSurfaceContract() {
 }
 
 module.exports = {
+  FASTLY_EXECUTION_READS,
   CALLABLE_COMPUTATION_VERSION,
   HANDLER_SURFACE_CONTRACT_VERSION,
   HANDLER_AUTHORING_POLICY_VERSION,

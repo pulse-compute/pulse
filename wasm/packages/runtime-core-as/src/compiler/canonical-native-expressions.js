@@ -1,5 +1,7 @@
 'use strict';
 
+const { FASTLY_EXECUTION_READS } = require('@pulse-compute/wasm-contracts/handler/canonical-native-plan');
+
 // Alias and retention decisions stay private. Control receives stable names;
 // declaration rendering remains deferred until final source assembly.
 function prepareNativeExpressions({
@@ -91,6 +93,11 @@ function prepareNativeExpressions({
         break;
       case 'context-read': {
         const key = (expression.path || []).join('.');
+        const slot = FASTLY_EXECUTION_READS.indexOf(key);
+        if (slot >= 0) {
+          emit(`return host_request_execution_metadata(${slot})`);
+          break;
+        }
         const calls = {
           'req.method': 'host_request_method()',
           'req.url': 'host_request_url()',

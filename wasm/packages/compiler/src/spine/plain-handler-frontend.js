@@ -304,6 +304,9 @@ function analyzeHandler(sourceFile, handler, ctxName, diagnostics, schemaBundleI
       if (forbiddenRoots.has(node.expression.text) || node.expression.text === 'Function') reject(node, 'PULSE_CANONICAL_AMBIENT_AUTHORITY_UNSUPPORTED', `Ambient ${node.expression.text} authority is not available in canonical user scope.`, { identifier: node.expression.text });
     }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      if (ts.isPropertyAccessExpression(node) && recognizeHandlerSurface(node, { ctxName })?.surfaceId.startsWith('ctx.fastly.')) {
+        capabilities.add('fastly.execution');
+      }
       const root = rootIdentifier(node);
       if (root && forbiddenRoots.has(root)) reject(node, 'PULSE_CANONICAL_AMBIENT_AUTHORITY_UNSUPPORTED', `Ambient ${root} authority is not available in canonical user scope.`, { identifier: root });
     }

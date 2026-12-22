@@ -102,6 +102,7 @@ const CANONICAL_NATIVE_IMPORTS = Object.freeze([
   ['request_method', [], ['i32']],
   ['request_url', [], ['i32']],
   ['request_path', [], ['i32']],
+  ['request_execution_metadata', ['i32'], ['i32']],
   ['request_headers', [], ['i32']],
   ['request_header', ['i32'], ['i32']],
   ['request_text', [], ['i32']],
