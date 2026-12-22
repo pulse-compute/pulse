@@ -59,12 +59,18 @@ const faults = [
   ['late-state', cancelled, {...timeout,delay:'state'}],
   ['late-read', read, {...timeout,cached:'cached',delay:'read'}],
   ['late-origin', cancelled, {...timeout,slowOrigin:true}],
+  ['transport-cleanup-error', cancelled, {sendStatus:1,status:502,expected:'Bad Gateway',fail:['cancel'],cleanup:true}],
+  ['transport-expiry-during-dispose', cancelled, {...timeout,sendStatus:1,delay:'cancel'}],
   ['late-insert', inserted+' abandon close', {...timeout,delay:'insert'}],
   ['late-write', abandoned, {...timeout,delay:'write'}],
   ['late-writer-close', written, {...timeout,delay:'writer.close'}],
   ['duplicate', written, {path:'/duplicate',duplicate:true}],
   ['trap', lookup, {text:'test-trap',trap:true}],
   ['terminate', inserted, {terminate:true}],
+  ['interrupt-early-send', cancelled, {text:'',interruptSend:true}],
+  ['interrupt-timeout-send', cancelled, {slowOrigin:true,interruptSend:true}],
+  ['interrupt-failed-cleanup-send', cancelled, {text:'',fail:['cancel'],interruptSend:true}],
+  ['interrupt-committed-send', written, {interruptSend:true}],
   ['fresh-after-termination', written]
 ];
 
@@ -93,6 +99,13 @@ function inject({native,plan,options}, name, expectedCalls, o={}) {
     attachReturningHost(host) {
       const {imports,alloc,bodies,bodyBytes,writeU32,view} = host;
       trace = host.trace;
+      // Simulate an exit at the host boundary, before the invocation epilogue.
+      if (o.interruptSend) imports.fastly_http_resp.send_downstream = () => {
+        assert.equal(calls.join(' '),expectedCalls);
+        assert(!live);
+        assert.equal(body,undefined);
+        throw stopped;
+      };
       const check = h => { assert(live); assert.equal(h,910); };
       const open = (out,writing) => {
         assert.equal(body,undefined);
@@ -155,7 +168,9 @@ function inject({native,plan,options}, name, expectedCalls, o={}) {
     }
   });
   const sends = () => trace.filter(t=>t.name==='send_downstream').length;
-  if (o.trap || o.terminate) {
+  if (o.interruptSend) {
+    assert.throws(run,e=>e===stopped);
+  } else if (o.trap || o.terminate) {
     assert.throws(run,o.trap ? WebAssembly.RuntimeError : e=>e===stopped);
     assert.equal(sends(),0);
     assert(live); // Instance termination skipped normal dispose. No fabricated cleanup.

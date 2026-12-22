@@ -694,9 +694,12 @@ provides `<entry>_run(...inputs): PulseResult` and `<entry>_dispose(): void`.
 Inputs map to `string`, `f64` and `bool` in order. Return `new PulseResult(status)`
 and add fields with `.text(name, value)`, `.numeric(name, value)` or
 `.flag(name, value)`. Check `pulseReturningActive()` between calls. Dispose runs
-once per selected operation on ordinary invocation close even for untaken
-branches. Do not depend on cleanup after traps. The package must safely
-release outstanding resources and bound work within synchronous host calls.
+once per selected operation, including operations on untaken branches.
+Fastly Native disposes before downstream send. If the send path is skipped,
+ordinary invocation close performs the cleanup instead. A slow disposer can
+consume the remaining request budget and turn a normal response into a 504.
+Keep disposal bounded and handle resources that were never acquired or have
+already been released. A trap can prevent cleanup.
 
 For a bounded operation also define `<entry>_skip(): PulseResult`. Return
 a declared variant without starting host work. The driver calls this in
@@ -748,8 +751,9 @@ the following optional Fastly Native helpers.
 
 For best-effort cleanup, pass each host status to
 `pulseReturningCleanup(status: i32)`. It returns the supplied status and
-latches a failure on any nonzero value, even during normal disposal after
-the response. The returning module exposes the bit through
+latches a failure on any nonzero value, including during disposal. The
+failure bit alone does not change the response or replace a prior error.
+The returning module exposes the bit through
 `pulse_fastly_returning_cleanup_failed()`. No host details enter the flag.
 Use the read-only `PulseResult.status` to preserve an existing failure when
 cleanup also fails. The package decides how to report a failed close after
