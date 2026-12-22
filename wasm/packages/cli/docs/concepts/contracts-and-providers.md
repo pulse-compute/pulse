@@ -92,6 +92,12 @@ and geo lookup imports together only for this capability. JavaScript reads
 the Compute event's client data lazily. The provider projects only the two
 [client location codes](../packages/provider-fastly.md#client-geolocation).
 
+Direct reads of `ctx.fastly.device.isMobile`, `ctx.fastly.device.isTablet`
+and `ctx.fastly.device.isBot` select the independent `fastly.device` capability.
+These slots carry optional booleans. The provider resolves the three
+[device flags](../packages/provider-fastly.md#device-classification) together
+on first use. The lookup adds no backend request or continuation site.
+
 ## Bindings are configuration, not userland APIs
 
 A Fastly provider configuration maps logical canonical resources to deployment bindings:

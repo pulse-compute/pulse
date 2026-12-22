@@ -118,7 +118,8 @@ const FASTLY_NATIVE_SIZE_OPTIMIZATION = EXPERIMENTAL_NATIVE_SIZE_OPTIMIZATION;
 
 const METADATA_IMPORTS = Object.freeze({
   'fastly.execution': Object.freeze(['wasi_snapshot_preview1:environ_sizes_get', 'wasi_snapshot_preview1:environ_get']),
-  'fastly.geo': Object.freeze(['fastly_http_downstream:downstream_client_ip_addr', 'fastly_geo:lookup'])
+  'fastly.geo': Object.freeze(['fastly_http_downstream:downstream_client_ip_addr', 'fastly_geo:lookup']),
+  'fastly.device': Object.freeze(['fastly_device_detection:lookup'])
 });
 
 const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
@@ -1029,20 +1030,28 @@ function metadataSource(plan) {
   if (!hasMetadata(plan)) return [];
   const execution = plan.capabilities.includes('fastly.execution');
   const geo = plan.capabilities.includes('fastly.geo');
+  const device = plan.capabilities.includes('fastly.device');
   return [
     ...(execution ? [fs.readFileSync(path.join(__dirname, 'execution-metadata.as.ts'), 'utf8')] : []),
     ...(geo ? [fs.readFileSync(path.join(__dirname, 'client-geo.as.ts'), 'utf8')] : []),
+    ...(device ? [fs.readFileSync(path.join(__dirname, 'device.as.ts'), 'utf8')] : []),
     'function host_request_execution_metadata(slot: i32): i32 {',
     ...(execution ? ['  if (slot >= 0 && slot <= 2) return __meta_read(slot)'] : []),
     ...(geo ? ['  if (slot == 3 || slot == 4) return __geo_read(slot)'] : []),
+    ...(device ? ['  if (slot >= 5 && slot <= 7) return __device_read(slot)'] : []),
     '  return host_value_undefined()',
     '}'
   ];
 }
 
-// Bind both pairs independently to the plan, including during artifact reuse.
+// Bind each metadata capability independently to the plan, including during artifact reuse.
 function assertExecutionImports(plan, imports) {
   const names = new Set(imports.map(row => `${row.module}:${row.name}`));
+  // The header getter is also used by other capabilities.
+  if (plan?.capabilities?.includes('fastly.device') && !names.has('fastly_http_req:header_value_get')) {
+    fail('Fastly device classification requires the request header getter.',
+      'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORT_UNSUPPORTED', { capability: 'fastly.device' });
+  }
   for (const [capability, keys] of Object.entries(METADATA_IMPORTS)) {
     const selected = plan?.capabilities?.includes(capability) === true;
     if (keys.some(key => names.has(key) !== selected)) {

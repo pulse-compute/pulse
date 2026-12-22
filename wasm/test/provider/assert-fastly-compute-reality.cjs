@@ -191,6 +191,20 @@ region = "01"
 [local_server.geolocation.addresses."192.0.2.41"]
 country_code = "AU"
 region = "VIC"
+[local_server.device_detection]
+format = "inline-toml"
+[local_server.device_detection.user_agents."TestPhone"]
+user_agent = {}
+os = {}
+device = { is_mobile = true, is_tablet = false, is_bot = false }
+[local_server.device_detection.user_agents."TestTablet"]
+user_agent = {}
+os = {}
+device = { is_mobile = false, is_tablet = true }
+[local_server.device_detection.user_agents."TestBot"]
+user_agent = {}
+os = {}
+device = { is_bot = true }
 `);
     const localManifest = fs.readFileSync(manifestFile, 'utf8');
     assert.match(localManifest, /^language = "other"$/m, 'native Fastly local packages must be declared as language=other');
@@ -217,6 +231,16 @@ region = "VIC"
     }
     assert.equal(server.child.spawnfile, inspection.binary);
 
+    for (const [agent, mobile, tablet, bot] of [
+      ['TestPhone', true, false, false], ['TestTablet', false, true, null],
+      ['TestBot', null, null, true], ['Unmapped', null, null, null]
+    ]) {
+      const device = await fastly.requestFastlyCompute(server, {
+        path: '/device', headers: { 'user-agent': agent, 'x-device-mobile': 'true' }, timeoutMs: 45000
+      });
+      assert.equal(device.status, 200);
+      assert.deepEqual(JSON.parse(device.body.toString()), { mobile, tablet, bot });
+    }
     const location = await fastly.requestFastlyCompute(server, {
       path: '/location', headers: { 'x-forwarded-for': '192.0.2.41', 'fastly-client-ip': '192.0.2.41' }, timeoutMs: 45000
     });

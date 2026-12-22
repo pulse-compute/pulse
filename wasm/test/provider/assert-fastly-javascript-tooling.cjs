@@ -101,19 +101,27 @@ export default app`;
     const entry = fs.readFileSync(result.files.entry, 'utf8');
     assert.match(entry, /import .*env.* from 'fastly:env'/);
     assert.match(entry, /apis: .*Logger, env/);
-    assert.doesNotMatch(entry, /clientGeo: true/);
+    assert.doesNotMatch(entry, /clientGeo: true|fastly:device/);
     fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly.pop', 'ctx.fastly.geo.countryCode'));
     const geo = parseJson(run(['build', '--json'], root));
     const geoEntry = fs.readFileSync(geo.files.entry, 'utf8');
     assert.match(geoEntry, /clientGeo: true/);
-    assert.doesNotMatch(geoEntry, /fastly:env/);
-    fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly.pop', 'ctx.fastly.geo.region || ctx.fastly.pop'));
+    assert.doesNotMatch(geoEntry, /fastly:env|fastly:device/);
+    const withDevice = source.replace("ctx.fastly.pop || 'unknown'", "ctx.fastly.device.isBot ? 'bot' : 'other'");
+    fs.writeFileSync(path.join(root, 'index.ts'), withDevice);
+    const device = parseJson(run(['build', '--json'], root));
+    const deviceEntry = fs.readFileSync(device.files.entry, 'utf8');
+    assert.match(deviceEntry, /import .*Device.* from 'fastly:device'/);
+    assert.match(deviceEntry, /apis: .*Logger, Device/);
+    assert.doesNotMatch(deviceEntry, /fastly:env|clientGeo: true/);
+    fs.writeFileSync(path.join(root, 'index.ts'), withDevice.replace("'other'", "ctx.fastly.geo.region || ctx.fastly.pop || 'other'"));
     for (const profile of ['server', 'nativeServer']) {
       const rejected = run(['build', '--profile', profile, '--json'], root);
       assert.notEqual(rejected.status, 0);
       assert.equal(JSON.parse(rejected.stderr).error.code, 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED');
       assert.match(rejected.stderr, /fastly\.execution/);
       assert.match(rejected.stderr, /fastly\.geo/);
+      assert.match(rejected.stderr, /fastly\.device/);
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

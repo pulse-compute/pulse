@@ -7,6 +7,7 @@ const CANONICAL_PROVIDER_CAPABILITIES = Object.freeze([
   'request',
   'fastly.execution',
   'fastly.geo',
+  'fastly.device',
   'package.invoke',
   'host.extension',
   'request.body.forward',

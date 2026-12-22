@@ -157,9 +157,11 @@ function bootstrapSource(deployment, runtimeConfig) {
   const capabilities = deployment.targetSupport?.project?.capabilities || [];
   const execution = capabilities.some(entry => entry.id === 'fastly.execution');
   const geo = capabilities.some(entry => entry.id === 'fastly.geo');
+  const device = capabilities.some(entry => entry.id === 'fastly.device');
   return [
     "import { enforceExplicitBackends } from 'fastly:backend';",
     ...(execution ? ["import { env } from 'fastly:env';"] : []),
+    ...(device ? ["import { Device } from 'fastly:device';"] : []),
     "import { Logger } from 'fastly:logger';",
     "import { ConfigStore } from 'fastly:config-store';",
     "import { KVStore } from 'fastly:kv-store';",
@@ -174,7 +176,7 @@ function bootstrapSource(deployment, runtimeConfig) {
     'export const handler = createFastlyJavascriptHandler(application, {',
     '  ...pulseRuntimeConfig,',
     ...(geo ? ['  clientGeo: true,'] : []),
-    `  apis: { ConfigStore, SecretStore, KVStore, Logger${execution ? ', env' : ''} },`,
+    `  apis: { ConfigStore, SecretStore, KVStore, Logger${execution ? ', env' : ''}${device ? ', Device' : ''} },`,
     '  fetchImplementation: globalThis.fetch.bind(globalThis),',
     '  console: globalThis.console,',
     '  schemaCodecs',

@@ -71,7 +71,7 @@ const CANONICAL_NATIVE_EXPRESSION_KINDS = Object.freeze([
   'spread'
 ]);
 
-const { FASTLY_EXECUTION_READS, fastlyMetadataCapability } = require('./surface-contract.js');
+const { FASTLY_EXECUTION_READS, FASTLY_METADATA_CAPABILITIES, fastlyMetadataCapability } = require('./surface-contract.js');
 const CANONICAL_NATIVE_CONTEXT_READS = Object.freeze([
   ...FASTLY_EXECUTION_READS,
   'req.method',
@@ -207,6 +207,7 @@ module.exports = Object.freeze({
   CANONICAL_NATIVE_STATEMENT_KINDS,
   CANONICAL_NATIVE_EXPRESSION_KINDS,
   FASTLY_EXECUTION_READS,
+  FASTLY_METADATA_CAPABILITIES,
   fastlyMetadataCapability,
   CANONICAL_NATIVE_CONTEXT_READS,
   CANONICAL_NATIVE_INTRINSICS,
