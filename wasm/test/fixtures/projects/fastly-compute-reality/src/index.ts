@@ -3,6 +3,11 @@ import { grip } from '@pulse-compute/grip/pulsewasm';
 import type { RealityInput, RealityOriginUser, RealityOutput } from './schemas';
 
 export default async function handler(ctx: PulseContext): Promise<PulseResult> {
+  if (ctx.req.path === '/location') {
+    const country = ctx.fastly.geo.countryCode || 'unknown';
+    const subdivision = ctx.fastly.geo.region || 'unknown';
+    return ctx.text(country + '/' + subdivision);
+  }
   if (ctx.req.path === '/execution') {
     return ctx.text(ctx.fastly.traceId || 'unavailable', {
       headers: { 'x-execution-pop': ctx.fastly.pop || 'unavailable', 'x-execution-region': ctx.fastly.region || 'unavailable' }

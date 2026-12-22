@@ -85,6 +85,13 @@ the plan. JavaScript uses the selected Compute bootstrap and request-local
 getters. [Execution metadata](../packages/provider-fastly.md#compute-execution-metadata)
 documents availability and sandbox identity.
 
+Direct reads of `ctx.fastly.geo.countryCode` and `ctx.fastly.geo.region` select
+`fastly.geo` independently. They share the synchronous metadata interface with
+execution fields, using separate slots. Native admits the downstream address
+and geo lookup imports together only for this capability. JavaScript reads
+the Compute event's client data lazily. The provider projects only the two
+[client location codes](../packages/provider-fastly.md#client-geolocation).
+
 ## Bindings are configuration, not userland APIs
 
 A Fastly provider configuration maps logical canonical resources to deployment bindings:

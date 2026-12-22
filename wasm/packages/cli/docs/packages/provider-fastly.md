@@ -287,6 +287,39 @@ Pulse adds no headers, log fields or cache keys automatically. If a diagnostic
 response needs this data, add headers after cache retrieval and keep per-request
 identifiers out of shared cached responses.
 
+### Client geolocation
+
+Fastly Native and JavaScript HTTP handlers and middleware can read two
+optional strings. Direct reads select `fastly.geo` independently of
+`fastly.execution`. Node targets reject this requirement at build time.
+
+| Field | Fastly geo field | Accepted form |
+| --- | --- | --- |
+| `ctx.fastly.geo.countryCode` | `country_code` | Two uppercase ASCII letters, such as `JP` |
+| `ctx.fastly.geo.region` | `region` | One to three uppercase ASCII letters or digits, such as `01` |
+
+```ts
+app.get('/health', async ctx => {
+  const country = ctx.fastly.geo.countryCode || 'unknown'
+  const subdivision = ctx.fastly.geo.region || 'unknown'
+  ctx.log.info('country=' + country + ' subdivision=' + subdivision)
+  return ctx.text('ok')
+})
+```
+
+`ctx.fastly.region` describes the executing POP. `ctx.fastly.geo.region`
+describes the approximate location of the connecting client, which may be
+a relay or shield. Use the country alongside the subdivision. Treat these
+values as observations and keep them out of authorization decisions.
+
+The first read snapshots both fields for the request, including misses.
+Native looks up the downstream IPv4 or IPv6 address with a 4 KiB response
+limit. JavaScript reads the Compute event's client geo record. Missing or
+invalid fields yield `undefined` independently. A failed lookup or oversized
+Native record leaves both fields undefined. Pulse ignores forwarding headers
+for this lookup and exposes neither the peer address nor the full record.
+There are no automatic changes to headers, logging or cache keys.
+
 ### Native request-timeout diagnostics
 
 Timeout diagnostics are a build-time opt-in, disabled by default. Set

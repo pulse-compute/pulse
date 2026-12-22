@@ -92,19 +92,28 @@ export default defineConfig((_scope) => ({
   server: { host: 'node', target: 'javascript' },
   nativeServer: { host: 'node', target: 'native' }
 }))`);
-    fs.writeFileSync(path.join(root, 'index.ts'), `import { Router } from '@pulse-compute/runtime'
+    const source = `import { Router } from '@pulse-compute/runtime'
 const app = new Router()
 app.get('/', async ctx => ctx.text(ctx.fastly.pop || 'unknown'))
-export default app`);
+export default app`;
+    fs.writeFileSync(path.join(root, 'index.ts'), source);
     const result = parseJson(run(['build', '--json'], root));
     const entry = fs.readFileSync(result.files.entry, 'utf8');
     assert.match(entry, /import .*env.* from 'fastly:env'/);
     assert.match(entry, /apis: .*Logger, env/);
+    assert.doesNotMatch(entry, /clientGeo: true/);
+    fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly.pop', 'ctx.fastly.geo.countryCode'));
+    const geo = parseJson(run(['build', '--json'], root));
+    const geoEntry = fs.readFileSync(geo.files.entry, 'utf8');
+    assert.match(geoEntry, /clientGeo: true/);
+    assert.doesNotMatch(geoEntry, /fastly:env/);
+    fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly.pop', 'ctx.fastly.geo.region || ctx.fastly.pop'));
     for (const profile of ['server', 'nativeServer']) {
       const rejected = run(['build', '--profile', profile, '--json'], root);
       assert.notEqual(rejected.status, 0);
       assert.equal(JSON.parse(rejected.stderr).error.code, 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED');
       assert.match(rejected.stderr, /fastly\.execution/);
+      assert.match(rejected.stderr, /fastly\.geo/);
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

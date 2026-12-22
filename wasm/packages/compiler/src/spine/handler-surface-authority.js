@@ -308,9 +308,14 @@ function recognizeHandlerSurface(node, options = {}) {
 
   if (ts.isPropertyAccessExpression(current)) {
     const receiver = expressionFor(current.expression, options);
-    if (receiver && ts.isPropertyAccessExpression(receiver) && isIdentifierNamed(receiver.expression, ctxName, options) && receiver.name.text === 'fastly') {
-      const path = `fastly.${current.name.text}`;
-      if (contract.FASTLY_EXECUTION_READS.includes(path)) return createRecognition(`ctx.${path}`, current, {}, options);
+    if (receiver && ts.isPropertyAccessExpression(receiver)) {
+      const geo = receiver.name.text === 'geo';
+      const namespace = geo ? expressionFor(receiver.expression, options) : receiver;
+      if (namespace && ts.isPropertyAccessExpression(namespace) && namespace.name.text === 'fastly'
+        && isIdentifierNamed(namespace.expression, ctxName, options)) {
+        const path = `fastly.${geo ? 'geo.' : ''}${current.name.text}`;
+        if (contract.fastlyMetadataCapability(path)) return createRecognition(`ctx.${path}`, current, {}, options);
+      }
     }
     if (receiver && ts.isPropertyAccessExpression(receiver) && isIdentifierNamed(receiver.expression, ctxName, options) && receiver.name.text === 'req') {
       const surfaceId = Object.freeze({
@@ -481,7 +486,7 @@ function capabilityForHandlerSurface(fact) {
   if (fact.detail?.provider) return fact.detail.provider.capability;
   if (fact.detail?.packageEffect) return String(fact.detail.packageEffect.capability || fact.detail.packageEffect.kind);
   const id = fact.surfaceId;
-  if (id.startsWith('ctx.fastly.')) return 'fastly.execution';
+  if (id.startsWith('ctx.fastly.')) return contract.fastlyMetadataCapability(id.slice(4));
   if (id === 'ctx.req.body') return 'request.body.forward';
   if (id.startsWith('ctx.fetch.')) return 'fetch';
   if (id.startsWith('ctx.req.')) return id.slice(4);

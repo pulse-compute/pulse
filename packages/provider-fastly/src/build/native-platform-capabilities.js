@@ -116,6 +116,11 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITIES_MAX_WASM_BYTES = DEFAULT_FASTLY_MAX_WA
 const FASTLY_NATIVE_PLATFORM_CAPABILITIES_BUFFER_BYTES = 65536;
 const FASTLY_NATIVE_SIZE_OPTIMIZATION = EXPERIMENTAL_NATIVE_SIZE_OPTIMIZATION;
 
+const METADATA_IMPORTS = Object.freeze({
+  'fastly.execution': Object.freeze(['wasi_snapshot_preview1:environ_sizes_get', 'wasi_snapshot_preview1:environ_get']),
+  'fastly.geo': Object.freeze(['fastly_http_downstream:downstream_client_ip_addr', 'fastly_geo:lookup'])
+});
+
 const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
   ...require('./native-body-forwarding.js').IMPORTS.map(key => Object.freeze(key.split(':'))),
   ...conditionalKv.KV_IMPORTS.map((key) => Object.freeze(key.split(':'))),
@@ -161,8 +166,7 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
   Object.freeze(['fastly_kv_store', 'delete_wait']),
   Object.freeze(['fastly_log', 'endpoint_get']),
   Object.freeze(['fastly_log', 'write']),
-  Object.freeze(['wasi_snapshot_preview1', 'environ_sizes_get']),
-  Object.freeze(['wasi_snapshot_preview1', 'environ_get']),
+  ...Object.values(METADATA_IMPORTS).flat().map(key => Object.freeze(key.split(':'))),
   Object.freeze(['wasi_snapshot_preview1', 'fd_write']),
   Object.freeze(['wasi_snapshot_preview1', 'clock_time_get'])
 ].filter(([module, name], index, entries) => entries.findIndex((item) => item[0] === module && item[1] === name) === index));
@@ -713,7 +717,7 @@ function validatePlanBoundary(plan, options = {}) {
     });
   }
   const platformEffects = effects.filter((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind));
-  if (platformEffects.length === 0 && !plan.capabilities?.includes('fastly.execution') && options.requirePlatformCapability !== false) {
+  if (platformEffects.length === 0 && !hasMetadata(plan) && options.requirePlatformCapability !== false) {
     fail('Pass98 requires at least one Fastly platform capability effect.', 'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITY_REQUIRED');
   }
   const packageEffects = effects.filter((effect) => effect.package || effect.contractId);
@@ -1017,14 +1021,34 @@ function planRequiresFetchBodyRead(plan) {
   return visit(plan.entry) || visit(plan.handlers) || visit(plan.stages) || visit(plan.helpers);
 }
 
-// The toolchain ceiling covers all applications. Bind environment access to
-// the selected application as well, including reuse during packaging.
+function hasMetadata(plan) {
+  return Object.keys(METADATA_IMPORTS).some(id => plan.capabilities?.includes(id));
+}
+
+function metadataSource(plan) {
+  if (!hasMetadata(plan)) return [];
+  const execution = plan.capabilities.includes('fastly.execution');
+  const geo = plan.capabilities.includes('fastly.geo');
+  return [
+    ...(execution ? [fs.readFileSync(path.join(__dirname, 'execution-metadata.as.ts'), 'utf8')] : []),
+    ...(geo ? [fs.readFileSync(path.join(__dirname, 'client-geo.as.ts'), 'utf8')] : []),
+    'function host_request_execution_metadata(slot: i32): i32 {',
+    ...(execution ? ['  if (slot >= 0 && slot <= 2) return __meta_read(slot)'] : []),
+    ...(geo ? ['  if (slot == 3 || slot == 4) return __geo_read(slot)'] : []),
+    '  return host_value_undefined()',
+    '}'
+  ];
+}
+
+// Bind both pairs independently to the plan, including during artifact reuse.
 function assertExecutionImports(plan, imports) {
-  const selected = plan?.capabilities?.includes('fastly.execution') === true;
-  const names = new Set(imports.filter(row => row.module === 'wasi_snapshot_preview1').map(row => row.name));
-  if (['environ_sizes_get', 'environ_get'].some(name => names.has(name) !== selected)) {
-    fail('Fastly execution metadata imports do not match the application plan.',
-      'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORT_UNSUPPORTED', { selected });
+  const names = new Set(imports.map(row => `${row.module}:${row.name}`));
+  for (const [capability, keys] of Object.entries(METADATA_IMPORTS)) {
+    const selected = plan?.capabilities?.includes(capability) === true;
+    if (keys.some(key => names.has(key) !== selected)) {
+      fail('Fastly metadata imports do not match the application plan.',
+        'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORT_UNSUPPORTED', { capability, selected });
+    }
   }
 }
 
@@ -1040,9 +1064,8 @@ function requiredImportsForPlan(plan, bindings) {
     'fastly_http_body:new',
     'fastly_http_body:write'
   ]);
-  if (plan.capabilities?.includes('fastly.execution')) {
-    keys.add('wasi_snapshot_preview1:environ_sizes_get');
-    keys.add('wasi_snapshot_preview1:environ_get');
+  for (const [id, imports] of Object.entries(METADATA_IMPORTS)) {
+    if (plan.capabilities?.includes(id)) for (const key of imports) keys.add(key);
   }
   if (bindings && bindings.maxDurationMs !== undefined) {
     keys.add('wasi_snapshot_preview1:clock_time_get');
@@ -2262,8 +2285,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
     require('./native-request-body.js').runtimeSource(),
     require('./native-request-headers.js').runtimeSource(),
     require('./native-header-lookup.js').runtimeSource(),
-    ...(plan.capabilities?.includes('fastly.execution')
-      ? [fs.readFileSync(path.join(__dirname, 'execution-metadata.as.ts'), 'utf8')] : []),
+    ...metadataSource(plan),
     fs.readFileSync(path.join(__dirname, 'native-transport-details.as.ts'), 'utf8'),
     require('./native-fetch-errors.js').runtimeSource(dynamicBackends.active(bindings)),
     require('./native-fetch-deadlines.js').runtimeSource(plan, fetchAccounting),
@@ -2410,7 +2432,7 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
       schemas: 'fetch JSON decode and structured response encode',
       opaqueResponse: 'origin fetch response/body handles and direct GRIP hold responses pass through without JavaScript runtime ownership',
       transportErrors: 'host status failures remain distinct from HTTP response status',
-      platformCapabilities: plan.capabilities?.includes('fastly.execution') || (plan.effects || []).some((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind)),
+      platformCapabilities: hasMetadata(plan) || (plan.effects || []).some((effect) => FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS.has(effect.kind)),
       canonicalBuildLifecycle: options.canonicalBuild === true,
       realFastlyExecution: false
     }),

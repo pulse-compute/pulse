@@ -428,6 +428,26 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
         return FASTLY_STATUS_OK;
       }
     },
+    fastly_http_downstream: {
+      downstream_client_ip_addr(handle, address, written) {
+        trace.push({ module: 'fastly_http_downstream', name: 'downstream_client_ip_addr' });
+        if (handle !== downstreamRequestHandle) return FASTLY_STATUS_BADF;
+        const bytes = options.clientAddress || [];
+        writeU32(written, bytes.length);
+        if (bytes.length <= 16) new Uint8Array(memory().buffer, address, bytes.length).set(bytes);
+        return options.clientAddressStatus || 0;
+      }
+    },
+    fastly_geo: {
+      lookup(address, length, buffer, capacity, written) {
+        trace.push({ module: 'fastly_geo', name: 'lookup', length });
+        if (!readBytes(address, length).equals(Buffer.from(options.clientAddress))) return FASTLY_STATUS_BADF;
+        if (options.geoStatus) return options.geoStatus;
+        const status = writeUtf8(options.geoPayload || '', buffer, capacity, written);
+        if (options.geoWritten !== undefined) writeU32(written, options.geoWritten);
+        return status;
+      }
+    },
     fastly_http_req: {
       register_dynamic_backend: dynamicBackends.register,
       body_downstream_get(requestOut, bodyOut) {

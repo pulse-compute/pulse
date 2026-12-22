@@ -36,7 +36,7 @@ process, provider SDK, or global network surface behind it.
 | Member | Category | Available in | Purpose |
 |---|---|---|---|
 | [`ctx.req`](#ctxreq) | Context | HTTP handlers and middleware | Method, URL, path, ordered headers, and bounded body reads. |
-| [`ctx.fastly`](#fastly-compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region and sandbox trace ID. |
+| [`ctx.fastly`](#fastly-compute-execution-metadata) | Context | Fastly Compute HTTP handlers and middleware | Read-only execution POP, region, sandbox trace ID and client location codes. |
 | [`ctx.req.header(name)`](#request-metadata-and-headers) | Context | HTTP handlers and middleware | Case-insensitive first-value header lookup. |
 | [`ctx.param(name)`](#ctxparam) | Context | Matched route handlers | Named parameters from the static route pattern. |
 | [`ctx.state`](#ctxstate) | Context | HTTP and event handlers | Invocation-local string state shared across one execution. |
@@ -210,6 +210,12 @@ Each field is a read-only `string | undefined`. POP and region describe where
 Compute executes. The trace ID identifies a sandbox and can span requests.
 Direct reads require the `fastly.execution` capability. Pulse adds no response
 headers automatically.
+
+The independent `fastly.geo` capability provides two optional read-only strings.
+`ctx.fastly.geo.countryCode` is the connecting client's country code and
+`ctx.fastly.geo.region` is its subdivision code. Both targets look up the
+location on first access and return `undefined` for each unavailable field.
+The peer may be a relay or shield. Treat location as approximate.
 
 ### Request metadata and headers
 

@@ -62,10 +62,31 @@ function requestHeaderPairs(request) {
   return Object.freeze(Array.from(request.headers.entries(), ([name, value]) => Object.freeze([name, value])));
 }
 
-const unavailableExecution = Object.freeze({ pop: undefined, region: undefined, traceId: undefined });
+const unavailableGeo = Object.freeze({ countryCode: undefined, region: undefined });
+const unavailableExecution = Object.freeze({ pop: undefined, region: undefined, traceId: undefined, geo: unavailableGeo });
+
+function geoSnapshot(readClientGeo) {
+  let snapshot;
+  return () => {
+    if (!snapshot) {
+      snapshot = unavailableGeo;
+      try {
+        const data = readClientGeo();
+        const country = data?.country_code, region = data?.region;
+        snapshot = Object.freeze({
+          countryCode: typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : undefined,
+          region: typeof region === 'string' && /^[A-Z0-9]{1,3}$/.test(region) ? region : undefined
+        });
+      } catch {
+        // A failed optional lookup is cached for the rest of this invocation.
+      }
+    }
+    return snapshot;
+  };
+}
 
 // One immutable view per HTTP execution. Even an unavailable value is cached.
-function executionMetadata(env) {
+function executionMetadata(env, readClientGeo) {
   function field(key) {
     let loaded = false;
     let value;
@@ -85,7 +106,8 @@ function executionMetadata(env) {
   return Object.freeze(Object.defineProperties({}, {
     pop: { enumerable: true, get: field('FASTLY_POP') },
     region: { enumerable: true, get: field('FASTLY_REGION') },
-    traceId: { enumerable: true, get: field('FASTLY_TRACE_ID') }
+    traceId: { enumerable: true, get: field('FASTLY_TRACE_ID') },
+    geo: readClientGeo ? { enumerable: true, get: geoSnapshot(readClientGeo) } : { enumerable: true, value: unavailableGeo }
   }));
 }
 
@@ -119,7 +141,8 @@ async function executeFastlyJavascriptApplication(application, request, options 
     strict: options.strict === true,
     target: 'javascript',
     provider: 'fastly',
-    fastlyExecution: options.apis?.env ? executionMetadata(options.apis.env) : unavailableExecution,
+    fastlyExecution: options.apis?.env || options.readClientGeo
+      ? executionMetadata(options.apis?.env, options.readClientGeo) : unavailableExecution,
     reporting: options.reporting,
     log: options.log || createFastlyJavascriptLogEmitter({ console: options.console, logEndpoint: options.bindings?.logEndpoint, Logger: options.apis?.Logger }),
     redactionValues: options.redactionValues,

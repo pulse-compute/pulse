@@ -67,7 +67,39 @@ async function checkExecutionMetadata() {
   assert.deepEqual(reads, [...keys, ...keys]);
 }
 
+async function checkClientGeo() {
+  const app = new Router();
+  app.get('/', async ctx => ctx.json({
+    country: ctx.fastly.geo.countryCode || 'unknown', subdivision: ctx.fastly.geo.region || 'unknown',
+    edge: ctx.fastly.region, frozen: Object.isFrozen(ctx.fastly.geo), keys: Object.keys(ctx.fastly.geo)
+  }));
+  app.get('/skip', async ctx => ctx.text(ctx.fastly.pop || 'unknown'));
+  const apis = { env: key => ({ FASTLY_POP: 'IAD', FASTLY_REGION: 'US-East' })[key] };
+  const handle = createFastlyJavascriptHandler(app, { clientGeo: true, apis });
+  let reads = 0;
+  const event = (data, path = '/') => ({
+    request: new Request('https://meta.test' + path, { headers: { 'fastly-client-ip': '203.0.113.27' } }),
+    client: { get geo() { reads++; if (data instanceof Error) throw data; return data; } }
+  });
+  const expected = (country = 'unknown', subdivision = 'unknown') =>
+    ({ country, subdivision, edge: 'US-East', frozen: true, keys: ['countryCode', 'region'] });
+  const peer = { country_code: 'JP', region: '01', city: 'ignored', latitude: 39 };
+  assert.equal(await (await handle(event(peer, '/skip'))).text(), 'IAD');
+  assert.deepEqual(await (await handle(event(peer).request)).json(), expected());
+  assert.deepEqual(await (await createFastlyJavascriptHandler(app, { apis })(event(peer))).json(), expected());
+  assert.equal(reads, 0);
+  for (const [data, result] of [
+    [peer, expected('JP', '01')], [{ country_code: 'AX', region: null }, expected('AX')],
+    [{ country_code: 'USA', region: 'bad\n' }, expected()], [null, expected()], [new Error('unavailable'), expected()]
+  ]) {
+    const before = reads;
+    assert.deepEqual(await (await handle(event(data))).json(), result);
+    assert.equal(reads, before + 1);
+  }
+}
+
 async function main() {
+  await checkClientGeo();
   await checkExecutionMetadata();
   assert.equal(
     createHash('sha256').update('abc').digest('hex'),
