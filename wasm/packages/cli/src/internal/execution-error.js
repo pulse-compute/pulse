@@ -8,9 +8,19 @@ function secretTokens(secrets) {
 }
 
 function redactString(value, tokens) {
-  let text = String(value);
-  for (const token of tokens) text = text.split(token).join('<redacted>');
-  return text;
+  const text = String(value);
+  if (!tokens.length) return text;
+  let output = '';
+  let end = 0;
+  // Match only the input. Overlaps extend the current mask, adjacent values get their own.
+  for (let i = 0; i < text.length; i++) {
+    for (const token of tokens) {
+      if (!token || i + token.length <= end || !text.startsWith(token, i)) continue;
+      if (i >= end) output += text.slice(end, i) + '<redacted>';
+      end = i + token.length;
+    }
+  }
+  return output + text.slice(end);
 }
 
 function redactValue(value, tokens, seen = new WeakSet()) {
@@ -26,7 +36,8 @@ function redactValue(value, tokens, seen = new WeakSet()) {
 }
 
 function errorSummary(error, secrets, root) {
-  const assertion = require('./harness-assertion').summary(error, secretTokens(secrets), redactString);
+  const tokens = secretTokens(secrets);
+  const assertion = require('./harness-assertion').summary(error, tokens, redactString);
   if (assertion) {
     const descriptor = describeDiagnostic('PULSE_TEST_ASSERTION');
     return Object.freeze({ name: 'AssertionError', code: descriptor.code, title: descriptor.title,
@@ -36,7 +47,6 @@ function errorSummary(error, secrets, root) {
   }
   const host = require('./host-diagnostic');
   const hostFailure = host.isHost(error) || error?.diagnostics?.some(host.isHost);
-  const tokens = secretTokens(secrets);
   const code = error && error.code ? String(error.code) : undefined;
   const descriptor = describeDiagnostic(code);
   const diagnostics = error && Array.isArray(error.diagnostics)

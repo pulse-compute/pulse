@@ -252,7 +252,24 @@ function assertReportCoverage(report) {
   assert.equal(report.redaction.rawBuffers, 'omitted');
 }
 
+function assertRedaction() {
+  const mark = '<redacted-environment-value>';
+  const sample = 'item.large.end / itemitem / redacted / itemXlarge';
+  const expected = `${mark} / ${mark}${mark} / ${mark} / ${mark}Xlarge`;
+  for (const values of [['redacted', 'item', 'item.large', 'large.end'], ['large.end', 'item.large', 'item', 'redacted']]) {
+    assert.equal(guestLink.safeDiagnosticString(sample, values), expected);
+    assert.deepEqual(guestLink.safeDiagnosticDetails({ nested: [sample] }, 0, values), { nested: [expected] });
+    assert.equal(guestLink.safeDiagnosticString('Bearer item.large, token=item, item', values),
+      '<redacted-authorization>, <redacted-credential>, ' + mark);
+    assert.equal(guestLink.safeDiagnosticString('-----BEGIN PRIVATE KEY-----\nitem\n-----END PRIVATE KEY-----', values),
+      '<redacted-private-material>');
+    assert.equal(guestLink.safeDiagnosticString('x'.repeat(2040) + 'item.large', values),
+      'x'.repeat(2040) + mark.slice(0, 8));
+  }
+}
+
 function main() {
+  assertRedaction();
   const options = parseArguments(process.argv.slice(2));
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-guest-link-b3-'));
   const matrix = [];

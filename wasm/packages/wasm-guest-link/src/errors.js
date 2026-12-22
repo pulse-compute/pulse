@@ -14,12 +14,36 @@ function sensitiveValues() {
 }
 
 function safeString(value, secrets = sensitiveValues()) {
-  let result = String(value)
-    .replace(pemBlock, '<redacted-private-material>')
-    .replace(authorizationValue, '<redacted-authorization>')
-    .replace(credentialAssignment, '<redacted-credential>');
-  for (const secret of secrets) result = result.split(secret).join('<redacted-environment-value>');
-  return result.slice(0, 2048);
+  const text = String(value);
+  // Keep one pending match per pattern. All rules see the same original input,
+  // never another rule's replacement marker. Typed markers win ties.
+  const patterns = [
+    [pemBlock, '<redacted-private-material>'],
+    [authorizationValue, '<redacted-authorization>'],
+    [credentialAssignment, '<redacted-credential>']
+  ].map(([pattern, marker]) => {
+    const matches = text.matchAll(pattern);
+    return { marker, matches, next: matches.next().value };
+  });
+  let output = '';
+  let end = 0;
+  for (let i = 0; i < text.length && output.length < 2048; i++) {
+    let until = end;
+    let marker;
+    for (const rule of patterns) {
+      if (rule.next?.index !== i) continue;
+      marker ??= rule.marker;
+      until = Math.max(until, i + rule.next[0].length);
+      rule.next = rule.matches.next().value;
+    }
+    for (const secret of secrets) {
+      if (i + secret.length > until && text.startsWith(secret, i)) until = i + secret.length;
+    }
+    // A match starting inside an earlier one may extend its covered range.
+    if (i >= end) output += until > i ? marker ?? '<redacted-environment-value>' : text[i];
+    end = until;
+  }
+  return output.slice(0, 2048);
 }
 
 function safeDetails(value, depth = 0, secrets = sensitiveValues()) {
