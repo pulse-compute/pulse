@@ -222,6 +222,15 @@ deployed cross-location acceptance. The legacy JavaScript fixture runner does
 not realize Native conditional KV; it reports a configuration failure. Exercise
 these operations through generated Wasm or the Compute execution lane.
 
+For [expiring writes](../concepts/effects-and-continuations.md#expiring-kv-writes),
+Native validates integer seconds before opening a store. A single insert
+carries the unchanged envelope, the TTL and either ADD for `insertIfAbsent`
+or OVERWRITE for `putExpiring`. An apparent predicate conflict on OVERWRITE
+returns `unknown` with reason `protocol`. Ordinary ADD and generation CAS
+keep their original masks. Storage duration is independent of request and
+operation deadlines. Physical cleanup can lag expiry. Check application
+deadlines on every use and require a successful ADD before reusing a key.
+
 The required conditional KV acceptance task is `kv-conditional-acceptance`.
 It builds and installs exact tarballs and executes their Native artifact through
 Fastly CLI/Viceroy; an unavailable engine fails the task. Viceroy 0.21.0 currently
@@ -389,7 +398,7 @@ resource key or idempotency key is serialized.
 | Fields | Interpretation |
 | --- | --- |
 | `elapsedMs`, `budgetMs` | Observed monotonic elapsed time and the existing budget. Unreliable elapsed time is `null`; observing it does not advance the deadline. |
-| `requestElapsedAtDispatchMs`, `effectElapsedMs` | For native conditional KV (`getVersioned`, `insertIfAbsent`, `compareAndSwap`, `list`, `delete`), elapsed request time at hostcall entry and elapsed time from that entry to the timeout snapshot. Both are `null` without a matching live invocation ticket and reliable samples, for pre-admission expiry, or for other effect kinds. |
+| `requestElapsedAtDispatchMs`, `effectElapsedMs` | For native conditional KV (`getVersioned`, both `insertIfAbsent` forms, `putExpiring`, `compareAndSwap`, `list`, `delete`), elapsed request time at hostcall entry and elapsed time from that entry to the timeout snapshot. Both are `null` without a matching live invocation ticket and reliable samples, for pre-admission expiry, or for other effect kinds. |
 | `timeoutStage`, `errorStage` | Timeout checkpoint 260 and the preserved primary error stage, which may differ. |
 | `effectIndex`, `effectKind`, `attribution` | Known checkpoint, sole live ticket, or unattributed when ambiguous. This does not establish which dependency caused the delay. |
 | `programCounter` | Root guest counter, meaningful only against this exact compiled artifact. Effect indices likewise are not stable across builds. |

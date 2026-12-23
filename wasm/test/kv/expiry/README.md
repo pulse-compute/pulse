@@ -1,13 +1,14 @@
 # Expiring KV writes
 
-**NATIVE-05 · Node reference implemented · 23 December 2026**
+**NATIVE-06 · Node reference and Fastly Native ABI implemented · 23 December 2026**
 
 The [contract](contract.json) tracks support by target. The NATIVE-04
 [model](model.cjs) remains an independent oracle for expiry and dispatch. The [public types](../../../../packages/runtime/src/index.d.ts),
 [admission boundary](../../../../packages/runtime/src/internal/conditional-kv.js)
 and [Node authority](../../../../packages/provider-node/src/runtime/conditional-kv.js)
 implement the portable contract. See [expiring KV writes](../../../../docs/concepts/effects-and-continuations.md#expiring-kv-writes).
-Fastly realization and hosted proof remain separate.
+The [Fastly Native implementation](../../../../packages/provider-fastly/src/build/kv-native.as.ts)
+sends expiry in the same hostcall as the predicate. Hosted proof remains separate.
 
 ## Authoring decisions
 
@@ -110,7 +111,7 @@ must explicitly refuse unsupported durations.
 | Target | Next evidence |
 | --- | --- |
 | Node Native and Node JavaScript | NATIVE-05 covers types, lowering and shared authority behavior through the runtime and conformance suites. The authority accepts an independent `kvNowMs` clock. |
-| Fastly Native | NATIVE-06 proves the generated write, installed consumer and hosted expiration with a bounded observation window. |
+| Fastly Native | The [generated Wasm checks](../../provider/assert-fastly-kv-expiry.cjs) verify the insert and completion. Keep installed and hosted results separate. |
 | Fastly JavaScript | No new eligibility. Its SDK surface cannot qualify or veto another target. |
 
 The [pinned Fastly ABI](https://github.com/fastly/js-compute-runtime/blob/7d3a3394fc13c20c89359d4257d43b8562dcbf72/runtime/fastly/host-api/fastly.h#L799-L818)
@@ -132,7 +133,9 @@ The [vectors](assert.cjs) cover 1, 60, 600, 900, 3,600, 28,800 and the maximum
 seconds, dynamic session arithmetic, invalid values, conflicts, both writer
 orders at equality, delayed reclamation and ambiguous dispatch.
 
-Before promoting Fastly support, replay these cases through generated artifacts and
-the installed provider. Observe a short hosted TTL, eventual absence and
+Run `node wasm/scripts/run-wasm-tests.cjs --task fastly-conditional-kv --no-report`
+for the generated Wasm check. The injected ABI host decodes the actual config
+and uses an independent clock for immediate reclamation. It cannot establish
+hosted deletion timing. Replay the cases through the installed provider. Observe a short hosted TTL, eventual absence and
 atomic re-creation on an isolated key. A bounded observation timeout is
 inconclusive. Preserve the original candidate rejection as historical evidence.

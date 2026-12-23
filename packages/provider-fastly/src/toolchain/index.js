@@ -173,7 +173,7 @@ function createDriver() {
         status: 'supported',
         capabilities: Object.freeze([
           's3.head', 's3.getText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody',
-          'kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.list', 'kv.delete',
+          'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete',
           'jwt.verify',
           'jwt.sign',
           'jwt.verify.hs256',

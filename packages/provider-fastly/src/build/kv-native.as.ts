@@ -175,8 +175,22 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
     if (token.kind != PULSE_VALUE_STRING || !__kv_token_valid(token.text)) { __kv_fail(index, 'invalid-generation'); return; }
     __kv_private(token.text); generation = __kv_generation(token.text);
   }
+  const expiring = __KV_HAS_EXPIRY && (kind == 29 || kind == 30);
+  let seconds: u32 = 0;
+  if (expiring) {
+    const options = __pulse_fastly_value(__pulse_fastly_payload_field(payload, 'options'));
+    if (options.kind != PULSE_VALUE_OBJECT || options.keys.length != 1 || options.keys[0] != 'ttl') {
+      __kv_fail(index, 'invalid-options'); return;
+    }
+    const ttl = __pulse_fastly_value(options.values[0]);
+    if (ttl.kind != PULSE_VALUE_NUMBER || !isFinite(ttl.number) || ttl.number < 1 ||
+        ttl.number > 4294967295.0 || Math.floor(ttl.number) != ttl.number) {
+      __kv_fail(index, 'invalid-ttl'); return;
+    }
+    seconds = u32(ttl.number);
+  }
   let wire = '';
-  if (__KV_HAS_WRITE && (kind == 16 || kind == 17)) {
+  if (__KV_HAS_WRITE && (kind == 16 || kind == 17 || expiring)) {
     const encoder = new __KvEncoder(); const json = encoder.encode(__pulse_fastly_payload_field(payload, 'value'));
     if (encoder.reason.length) { __kv_fail(index, encoder.reason); return; }
     // Immutable string snapshot exists before any binding/body/dispatch hostcall.
@@ -212,10 +226,13 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
     if (status != 0 || written[0] != bytes.byteLength) { __kv_close(body[0]); __kv_fail(index, status != 0 ? 'transport' : 'protocol'); return; }
     if (__kv_expired(index)) { __kv_close(body[0]); return; }
     const config = new StaticArray<u64>(4); // 32 zeroed bytes, including padding.
-    if (kind == 16) store<u32>(changetype<usize>(config), 1);
-    else store<u64>(changetype<usize>(config) + 24, generation);
+    // One KVInsertOptions record. ADD is a mode, independent of the TTL mask.
+    if (kind == 16 || kind == 29) store<u32>(changetype<usize>(config), 1);
+    if (expiring) store<u32>(changetype<usize>(config) + 16, seconds);
+    if (kind == 17) store<u64>(changetype<usize>(config) + 24, generation);
+    const mask = expiring ? 16 : kind == 17 ? 32 : 0;
     __kv_dispatched[index] = true; // Entry is the conservative mutation boundary.
-    status = fastly_kv_store_insert(storeHandle[0], changetype<usize>(keyBytes), keyBytes.byteLength, body[0], kind == 17 ? 32 : 0, changetype<usize>(config), changetype<usize>(pending));
+    status = fastly_kv_store_insert(storeHandle[0], changetype<usize>(keyBytes), keyBytes.byteLength, body[0], mask, changetype<usize>(config), changetype<usize>(pending));
     // Insert takes ownership on success. On error the body may already be consumed;
     // best-effort close cannot turn uncertain acceptance into rejection.
     if (status != 0) __kv_close(body[0]);
@@ -304,7 +321,7 @@ function __kv_wait(index: i32): i32 {
     const remaining = __kv_remaining(index); if (remaining <= 0) return __kv_failure(index, remaining == 0 ? 'timeout' : 'unavailable');
     if (kind == 22 && (error[0] == 1 || error[0] == 3)) return __kv_result(error[0] == 1 ? 'deleted' : 'not-found');
     if (error[0] == 1) return __kv_result('stored');
-    if (kind != 22 && (error[0] == 4 || (error[0] == 3 && kind == 17))) return __kv_result('conflict');
+    if (((kind == 16 || kind == 29 || kind == 17) && error[0] == 4) || (kind == 17 && error[0] == 3)) return __kv_result('conflict');
     if (error[0] == 2 || error[0] == 5 || error[0] == 7) return __kv_result(kind == 22 ? 'not-deleted' : 'not-stored', error[0] == 2 ? 'rejected' : error[0] == 5 ? 'too-large' : 'throttled');
     return __kv_failure(index, error[0] == 6 ? 'unavailable' : 'protocol');
   }

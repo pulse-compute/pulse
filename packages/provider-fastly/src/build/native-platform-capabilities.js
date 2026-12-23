@@ -203,6 +203,8 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KIND = Object.freeze({
   'kv.getVersioned': 15,
   'kv.insertIfAbsent': 16,
   'kv.compareAndSwap': 17,
+  'kv.insertIfAbsentExpiring': 29,
+  'kv.putExpiring': 30,
   'time.now': 18,
   'crypto.verifyMacText': 25,
   'crypto.digestText': 19,

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createNodeKvReference } = require('../../../../packages/provider-node/src/runtime/conditional-kv');
 const { NODE_PROVIDER_DESCRIPTOR } = require('../../../../packages/provider-node/src/runtime/canonical-api-runtime');
 const fastlyKv = require('../../../../packages/provider-fastly/src/build/kv-native');
-const { assertFastlySupports } = require('../../../../packages/provider-fastly/src/provider-contract');
+const { assertFastlySupports, FASTLY_PROVIDER_DESCRIPTOR: descriptor } = require('../../../../packages/provider-fastly/src/provider-contract');
 const { createProviderLoweringPlan } = require('../../../packages/contracts/src/provider/canonical-provider');
 const { compileCanonicalSource } = require('../../../packages/compiler/src/canonical-api-compiler');
 
@@ -14,13 +14,17 @@ module.exports = async function proveExpiry({ metadata, plan, runner }) {
   for (const kind of kinds) {
     assert(plan.effects.some(effect => effect.kind === kind));
     assert(lowering.requirements.includes(kind));
-    assert(!fastlyKv.KV_CONDITIONAL_KINDS.includes(kind));
-    assert.throws(() => fastlyKv.kvImports(kind), /Unsupported/);
+    assert(fastlyKv.KV_CONDITIONAL_KINDS.includes(kind));
+    assert.deepEqual(fastlyKv.kvImports(kind), fastlyKv.kvImports('kv.insertIfAbsent'));
     assert(metadata.providerOperations.some(op => op.capability === kind));
   }
   assert(!lowering.requirements.includes('kv.insertIfAbsent'));
-  assert.throws(() => assertFastlySupports(metadata), error =>
-    error.code === 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED' && kinds.every(kind => error.detail.missing.includes(kind)));
+  assertFastlySupports(metadata);
+  for (const missing of kinds) {
+    assert.throws(() => createProviderLoweringPlan(metadata, {
+      ...descriptor, capabilities: descriptor.capabilities.filter(kind => kind !== missing)
+    }), error => error.code === 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED' && error.detail.missing.includes(missing));
+  }
 
   for (const call of [
     "ctx.kv('s').putExpiring('k',1)", "ctx.kv('s').put('k',1,{ttl:60})",

@@ -857,7 +857,7 @@ application revision counters.
 
 ### Expiring writes
 
-Node JavaScript and Node Native support two additional operations on a
+Node JavaScript, Node Native and Fastly Native support two additional operations on a
 literal KV namespace, directly awaited or inside keyed `ctx.parallel`.
 
 | Method | Result |
@@ -872,7 +872,9 @@ or durations return `not-stored` with `invalid-options` or `invalid-ttl`
 before dispatch. Unsupported source shapes can fail compilation.
 The Node authority treats the key as absent at the deadline. A subsequent
 ordinary put or successful CAS clears its expiry. Enforce application
-deadlines separately. Both Fastly targets currently reject these effects.
+deadlines separately. Fastly Native sends the duration with the write.
+Reclamation can lag the deadline. Use a fresh conditional insert to establish
+reuse. Fastly JavaScript rejects these effects.
 
 ### Listing and deletion
 
