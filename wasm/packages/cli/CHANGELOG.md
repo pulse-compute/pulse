@@ -8,12 +8,30 @@ Pulse follows semantic versioning for public releases. The repository begins its
   with a required registered schema. Successful HTTP responses carry the
   validated value. Other statuses carry null without reading the body.
   Structural mocks of `PulseFetchOperation` need the new method.
-
+- Expose optional execution POP, region, sandbox trace ID, client country
+  and subdivision, and device hints to Fastly Compute HTTP handlers and
+  middleware. The execution region describes the POP. Client geography
+  describes the connecting peer. Mobile and tablet hints can both be true.
+  Portable contexts and test doubles can omit `fastly`. Direct reads such
+  as `ctx.fastly?.pop` select the corresponding Fastly capability.
+- Restore Fastly JavaScript dispatch on hosts without a built-in
+  `AbortController`. Fix Fastly Native deadline import checks on synchronous
+  error routes and add opt-in request timeout diagnostics. A timeout after
+  dispatch leaves the outcome of a remote write unknown.
 - Add experimental Fastly Native support for trusted host extensions that
   return a result to the handler. Execution requires an explicit request
   deadline and a SHA-256 pin for the reviewed contribution set. An operation
   can opt into a bounded wait within that deadline. The cache fixtures remain
   qualification examples outside the published package set.
+- Support eligible returning operations through composed Fastly Native
+  routes and clean up outstanding operations before sending the response.
+  A dedicated S3 `getText` binding can opt into an experimental `readBudget`
+  for one guarded read after a bounded wait. The original request deadline
+  remains in force.
+- Preserve the `verifyMacText` and `getVersioned` effect names in Node
+  diagnostics. Use per-call scratch space for Native one-shot SHA-256.
+- Redact original inputs in CLI and Wasm guest-link diagnostics without
+  rescanning replacement markers.
 - Fix log and error redaction so a shorter registered secret can no longer split
   a longer one and expose its remainder, and inserted `<redacted>` markers are
   never rewritten. Redaction now makes one longest-first pass in the JavaScript
