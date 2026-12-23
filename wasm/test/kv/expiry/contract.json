@@ -1,0 +1,43 @@
+{
+  "version": "pulse.kv-expiry.design.v1",
+  "status": "design-only",
+  "owner": "@pulse-compute/runtime",
+  "duration": {
+    "option": "ttl",
+    "unit": "seconds",
+    "integerMin": 1,
+    "integerMax": 4294967295,
+    "anchor": "authority-acceptance",
+    "coercion": false
+  },
+  "writes": {
+    "insertIfAbsent": {
+      "capability": "kv.insertIfAbsentExpiring",
+      "predicate": "absent",
+      "mode": 1,
+      "results": ["stored", "conflict", "not-stored", "unknown"]
+    },
+    "putExpiring": {
+      "capability": "kv.putExpiring",
+      "predicate": "none",
+      "mode": 0,
+      "results": ["stored", "not-stored", "unknown"]
+    }
+  },
+  "wire": { "fields": ["__pulseKv", "value"], "version": 1, "expiry": "provider-metadata" },
+  "dispatch": { "maxMutations": 1, "automaticRetries": 0, "preliminaryReads": 0 },
+  "qualification": {
+    "node-native": "reference-pending",
+    "node-javascript": "reference-pending",
+    "fastly-native": "abi-and-hosted-pending",
+    "fastly-javascript": "unsupported"
+  },
+  "fastlyInsert": {
+    "configBytes": 32,
+    "modeOffset": 0,
+    "secondsOffset": 16,
+    "secondsMask": 16,
+    "generationMask": 32,
+    "cleanup": "eventual"
+  }
+}
