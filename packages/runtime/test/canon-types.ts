@@ -11,6 +11,7 @@ import {
   type PulseHandler,
   type PulseHandlerResult,
   type PulseMiddleware,
+  type PulseRouteContext,
   type PulseRouteHandler,
   type RouteHandler,
   type RouterErrorHandler,
@@ -30,6 +31,23 @@ void (0 as unknown as ResultAlias)
 void (0 as unknown as RouteAlias)
 void (0 as unknown as MiddlewareAlias)
 void (0 as unknown as ErrorAlias)
+
+// Full portable mocks need no provider fields. Fastly-specific tests can opt in.
+declare const requestMock: Omit<PulseContext, 'fastly'>
+declare const routeMock: Omit<PulseRouteContext, 'fastly'>
+const portableRequest: PulseContext = requestMock
+const portableRoute: PulseRouteContext = routeMock
+const edgeRoute: PulseRouteContext = {
+  ...routeMock,
+  fastly: {
+    pop: 'IAD', region: undefined, traceId: undefined,
+    geo: { countryCode: 'US', region: undefined },
+    device: { isMobile: false, isTablet: undefined, isBot: undefined },
+  },
+}
+const pop: string | undefined = portableRequest.fastly?.pop
+const country: string | undefined = portableRoute.fastly?.geo.countryCode
+const mobile: boolean | undefined = edgeRoute.fastly?.device.isMobile
 
 const router = new Router()
 router.use(async (ctx, next) => {

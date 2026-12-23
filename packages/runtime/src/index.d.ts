@@ -289,8 +289,8 @@ export interface PulseContext extends PulseExecutionContext {
     close(): PulseResult;
   };
   readonly req: PulseRequest;
-  /** Fastly Compute HTTP only. Missing execution metadata is undefined. */
-  readonly fastly: {
+  /** Fastly Compute HTTP only. Portable contexts and tests can omit this snapshot. */
+  readonly fastly?: {
     readonly pop: string | undefined;
     readonly region: string | undefined;
     /** Fastly sandbox identifier. May span requests in a reused sandbox. */

@@ -256,20 +256,21 @@ reject that requirement at build time.
 
 | Field | Fastly source | Meaning |
 | --- | --- | --- |
-| `ctx.fastly.pop` | `FASTLY_POP` | POP executing this Compute instance |
-| `ctx.fastly.region` | `FASTLY_REGION` | Geographic region of that POP |
-| `ctx.fastly.traceId` | `FASTLY_TRACE_ID` | Fastly sandbox identifier for correlating logs |
+| `ctx.fastly?.pop` | `FASTLY_POP` | POP executing this Compute instance |
+| `ctx.fastly?.region` | `FASTLY_REGION` | Geographic region of that POP |
+| `ctx.fastly?.traceId` | `FASTLY_TRACE_ID` | Fastly sandbox identifier for correlating logs |
 
 ```ts
 app.get('/health', async ctx => {
-  const pop = ctx.fastly.pop || 'unknown'
-  const trace = ctx.fastly.traceId || 'unknown'
+  const pop = ctx.fastly?.pop || 'unknown'
+  const trace = ctx.fastly?.traceId || 'unknown'
   ctx.log.info('health pop=' + pop + ' trace=' + trace)
   return ctx.text('ok')
 })
 ```
 
-Use direct field reads. Each field is a read-only `string | undefined`.
+Portable contexts and mocks can omit `fastly`. In strict TypeScript, use
+`?.` after `fastly` as shown above. Each field is a read-only `string | undefined`.
 The provider reads [Fastly's execution environment](https://www.fastly.com/documentation/reference/compute/ecp-env/)
 independently of incoming headers. A sandbox can handle multiple requests, so
 retain a separate request ID when correlating individual requests. POP and
@@ -295,19 +296,19 @@ optional strings. Direct reads select `fastly.geo` independently of
 
 | Field | Fastly geo field | Accepted form |
 | --- | --- | --- |
-| `ctx.fastly.geo.countryCode` | `country_code` | Two uppercase ASCII letters, such as `JP` |
-| `ctx.fastly.geo.region` | `region` | One to three uppercase ASCII letters or digits, such as `01` |
+| `ctx.fastly?.geo.countryCode` | `country_code` | Two uppercase ASCII letters, such as `JP` |
+| `ctx.fastly?.geo.region` | `region` | One to three uppercase ASCII letters or digits, such as `01` |
 
 ```ts
 app.get('/health', async ctx => {
-  const country = ctx.fastly.geo.countryCode || 'unknown'
-  const subdivision = ctx.fastly.geo.region || 'unknown'
+  const country = ctx.fastly?.geo.countryCode || 'unknown'
+  const subdivision = ctx.fastly?.geo.region || 'unknown'
   ctx.log.info('country=' + country + ' subdivision=' + subdivision)
   return ctx.text('ok')
 })
 ```
 
-`ctx.fastly.region` describes the executing POP. `ctx.fastly.geo.region`
+`ctx.fastly?.region` describes the executing POP. `ctx.fastly?.geo.region`
 describes the approximate location of the connecting client, which may be
 a relay or shield. Use the country alongside the subdivision. Treat these
 values as observations and keep them out of authorization decisions.
@@ -332,13 +333,13 @@ on a path that skips the device fields.
 
 | Field | Meaning when true |
 | --- | --- |
-| `ctx.fastly.device.isMobile` | Fastly classifies the device as mobile |
-| `ctx.fastly.device.isTablet` | Fastly identifies a tablet |
-| `ctx.fastly.device.isBot` | Fastly identifies a bot |
+| `ctx.fastly?.device.isMobile` | Fastly classifies the device as mobile |
+| `ctx.fastly?.device.isTablet` | Fastly identifies a tablet |
+| `ctx.fastly?.device.isBot` | Fastly identifies a bot |
 
 ```ts
 app.get('/health', async ctx => {
-  const mobile = ctx.fastly.device.isMobile
+  const mobile = ctx.fastly?.device.isMobile
   const signal = mobile === undefined ? 'unknown' : mobile ? 'yes' : 'no'
   ctx.log.info('mobile=' + signal)
   return ctx.text('ok')

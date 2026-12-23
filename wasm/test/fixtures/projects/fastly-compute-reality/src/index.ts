@@ -5,19 +5,19 @@ import type { RealityInput, RealityOriginUser, RealityOutput } from './schemas';
 export default async function handler(ctx: PulseContext): Promise<PulseResult> {
   if (ctx.req.path === '/device') {
     return ctx.json({
-      mobile: ctx.fastly.device.isMobile ?? null,
-      tablet: ctx.fastly.device.isTablet ?? null,
-      bot: ctx.fastly.device.isBot ?? null
+      mobile: ctx.fastly?.device.isMobile ?? null,
+      tablet: ctx.fastly?.device.isTablet ?? null,
+      bot: ctx.fastly?.device.isBot ?? null
     }, { schema: 'reality.Device' });
   }
   if (ctx.req.path === '/location') {
-    const country = ctx.fastly.geo.countryCode || 'unknown';
-    const subdivision = ctx.fastly.geo.region || 'unknown';
+    const country = ctx.fastly?.geo.countryCode || 'unknown';
+    const subdivision = ctx.fastly?.geo.region || 'unknown';
     return ctx.text(country + '/' + subdivision);
   }
   if (ctx.req.path === '/execution') {
-    return ctx.text(ctx.fastly.traceId || 'unavailable', {
-      headers: { 'x-execution-pop': ctx.fastly.pop || 'unavailable', 'x-execution-region': ctx.fastly.region || 'unavailable' }
+    return ctx.text(ctx.fastly?.traceId || 'unavailable', {
+      headers: { 'x-execution-pop': ctx.fastly?.pop || 'unavailable', 'x-execution-region': ctx.fastly?.region || 'unavailable' }
     });
   }
   if (ctx.req.path === '/structured') {

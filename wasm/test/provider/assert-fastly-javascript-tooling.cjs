@@ -94,7 +94,7 @@ export default defineConfig((_scope) => ({
 }))`);
     const source = `import { Router } from '@pulse-compute/runtime'
 const app = new Router()
-app.get('/', async ctx => ctx.text(ctx.fastly.pop || 'unknown'))
+app.get('/', async ctx => ctx.text(ctx.fastly?.pop || 'unknown'))
 export default app`;
     fs.writeFileSync(path.join(root, 'index.ts'), source);
     const result = parseJson(run(['build', '--json'], root));
@@ -102,19 +102,19 @@ export default app`;
     assert.match(entry, /import .*env.* from 'fastly:env'/);
     assert.match(entry, /apis: .*Logger, env/);
     assert.doesNotMatch(entry, /clientGeo: true|fastly:device/);
-    fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly.pop', 'ctx.fastly.geo.countryCode'));
+    fs.writeFileSync(path.join(root, 'index.ts'), source.replace('ctx.fastly?.pop', 'ctx.fastly?.geo.countryCode'));
     const geo = parseJson(run(['build', '--json'], root));
     const geoEntry = fs.readFileSync(geo.files.entry, 'utf8');
     assert.match(geoEntry, /clientGeo: true/);
     assert.doesNotMatch(geoEntry, /fastly:env|fastly:device/);
-    const withDevice = source.replace("ctx.fastly.pop || 'unknown'", "ctx.fastly.device.isBot ? 'bot' : 'other'");
+    const withDevice = source.replace("ctx.fastly?.pop || 'unknown'", "ctx.fastly?.device.isBot ? 'bot' : 'other'");
     fs.writeFileSync(path.join(root, 'index.ts'), withDevice);
     const device = parseJson(run(['build', '--json'], root));
     const deviceEntry = fs.readFileSync(device.files.entry, 'utf8');
     assert.match(deviceEntry, /import .*Device.* from 'fastly:device'/);
     assert.match(deviceEntry, /apis: .*Logger, Device/);
     assert.doesNotMatch(deviceEntry, /fastly:env|clientGeo: true/);
-    fs.writeFileSync(path.join(root, 'index.ts'), withDevice.replace("'other'", "ctx.fastly.geo.region || ctx.fastly.pop || 'other'"));
+    fs.writeFileSync(path.join(root, 'index.ts'), withDevice.replace("'other'", "ctx.fastly?.geo.region || ctx.fastly?.pop || 'other'"));
     for (const profile of ['server', 'nativeServer']) {
       const rejected = run(['build', '--profile', profile, '--json'], root);
       assert.notEqual(rejected.status, 0);

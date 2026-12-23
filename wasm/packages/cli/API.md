@@ -204,23 +204,28 @@ qualified for finite HTTP, as described in [Node deployment](./docs/guides/deplo
 
 ### Fastly Compute execution metadata
 
+`PulseContext` and `PulseRouteContext` make `fastly` optional. Portable HTTP
+mocks can omit it. Tests that exercise Fastly metadata can supply a typed
+snapshot. Use `ctx.fastly?.pop` in strict TypeScript. The optional read still
+selects the Fastly capability and remains unavailable on Node.
+
 Fastly Native and JavaScript HTTP handlers and middleware can read
-`ctx.fastly.pop`, `ctx.fastly.region` and `ctx.fastly.traceId` synchronously.
+`ctx.fastly?.pop`, `ctx.fastly?.region` and `ctx.fastly?.traceId` synchronously.
 Each field is a read-only `string | undefined`. POP and region describe where
 Compute executes. The trace ID identifies a sandbox and can span requests.
 Direct reads require the `fastly.execution` capability. Pulse adds no response
 headers automatically.
 
 The independent `fastly.geo` capability provides two optional read-only strings.
-`ctx.fastly.geo.countryCode` is the connecting client's country code and
-`ctx.fastly.geo.region` is its subdivision code. Both targets look up the
+`ctx.fastly?.geo.countryCode` is the connecting client's country code and
+`ctx.fastly?.geo.region` is its subdivision code. Both targets look up the
 location on first access and return `undefined` for each unavailable field.
 The peer may be a relay or shield. Treat location as approximate.
 
 The independent `fastly.device` capability provides three read-only
 `boolean | undefined` fields on both Compute targets. Read
-`ctx.fastly.device.isMobile`, `ctx.fastly.device.isTablet` or
-`ctx.fastly.device.isBot` to classify the request's User-Agent. A missing
+`ctx.fastly?.device.isMobile`, `ctx.fastly?.device.isTablet` or
+`ctx.fastly?.device.isBot` to classify the request's User-Agent. A missing
 or unrecognized agent leaves the flags undefined. Check explicitly for
 `undefined` when a known `false` matters. These hints are caller-influenced.
 
