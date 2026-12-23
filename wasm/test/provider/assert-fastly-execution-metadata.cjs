@@ -29,13 +29,20 @@ function main() {
   assert.equal(silent.inspection.imports.some(entry => entry.module === 'wasi_snapshot_preview1'), false);
   assert.ok(buildCanonicalNativePlan(logOnly, { reporting: 'info' }).capabilities.includes('fastly.execution'));
   const compiled = compile(source);
+  const guarded = compile(source.replaceAll('ctx.fastly.', 'ctx.fastly?.'));
+  assert.deepEqual(guarded.metadata.capabilities, compiled.metadata.capabilities);
+  const plan = buildCanonicalNativePlan(guarded);
+  assert.deepEqual(plan.capabilities, buildCanonicalNativePlan(compiled).capabilities);
+  for (const read of ['ctx.fastly?.serviceId', 'ctx.req?.path']) {
+    assert.throws(() => buildCanonicalNativePlan(compile(source.replace('ctx.fastly.pop', read))),
+      error => error.diagnostics?.some(row => row.code === 'PULSE_CANONICAL_NATIVE_EXPRESSION_UNSUPPORTED'));
+  }
   assert.ok(compiled.metadata.capabilities.includes('fastly.execution'));
   const { NODE_PROVIDER_DESCRIPTOR } = require('../../../packages/provider-node/src/runtime/canonical-api-runtime');
   assert.throws(() => assertProviderSupports(compiled.metadata, NODE_PROVIDER_DESCRIPTOR),
     error => error.code === 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED' && error.detail.missing.includes('fastly.execution'));
   assert.throws(() => buildCanonicalNativePlan(compile(source.replace('ctx.fastly.pop', 'ctx.fastly.serviceId'))),
     error => error.diagnostics?.some(row => row.code === 'PULSE_CANONICAL_NATIVE_EXPRESSION_UNSUPPORTED' && row.message.includes('ctx.fastly.serviceId')));
-  const plan = buildCanonicalNativePlan(compiled);
   assert.equal(plan.effects.length, 0);
   const native = compileFastlyNativePlatformCapabilitiesPlan(plan, { cwd: path.resolve(__dirname, '../../..') });
   const { assertExactProviderNative } = require('../../../packages/provider-fastly/src/build/canonical-target');

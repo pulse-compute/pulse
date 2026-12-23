@@ -116,6 +116,13 @@ body, and static `Router` contract. `@pulse-compute/pulse` owns the conventional
 and runtime type re-exports. Applications import normal package roots and do not
 select providers through application-package export conditions.
 
+The HTTP context's `fastly` property is optional. Portable mocks can omit
+it, and Fastly-specific mocks can supply the read-only snapshot. In Native,
+a guard on that namespace (`ctx.fastly?.pop`, `ctx.fastly?.geo.countryCode`,
+`ctx.fastly?.device.isMobile`) selects the same fixed slot and required
+provider capability as the direct read. The guard grants no additional
+fields or general optional chaining support.
+
 Plain handlers, the `Pulse` application root, and static Router authoring are
 frontends to one deterministic whole-project compiler:
 

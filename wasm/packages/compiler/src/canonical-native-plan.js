@@ -509,20 +509,22 @@ class NativePlanBuilder {
     }
 
     if (ts.isPropertyAccessExpression(current)) {
-      if (current.questionDotToken) {
+      const ctxPath = contextPath(current, this.ctxName);
+      const key = ctxPath?.join('.');
+      const capability = ctxPath && contract.fastlyMetadataCapability(key);
+      // A guard on the optional Fastly namespace still selects a fixed provider slot.
+      // For geo and device the guard sits on the inner access, not the leaf.
+      if (current.questionDotToken && !(capability && ctxPath.length === 2)) {
         this.fail(current, contract.CANONICAL_NATIVE_PLAN_DIAGNOSTIC_CODES.EXPRESSION_UNSUPPORTED, 'Optional property access is outside the canonical native value model.');
       }
-      const ctxPath = contextPath(current, this.ctxName);
       const eventPayloadMember = ctxPath
         && ctxPath.length > 2
         && ctxPath[0] === 'event'
         && ctxPath[1] === 'payload';
       if (ctxPath && !eventPayloadMember) {
-        const key = ctxPath.join('.');
         if (!contract.CANONICAL_NATIVE_CONTEXT_READS.includes(key)) {
           this.fail(current, contract.CANONICAL_NATIVE_PLAN_DIAGNOSTIC_CODES.EXPRESSION_UNSUPPORTED, `Context read ctx.${key} is not part of the canonical native context contract.`, { path: ctxPath });
         }
-        const capability = contract.fastlyMetadataCapability(key);
         if (capability) this.metadataReads.add(capability);
         return Object.freeze({ kind: 'context-read', path: Object.freeze(ctxPath), valueKind: contextValueKind(ctxPath) });
       }

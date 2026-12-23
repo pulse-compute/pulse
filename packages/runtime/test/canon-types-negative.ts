@@ -1,6 +1,10 @@
 import { Router, type PulseContext, type PulseEventContext, type PulseEventHandler } from '../src/index.js'
 
 declare const ctx: PulseContext
+// @ts-expect-error portable HTTP contexts can omit Fastly metadata
+ctx.fastly.pop
+// @ts-expect-error an injected snapshot remains read-only
+if (ctx.fastly) ctx.fastly.device.isBot = true
 // @ts-expect-error historical ctx.request is superseded by ctx.req
 ctx.request
 // @ts-expect-error raw host access remains outside the portable runtime contract

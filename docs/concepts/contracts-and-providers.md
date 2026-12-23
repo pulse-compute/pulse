@@ -75,8 +75,8 @@ This catches unsupported behavior before a request reaches a provider runtime. R
 
 ## Fastly Compute execution metadata
 
-Fastly Compute HTTP handlers may read `ctx.fastly.pop`, `ctx.fastly.region`
-and `ctx.fastly.traceId`. These direct reads select the `fastly.execution`
+Fastly Compute HTTP handlers may read `ctx.fastly?.pop`, `ctx.fastly?.region`
+and `ctx.fastly?.traceId`. These direct reads select the `fastly.execution`
 provider requirement. They are synchronous, have no continuation sites and
 expose neither an SDK nor arbitrary environment lookup. Native uses a fixed
 metadata slot at the portable boundary. The Fastly provider replaces it with
@@ -85,15 +85,15 @@ the plan. JavaScript uses the selected Compute bootstrap and request-local
 getters. [Execution metadata](../packages/provider-fastly.md#compute-execution-metadata)
 documents availability and sandbox identity.
 
-Direct reads of `ctx.fastly.geo.countryCode` and `ctx.fastly.geo.region` select
+Direct reads of `ctx.fastly?.geo.countryCode` and `ctx.fastly?.geo.region` select
 `fastly.geo` independently. They share the synchronous metadata interface with
 execution fields, using separate slots. Native admits the downstream address
 and geo lookup imports together only for this capability. JavaScript reads
 the Compute event's client data lazily. The provider projects only the two
 [client location codes](../packages/provider-fastly.md#client-geolocation).
 
-Direct reads of `ctx.fastly.device.isMobile`, `ctx.fastly.device.isTablet`
-and `ctx.fastly.device.isBot` select the independent `fastly.device` capability.
+Direct reads of `ctx.fastly?.device.isMobile`, `ctx.fastly?.device.isTablet`
+and `ctx.fastly?.device.isBot` select the independent `fastly.device` capability.
 These slots carry optional booleans. The provider resolves the three
 [device flags](../packages/provider-fastly.md#device-classification) together
 on first use. The lookup adds no backend request or continuation site.
