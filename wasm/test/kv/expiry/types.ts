@@ -1,19 +1,22 @@
-import type { PulseKvConditionalResult, PulseKvNamespace } from '@pulse-compute/runtime';
-import type { ExpiryContext, ExpiringInsertResult, ExpiringPutResult } from './api.js';
+import type {
+  PulseContext, PulseKvConditionalResult, PulseKvNamespace, PulseKvExpiryOptions,
+  PulseKvExpiringInsertResult, PulseKvExpiringPutResult
+} from '@pulse-compute/pulse';
 
-declare const ctx: ExpiryContext;
+declare const ctx: PulseContext;
 
 async function consumer(endSeconds: number, nowSeconds: number) {
   const store = ctx.kv<string>('sessions');
   const unchanged: PulseKvNamespace<string> = store;
   const ordinary: boolean = await store.put('setting', 'on');
   const create: PulseKvConditionalResult = await store.insertIfAbsent('persistent', 'value');
-  const result: ExpiringInsertResult = await store.insertIfAbsent('claim', '1', { ttl: 60 });
+  const expiry: PulseKvExpiryOptions = { ttl: 60 };
+  const result: PulseKvExpiringInsertResult = await store.insertIfAbsent('claim', '1', { ttl: expiry.ttl });
   const batch = await ctx.parallel({
     session: store.insertIfAbsent('handle', 'record', { ttl: endSeconds - nowSeconds }),
     revoked: store.putExpiring('revoked/old', '1', { ttl: 28800 }),
   });
-  const revoked: ExpiringPutResult = batch.revoked;
+  const revoked: PulseKvExpiringPutResult = batch.revoked;
   if (revoked.status === 'unknown') {
     const reason: 'transport' | 'timeout' | 'unavailable' | 'protocol' = revoked.reason;
     void reason;

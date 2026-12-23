@@ -12,6 +12,11 @@ function createNodeKvReference(options = {}) {
   let sequence = options.kvGenerationStart === undefined ? 0n : BigInt(options.kvGenerationStart);
   if (sequence < 0n || sequence >= (1n << 128n)) throw new TypeError('Node KV generation sequence is out of range.');
   const stores = new Map(), records = new Map(), indexes = new Map();
+  // Storage time belongs to the shared authority, independent of request budgets.
+  const nowMs = options.kvNowMs ?? Date.now;
+  if (typeof nowMs !== 'function') throw new TypeError('Expected an authority clock.');
+  const expiring = new Set();
+  let earliest = Infinity;
   const cursorSecret = randomBytes(32);
   // Legacy put accepts arbitrary JS strings. Distinct malformed surrogate keys
   // can encode to identical replacement bytes; retain an exact-key tie break.
@@ -55,13 +60,47 @@ function createNodeKvReference(options = {}) {
     if (!stores.has(name)) { stores.set(name, new Map()); records.set(name, new Map()); indexes.set(name, []); }
     return { values: stores.get(name), entries: records.get(name) };
   }
-  function put(name, key, value) {
+  // Reclaim across all views on the first operation at or beyond a deadline.
+  // Only live expiring entries are retained. Batch index removal for equal TTLs.
+  function observeTime() {
+    const now = nowMs();
+    if (!Number.isSafeInteger(now)) throw new RangeError('Invalid Node KV clock.');
+    if (now < earliest) return now;
+    earliest = Infinity;
+    const changed = new Set();
+    for (const entry of expiring) {
+      if (entry.expiresAt > now) {
+        earliest = Math.min(earliest, entry.expiresAt);
+        continue;
+      }
+      expiring.delete(entry);
+      const { name, key } = entry;
+      if (records.get(name).get(key) !== entry) continue;
+      records.get(name).delete(key);
+      stores.get(name).delete(key);
+      changed.add(name);
+    }
+    for (const name of changed) {
+      const entries = records.get(name);
+      indexes.set(name, indexes.get(name).filter(key => entries.has(key)));
+    }
+    return now;
+  }
+  function put(name, key, value, expiresAt) {
     const { entries, values } = namespace(name);
     const wire = host.encodeConditionalKvValue(value, options);
     const detached = host.decodeConditionalKvValue(wire, options);
     const generation = nextGeneration();
     if (!entries.has(key)) { const keys = indexes.get(name); keys.splice(lowerBound(keys, key), 0, key); }
-    entries.set(key, { wire, generation }); values.set(key, detached);
+    expiring.delete(entries.get(key));
+    const entry = { wire, generation };
+    if (expiresAt !== undefined) {
+      Object.assign(entry, { name, key, expiresAt });
+      expiring.add(entry);
+      earliest = Math.min(earliest, expiresAt);
+    }
+    entries.set(key, entry);
+    values.set(key, detached);
   }
   // Reject accessors instead of executing configuration as ambient code.
   function entries(input) {
@@ -77,11 +116,13 @@ function createNodeKvReference(options = {}) {
     host.normalizeKvKey(key, options); put(name, key, value);
   }
   function apply(effect) {
+    const now = observeTime();
     const { entries, values } = namespace(effect.namespace);
     if (effect.kind === 'kv.list') return list(effect.namespace, effect.options);
     const current = entries.get(effect.key);
     if (effect.kind === 'kv.delete') {
       if (!current) return { status: 'not-found' };
+      expiring.delete(current);
       entries.delete(effect.key); values.delete(effect.key);
       const keys = indexes.get(effect.namespace); keys.splice(lowerBound(keys, effect.key), 1);
       return { status: 'deleted' };
@@ -93,9 +134,16 @@ function createNodeKvReference(options = {}) {
       return Object.freeze({ status: 'not-stored', reason: 'invalid-generation' });
     }
     // No await, callback, or provider GET/PUT between predicate and mutation.
-    const matches = effect.kind === 'kv.insertIfAbsent' ? !current : current && current.generation === effect.generation;
-    if (!matches) return Object.freeze({ status: 'conflict' });
-    put(effect.namespace, effect.key, effect.value);
+    const add = effect.kind === 'kv.insertIfAbsent' || effect.kind === 'kv.insertIfAbsentExpiring';
+    const cas = effect.kind === 'kv.compareAndSwap';
+    if (!add && !cas && effect.kind !== 'kv.putExpiring') throw new TypeError('Unsupported Node KV operation.');
+    if ((add && current) || (cas && current?.generation !== effect.generation)) return Object.freeze({ status: 'conflict' });
+    let expiresAt;
+    if (effect.kind === 'kv.insertIfAbsentExpiring' || effect.kind === 'kv.putExpiring') {
+      expiresAt = now + effect.options.ttl * 1000;
+      if (!Number.isSafeInteger(expiresAt)) return Object.freeze({ status: 'not-stored', reason: 'configuration' });
+    }
+    put(effect.namespace, effect.key, effect.value, expiresAt);
     return Object.freeze({ status: 'stored' });
   }
   async function prepareConditionalKv(effect, execution = {}) {
@@ -113,20 +161,29 @@ function createNodeKvReference(options = {}) {
     version: 'pulse.node-kv-reference.v1',
     prepareConditionalKv,
     // Historical Assets reads use this semantic view, never the generation table.
-    legacyStores() { return stores; },
-    kv(name) {
+    legacyStores() { observeTime(); return stores; },
+    kv(name, bindingExecution) {
       const { values } = namespace(name);
-      const conditional = (operation, key, generation, value) => {
-        const admitted = host.admitConditionalKv({ kind: `kv.${operation}`, namespace: name, key, generation, value }, options);
+      const conditional = (operation, key, generation, value, expiry) => {
+        const admitted = host.admitConditionalKv({ kind: `kv.${operation}`, namespace: name, key, generation, value, options: expiry }, options);
         return host.executeConditionalKv(admitted, prepareConditionalKv, {}, options);
       };
       return Object.freeze({
         list(listOptions) { return host.executeConditionalKv(host.admitConditionalKv({ kind: 'kv.list', namespace: name, options: listOptions }, options), prepareConditionalKv, {}, options); },
         delete(key) { return conditional('delete', key); },
-        get(key) { host.normalizeKvKey(key, options); return host.cloneKvValue(values.get(key), { ...options, allowUndefined: true }); },
-        put(key, value) { host.normalizeKvKey(key, options); put(name, key, value); return true; },
+        get(key) { host.normalizeKvKey(key, options); observeTime(); return host.cloneKvValue(values.get(key), { ...options, allowUndefined: true }); },
+        put(key, value) { host.normalizeKvKey(key, options); observeTime(); put(name, key, value); return true; },
         getVersioned(key) { return conditional('getVersioned', key); },
-        insertIfAbsent(key, value) { return conditional('insertIfAbsent', key, undefined, value); },
+        // The compatibility host adapter passes execution as a trailing argument
+        // and uses the distinct expiring primitive. Direct callers use the overload.
+        insertIfAbsent(key, value, ...args) {
+          return bindingExecution || !args.length ? conditional('insertIfAbsent', key, undefined, value)
+            : conditional('insertIfAbsentExpiring', key, undefined, value, args.length === 1 ? args[0] : undefined);
+        },
+        insertIfAbsentExpiring(key, value, expiry) { return conditional('insertIfAbsentExpiring', key, undefined, value, expiry); },
+        putExpiring(key, value, expiry, ...extra) {
+          return conditional('putExpiring', key, undefined, value, bindingExecution || !extra.length ? expiry : undefined);
+        },
         compareAndSwap(key, generation, value) { return conditional('compareAndSwap', key, generation, value); }
       });
     }

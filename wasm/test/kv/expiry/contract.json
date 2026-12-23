@@ -1,6 +1,6 @@
 {
-  "version": "pulse.kv-expiry.design.v1",
-  "status": "design-only",
+  "version": "pulse.kv-expiry.v1",
+  "status": "node-reference",
   "owner": "@pulse-compute/runtime",
   "duration": {
     "option": "ttl",
@@ -27,8 +27,8 @@
   "wire": { "fields": ["__pulseKv", "value"], "version": 1, "expiry": "provider-metadata" },
   "dispatch": { "maxMutations": 1, "automaticRetries": 0, "preliminaryReads": 0 },
   "qualification": {
-    "node-native": "reference-pending",
-    "node-javascript": "reference-pending",
+    "node-native": "reference-implemented",
+    "node-javascript": "reference-implemented",
     "fastly-native": "abi-and-hosted-pending",
     "fastly-javascript": "unsupported"
   },

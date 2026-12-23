@@ -22,22 +22,19 @@ function clock() {
     advance(ms,fire=true){time+=ms;if(fire)for(const [id,timer] of [...timers]) if(timer.at<=time){timers.delete(id);timer.fn();}},pending:()=>timers.size};
 }
 function permutations(xs) { return xs.length ? xs.flatMap((x,i)=>permutations(xs.filter((_,j)=>i!==j)).map(t=>[x,...t])) : [[]]; }
-async function main() {
-  await require('./assert-kv-list-delete-conformance.cjs').main();
-  const filename=path.join(__dirname,'k2/consumer.ts'), source=fs.readFileSync(filename,'utf8');
+function buildConsumer(relative) {
+  const filename=path.join(__dirname,relative), source=fs.readFileSync(filename,'utf8');
   const compiled=compileCanonicalSource(source,{fileName:filename,strict:false});
   const plan=buildCanonicalNativePlan(compiled), native=compileCanonicalNativePlan(plan);
   const live=new Module(filename,module);live.filename=filename;live.paths=module.paths;
   live._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,filename);
   const app=live.exports.default;
-  assert.ok(plan.effects.some(e=>e.kind==='kv.compareAndSwap'));
   for(const effect of plan.effects.filter(e=>portable.isConditionalKv(e.kind))) assert.equal(effect.result.valueKind,'json');
   assert.ok(native.inspection.importModules.every(m=>['pulse_host','env'].includes(m)));
   assert.equal(native.manifest.policy.javascriptRuntime,false);
   const program=loadCanonicalModule(compiled);
-  let cases=0;
-  for (const target of ['javascript','native','generator']) {
-    async function invoke(command, ref, options={}) {
+  function runner(target) {
+    return async function invoke(command, ref, options={}) {
       const observations=[];
       const request={method:'POST',path:'/',headers:[['content-type','application/json']],body:JSON.stringify(command)};
       const adapter=options.providerAdapter || createNodeProviderAdapter({kvReference:ref});
@@ -50,7 +47,18 @@ async function main() {
       const result=target==='native' ? await nativeHost.executeCanonicalNativeModule(native,{request,strict:false,providerAdapter:adapter,...options})
         : await canonicalHost.createCanonicalHostRuntime({providerAdapter:adapter}).execute(program,{request,strict:false,...options});
       return {body:JSON.parse(result.response.body),trace:result.trace};
-    }
+    };
+  }
+  return { filename, native, plan, metadata: compiled.metadata, runner };
+}
+async function main() {
+  await require('./assert-kv-list-delete-conformance.cjs').main();
+  await require('./expiry/conformance.cjs')(buildConsumer('expiry/consumer.ts'));
+  const { filename, native, plan, runner } = buildConsumer('k2/consumer.ts');
+  assert.ok(plan.effects.some(e=>e.kind==='kv.compareAndSwap'));
+  let cases=0;
+  for (const target of ['javascript','native','generator']) {
+    const invoke = runner(target);
     const ref=createNodeKvReference({kvInstanceId:target,kvGenerationStart:'9007199254740993'});
     const get=key=>invoke({operation:'get',key},ref);
     const largest='x'.repeat(65534), bodyLimits={maxRequestBodyBytes:262144,maxStructuredBodyBytes:262144,maxBodyBytes:262144};

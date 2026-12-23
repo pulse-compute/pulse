@@ -1,13 +1,18 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { KV_CONDITIONAL_KINDS, KV_CONDITIONAL_LIMITS } = require('@pulse-compute/runtime/host');
+const { KV_CONDITIONAL_KINDS: portableKinds, KV_CONDITIONAL_LIMITS } = require('@pulse-compute/runtime/host');
+const { FASTLY_PROVIDER_DESCRIPTOR } = require('../provider-contract.js');
+
+// Portable admission alone cannot select an ABI implementation on this target.
+const KV_CONDITIONAL_KINDS = Object.freeze(portableKinds.filter(kind => FASTLY_PROVIDER_DESCRIPTOR.capabilities.includes(kind)));
 
 const KV_IMPORTS = Object.freeze([
   'fastly_async_io:select', 'fastly_http_body:close', 'wasi_snapshot_preview1:clock_time_get',
   'fastly_kv_store:open'
 ]);
 function kvImports(kind) {
+  if (!KV_CONDITIONAL_KINDS.includes(kind)) throw new TypeError('Unsupported Fastly Native KV effect.');
   if (kind === 'kv.list') return [...KV_IMPORTS, 'fastly_kv_store:list', 'fastly_kv_store:list_wait', 'fastly_http_body:read'];
   if (kind === 'kv.delete') return [...KV_IMPORTS.filter(key => key !== 'fastly_http_body:close'), 'fastly_kv_store:delete', 'fastly_kv_store:delete_wait'];
   return [...KV_IMPORTS, ...(kind === 'kv.getVersioned'

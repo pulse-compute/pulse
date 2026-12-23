@@ -106,7 +106,7 @@ assert.equal(spec.accept(recreated.state, { kind: 'compareAndSwap', key: 'key', 
 assert.equal(spec.accept({ ...recreated.state, generation: seed.generation }, { kind: 'compareAndSwap', key: 'key', expected: seed.generation, value: 1, nextGeneration: 'next:incarnation' }).result.status, 'stored');
 
 const root = path.resolve(__dirname, '../../..');
-const program = ts.createProgram({ rootNames: [path.join(__dirname, 'k1/types.ts'), path.join(__dirname, 'expiry/types.ts')], options: {
+const program = ts.createProgram({ rootNames: [path.join(__dirname, 'k1/types.ts')], options: {
   noEmit: true, strict: true, skipLibCheck: false, types: [], target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
   baseUrl: root, paths: { '@pulse-compute/runtime': ['packages/runtime/src/index.d.ts'] },

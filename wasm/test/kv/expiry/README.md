@@ -1,12 +1,13 @@
 # Expiring KV writes
 
-**NATIVE-04 · Design checkpoint · 23 December 2026**
+**NATIVE-05 · Node reference implemented · 23 December 2026**
 
-This repository-only proposal extends the [conditional KV contract](../K1.md).
-The [machine contract](contract.json), [type fixture](api.d.ts) and
-[executable model](model.cjs) specify the behavior to implement. The current
-runtime, compiler, provider descriptors and supported package surface are
-unchanged. No single repository entry point covers this design across owners.
+The [contract](contract.json) tracks support by target. The NATIVE-04
+[model](model.cjs) remains an independent oracle for expiry and dispatch. The [public types](../../../../packages/runtime/src/index.d.ts),
+[admission boundary](../../../../packages/runtime/src/internal/conditional-kv.js)
+and [Node authority](../../../../packages/provider-node/src/runtime/conditional-kv.js)
+implement the portable contract. See [expiring KV writes](../../../../docs/concepts/effects-and-continuations.md#expiring-kv-writes).
+Fastly realization and hosted proof remain separate.
 
 ## Authoring decisions
 
@@ -108,7 +109,7 @@ must explicitly refuse unsupported durations.
 
 | Target | Next evidence |
 | --- | --- |
-| Node Native and Node JavaScript | NATIVE-05 implements types, lowering, effect admission and one shared reference authority. Run deterministic clock, concurrency, replacement, isolation and lost-response tests through the actual runtime. |
+| Node Native and Node JavaScript | NATIVE-05 covers types, lowering and shared authority behavior through the runtime and conformance suites. The authority accepts an independent `kvNowMs` clock. |
 | Fastly Native | NATIVE-06 proves the generated write, installed consumer and hosted expiration with a bounded observation window. |
 | Fastly JavaScript | No new eligibility. Its SDK surface cannot qualify or veto another target. |
 
@@ -123,13 +124,15 @@ host behavior.
 
 ## Replay and exit
 
-Run `node wasm/scripts/run-wasm-tests.cjs --task kv-design-contract --no-report`.
+Run `node wasm/scripts/run-wasm-tests.cjs --task kv-design-contract --task kv-conditional-runtime --task kv-conditional-conformance --no-report`.
+The [runtime checks](runtime.cjs) share vectors with the model.
+The [consumer](consumer.ts) runs across targets in [conformance](conformance.cjs).
 The [type checks](types.ts) retain ordinary writes and reject invalid shapes.
 The [vectors](assert.cjs) cover 1, 60, 600, 900, 3,600, 28,800 and the maximum
 seconds, dynamic session arithmetic, invalid values, conflicts, both writer
 orders at equality, delayed reclamation and ambiguous dispatch.
 
-Before promoting support, replay these cases through generated artifacts and
+Before promoting Fastly support, replay these cases through generated artifacts and
 the installed provider. Observe a short hosted TTL, eventual absence and
 atomic re-creation on an isolated key. A bounded observation timeout is
 inconclusive. Preserve the original candidate rejection as historical evidence.

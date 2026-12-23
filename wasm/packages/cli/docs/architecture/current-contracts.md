@@ -1075,6 +1075,16 @@ readiness deadlines. Its AssemblyScript limits come from the runtime owner; the
 shared corpus checks its wire and outcome semantics. Fastly JavaScript remains
 incomplete capability mapping. Deployed acceptance remains a separate gate. See [conditional KV](../concepts/effects-and-continuations.md#conditional-kv).
 
+Expiring writes use two distinct capabilities. The three-argument
+`insertIfAbsent` lowers to `kv.insertIfAbsentExpiring`. The unconditional
+overwrite lowers to `kv.putExpiring`. Both carry one detached options record
+and the original versioned value envelope through the existing continuation.
+The runtime validates whole seconds before dispatch. The Node authority
+installs expiry with the mutation and reclaims across all views at the
+deadline. Provider preparation cannot substitute an ordinary write. Both
+Fastly targets reject these capabilities until independently implemented.
+See [expiring writes](../concepts/effects-and-continuations.md#expiring-kv-writes).
+
 The same bounded KV lifecycle owns `kv.list({ limit, prefix?, cursor? })` and
 `kv.delete(key)`. Listing exposes exactly one provider page, at most 100 keys,
 with an opaque continuation cursor or `null` at the end. It never traverses the

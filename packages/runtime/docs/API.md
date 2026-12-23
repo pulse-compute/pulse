@@ -855,6 +855,25 @@ CAS conflicts. A read may be stale, but its value and token describe the same
 observation. Tokens are bounded opaque strings, never JavaScript numbers or
 application revision counters.
 
+### Expiring writes
+
+Node JavaScript and Node Native support two additional operations on a
+literal KV namespace, directly awaited or inside keyed `ctx.parallel`.
+
+| Method | Result |
+| --- | --- |
+| `insertIfAbsent(key, value, { ttl })` | Atomically creates an absent key with expiry. A conflict preserves its current value, generation and deadline. |
+| `putExpiring(key, value, { ttl })` | Creates or replaces a key with a fresh duration. Returns `stored`, `not-stored` or `unknown`. |
+
+Supply an inline record with only `ttl`, a whole number of seconds from 1
+through 4,294,967,295. The duration starts when storage accepts the write.
+Omit the third argument entirely for an ordinary insert. Invalid options
+or durations return `not-stored` with `invalid-options` or `invalid-ttl`
+before dispatch. Unsupported source shapes can fail compilation.
+The Node authority treats the key as absent at the deadline. A subsequent
+ordinary put or successful CAS clears its expiry. Enforce application
+deadlines separately. Both Fastly targets currently reject these effects.
+
 ### Listing and deletion
 
 `ctx.kv('catalog').list({ limit: 10, prefix: 'user/' })` requests one bounded

@@ -160,6 +160,14 @@ export type PulseKvConditionalResult =
   | { readonly status: 'not-stored'; readonly reason: PulseKvNotStoredReason }
   | { readonly status: 'unknown'; readonly reason: 'transport' | 'timeout' | 'unavailable' | 'protocol' };
 
+export interface PulseKvExpiryOptions {
+  /** Whole seconds from storage acceptance, in the range 1 through 4,294,967,295. */
+  readonly ttl: number;
+}
+export type PulseKvExpiringInsertResult = PulseKvConditionalResult
+  | { readonly status: 'not-stored'; readonly reason: 'invalid-options' | 'invalid-ttl' };
+export type PulseKvExpiringPutResult = Exclude<PulseKvExpiringInsertResult, { status: 'conflict' }>;
+
 export interface PulseKvListOptions {
   /** Required page size, an integer from 1 through 100. No automatic traversal. */
   readonly limit: number;
@@ -181,6 +189,8 @@ export interface PulseKvNamespace<T = unknown> {
   delete(key: string): PulseParallelEffect<PulseKvDeleteResult>;
   getVersioned(key: string): PulseParallelEffect<PulseKvVersionedResult<T>>;
   insertIfAbsent(key: string, value: T): PulseParallelEffect<PulseKvConditionalResult>;
+  insertIfAbsent(key: string, value: T, options: PulseKvExpiryOptions): PulseParallelEffect<PulseKvExpiringInsertResult>;
+  putExpiring(key: string, value: T, options: PulseKvExpiryOptions): PulseParallelEffect<PulseKvExpiringPutResult>;
   compareAndSwap(key: string, generation: PulseKvGeneration, value: T): PulseParallelEffect<PulseKvConditionalResult>;
   get(key: string): PulseParallelEffect<T | undefined>;
   put(key: string, value: T): PulseParallelEffect<boolean>;
