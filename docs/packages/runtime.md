@@ -271,7 +271,7 @@ The same targets support bounded `list({ limit, prefix?, cursor? })` and
 `delete(key)` effects. Listing returns one page and an opaque continuation;
 delete can return an uncertain outcome after dispatch. See [listing and deletion](../concepts/effects-and-continuations.md#kv-listing-and-deletion).
 
-Node Native and Node JavaScript also support `insertIfAbsent(key, value, { ttl })`
+Node Native, Node JavaScript and Fastly Native also support `insertIfAbsent(key, value, { ttl })`
 and `putExpiring(key, value, { ttl })`. Both apply a duration in whole seconds
 atomically. See [expiring writes](../concepts/effects-and-continuations.md#expiring-kv-writes).
 

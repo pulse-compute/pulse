@@ -5,11 +5,11 @@ const { admit, accept, complete, dispatch, reclaim, insertVector } = require('./
 const contract = require('./contract.json');
 const k1 = require('../k1/reference.cjs');
 
-assert.equal(contract.status, 'node-reference');
+assert.equal(contract.status, 'node-reference-and-fastly-native-abi');
 assert.deepEqual(contract.dispatch, { maxMutations: 1, automaticRetries: 0, preliminaryReads: 0 });
 assert.deepEqual(contract.qualification, {
   'node-native': 'reference-implemented', 'node-javascript': 'reference-implemented',
-  'fastly-native': 'abi-and-hosted-pending', 'fastly-javascript': 'unsupported',
+  'fastly-native': 'abi-implemented-hosted-pending', 'fastly-javascript': 'unsupported',
 });
 assert.deepEqual(contract.wire.fields, ['__pulseKv', 'value']);
 assert.equal(contract.duration.unit, 'seconds');

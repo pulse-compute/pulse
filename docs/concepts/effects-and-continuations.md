@@ -512,7 +512,7 @@ cross-location acceptance.
 
 ## Expiring KV writes
 
-On Node Native and Node JavaScript, use a literal KV namespace and an inline
+On Node Native, Node JavaScript and Fastly Native, use a literal KV namespace and an inline
 options record. Both direct await and keyed parallel calls are supported.
 
 ```ts
@@ -534,7 +534,12 @@ Conflicts preserve the previous generation and deadline. A successful
 `putExpiring` sets a new duration even for identical bytes. Its result
 excludes `conflict`. Both methods preserve dispatch uncertainty and never
 retry automatically. Missing provider capabilities prevent target selection.
-Neither Fastly target currently supports these writes.
+
+Fastly Native sets the duration on the same insert as the value and mode.
+The authority may still report a conflict after the nominal deadline.
+Only a successful new conditional insert establishes reuse. A missed
+lookup or elapsed timer cannot establish it. Never force reuse by deleting
+a lingering claim. Fastly JavaScript rejects both capabilities.
 
 The Node reference considers a key absent from the exact deadline onward,
 including in lists and conditional writes. Recreating the key assigns a fresh

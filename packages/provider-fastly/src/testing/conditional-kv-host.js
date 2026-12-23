@@ -2,7 +2,7 @@
 
 // Injected ABI authority for real generated Wasm evidence, never a service adapter.
 // Raw persisted bytes and u64 generations remain independent of the Pulse codec.
-function createConditionalKvAuthority() {
+function createConditionalKvAuthority(nowMs = () => 0) {
   const stores = new Map(); let next = 1n;
   return {
     stores,
@@ -10,8 +10,15 @@ function createConditionalKvAuthority() {
       if (!stores.has(store)) stores.set(store, new Map());
       stores.get(store).set(key, { wire: Buffer.from(wire), generation: BigInt(generation) });
     },
-    get(store, key) { return stores.get(store)?.get(key); },
-    delete(store, key) { return stores.get(store).delete(key) ? 1 : 3; },
+    get(store, key, instant = nowMs()) {
+      const values = stores.get(store), item = values?.get(key);
+      if (item?.expiresAtMs !== undefined && instant >= item.expiresAtMs) {
+        values.delete(key);
+        return undefined;
+      }
+      return item;
+    },
+    delete(store, key) { return this.get(store, key) && stores.get(store).delete(key) ? 1 : 3; },
     list(store, { limit, prefix = '', cursor }) {
       // Test authority models a live ordered page independently of Pulse's parser.
       let after;
@@ -20,16 +27,19 @@ function createConditionalKvAuthority() {
         try { const token = JSON.parse(Buffer.from(cursor.slice(7), 'base64url')); if (token.store !== store || token.prefix !== prefix || typeof token.after !== 'string') return { code: 2 }; after = token.after; }
         catch (_) { return { code: 2 }; }
       }
-      const all = [...stores.get(store).keys()].sort((a,b) => Buffer.compare(Buffer.from(a),Buffer.from(b))).filter(key => key.startsWith(prefix) && (after === undefined || Buffer.compare(Buffer.from(key), Buffer.from(after)) > 0));
+      const instant = nowMs();
+      const all = [...stores.get(store).keys()].filter(key => this.get(store, key, instant)).sort((a,b) => Buffer.compare(Buffer.from(a),Buffer.from(b))).filter(key => key.startsWith(prefix) && (after === undefined || Buffer.compare(Buffer.from(key), Buffer.from(after)) > 0));
       const data = all.slice(0, limit), meta = { limit, ...(prefix ? { prefix } : {}) };
       if (all.length > limit) meta.next_cursor = 'abi-kv:' + Buffer.from(JSON.stringify({ store, prefix, after: data[data.length - 1] })).toString('base64url');
       return { code: 1, wire: Buffer.from(JSON.stringify({ data, meta })) };
     },
-    apply(store, key, wire, mode, condition) {
-      const values = stores.get(store), current = values.get(key);
+    apply(store, key, wire, mode, condition, ttl) {
+      const instant = nowMs(), current = this.get(store, key, instant);
       if (mode === 1 && current || condition !== undefined && (!current || current.generation !== condition)) return 4;
       while (next === current?.generation) next++;
-      this.seed(store, key, wire, next++); return 1;
+      this.seed(store, key, wire, next++);
+      if (ttl !== undefined) stores.get(store).get(key).expiresAtMs = instant + ttl * 1000;
+      return 1;
     }
   };
 }
@@ -74,9 +84,10 @@ function attachConditionalKvHost(imports, host, options) {
     insert(store, ptr, len, body, mask, config, out) {
       const name = stores.get(store), key = readUtf8(ptr, len), wire = Buffer.from(bodyBytes(body));
       const mode = view().getUint32(config, true), condition = mask & 32 ? view().getBigUint64(config + 24, true) : undefined;
-      const fault = call('insert', { store: name, key, wire, mode, mask, condition, config: readBytes(config, 32) });
+      const ttl = mask & 16 ? view().getUint32(config + 16, true) : undefined;
+      const fault = call('insert', { store: name, key, wire, mode, mask, condition, ttl, config: readBytes(config, 32) });
       let code = fault.kvError;
-      if (code === undefined && (!fault.status || fault.commit)) code = authority.apply(name, key, wire, mode, condition);
+      if (code === undefined && (!fault.status || fault.commit)) code = authority.apply(name, key, wire, mode, condition, ttl);
       bodies.delete(body); // Host takes ownership of the body.
       if (fault.status) return fault.status;
       const handle = alloc('kvInsert'); pending.set(handle, { kind: 'insert', code, readyAt: now() + Number(fault.readyDelayMs || 0) });

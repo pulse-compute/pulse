@@ -1081,8 +1081,9 @@ overwrite lowers to `kv.putExpiring`. Both carry one detached options record
 and the original versioned value envelope through the existing continuation.
 The runtime validates whole seconds before dispatch. The Node authority
 installs expiry with the mutation and reclaims across all views at the
-deadline. Provider preparation cannot substitute an ordinary write. Both
-Fastly targets reject these capabilities until independently implemented.
+deadline. Provider preparation cannot substitute an ordinary write. Fastly
+Native uses a single insert with the TTL mask and either ADD or OVERWRITE
+mode. Fastly JavaScript rejects both capabilities.
 See [expiring writes](../concepts/effects-and-continuations.md#expiring-kv-writes).
 
 The same bounded KV lifecycle owns `kv.list({ limit, prefix?, cursor? })` and

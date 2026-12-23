@@ -23,8 +23,10 @@ function kvNativeSource(plan) {
   if (!plan.effects.some(effect => KV_CONDITIONAL_KINDS.includes(effect.kind))) return '';
   const limits = Object.entries(KV_CONDITIONAL_LIMITS).map(([key, value]) => `const __KV_${key}: i32 = ${value};`).join('\n');
   const kinds = new Set(plan.effects.map(effect => effect.kind));
+  const expiry = kinds.has('kv.insertIfAbsentExpiring') || kinds.has('kv.putExpiring');
   const selection = `const __KV_HAS_READ: bool = ${kinds.has('kv.getVersioned')};
-const __KV_HAS_WRITE: bool = ${kinds.has('kv.insertIfAbsent') || kinds.has('kv.compareAndSwap')};
+const __KV_HAS_EXPIRY: bool = ${expiry};
+const __KV_HAS_WRITE: bool = ${expiry || kinds.has('kv.insertIfAbsent') || kinds.has('kv.compareAndSwap')};
 const __KV_HAS_LIST: bool = ${kinds.has('kv.list')};
 const __KV_HAS_DELETE: bool = ${kinds.has('kv.delete')};`;
   return limits + '\n' + selection + '\n' + fs.readFileSync(path.join(__dirname, 'kv-native.as.ts'), 'utf8');

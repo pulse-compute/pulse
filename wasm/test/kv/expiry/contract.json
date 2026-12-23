@@ -1,6 +1,6 @@
 {
   "version": "pulse.kv-expiry.v1",
-  "status": "node-reference",
+  "status": "node-reference-and-fastly-native-abi",
   "owner": "@pulse-compute/runtime",
   "duration": {
     "option": "ttl",
@@ -29,7 +29,7 @@
   "qualification": {
     "node-native": "reference-implemented",
     "node-javascript": "reference-implemented",
-    "fastly-native": "abi-and-hosted-pending",
+    "fastly-native": "abi-implemented-hosted-pending",
     "fastly-javascript": "unsupported"
   },
   "fastlyInsert": {

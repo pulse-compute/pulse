@@ -5,10 +5,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 ## Unreleased
 
 - Add atomic `insertIfAbsent(key, value, { ttl })` and
-  `putExpiring(key, value, { ttl })` on Node Native and Node JavaScript.
+  `putExpiring(key, value, { ttl })` on Node Native, Node JavaScript and Fastly Native.
   TTL is in whole seconds. Existing two-argument writes keep their results.
   Structural mocks of `PulseKvNamespace` need the new method and overload.
-  Fastly support remains pending.
+  Fastly Native passes the duration and write mode in a single KV insert.
+  Hosted reclamation can lag expiry. Fastly JavaScript remains unsupported.
 
 - Add `ctx.fetch(url).jsonWithStatus<T>('app.User')` for a single request
   with a required registered schema. Successful HTTP responses carry the
