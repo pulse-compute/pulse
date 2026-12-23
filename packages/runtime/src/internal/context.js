@@ -291,13 +291,21 @@ function createContext(frame) {
     }),
     kv(name) {
       const namespace = normalizeKvNamespace(name, options);
+      const conditional = (operation, key, fields) => effects.dispatch({
+        kind: `kv.${operation}`, providerKind: 'kv', operation, capability: `kv.${operation}`, namespace, key, ...fields
+      });
       return Object.freeze({
         list(options) { return effects.dispatch({ kind: 'kv.list', providerKind: 'kv', operation: 'list', capability: 'kv.list', namespace, options }); },
         delete(key) { return effects.dispatch({ kind: 'kv.delete', providerKind: 'kv', operation: 'delete', capability: 'kv.delete', namespace, key }); },
-        ...Object.fromEntries(['getVersioned', 'insertIfAbsent', 'compareAndSwap'].map((operation) => [operation, (key, generationOrValue, value) => effects.dispatch({
-          kind: `kv.${operation}`, providerKind: 'kv', operation, capability: `kv.${operation}`, namespace, key,
-          ...(operation === 'compareAndSwap' ? { generation: generationOrValue, value } : operation === 'insertIfAbsent' ? { value: generationOrValue } : {})
-        })])),
+        getVersioned(key) { return conditional('getVersioned', key); },
+        insertIfAbsent(key, value, ...args) {
+          return args.length === 0 ? conditional('insertIfAbsent', key, { value })
+            : conditional('insertIfAbsentExpiring', key, { value, options: args.length === 1 ? args[0] : undefined });
+        },
+        putExpiring(key, value, ...args) {
+          return conditional('putExpiring', key, { value, options: args.length === 1 ? args[0] : undefined });
+        },
+        compareAndSwap(key, generation, value) { return conditional('compareAndSwap', key, { generation, value }); },
         get(key) {
           const normalizedKey = normalizeKvKey(key, options);
           return effects.dispatch({

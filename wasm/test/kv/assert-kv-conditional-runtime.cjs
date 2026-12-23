@@ -10,6 +10,7 @@ const vectors = require('./k1/vectors.json');
 
 async function main() {
   await require('./assert-kv-list-delete-runtime.cjs').main();
+  await require('./expiry/runtime.cjs')();
   for (const row of vectors.tokens) assert.equal(host.normalizeKvGeneration(row.token), row.token);
   for (const token of [...vectors.invalidTokens, 1n, 'x'.repeat(257)]) assert.throws(() => host.normalizeKvGeneration(token));
   for (const {value, wire} of vectors.wire) {
@@ -64,7 +65,7 @@ async function main() {
   await unsupported.close(); assert.equal(calls,0);
   // The released authoring types, not a K1 augmentation, own all three methods.
   const fixture=path.join(__dirname,'k2/types.ts');
-  const program=ts.createProgram([fixture],{baseUrl:path.resolve(__dirname,'../../..'),paths:{'@pulse-compute/pulse':['packages/pulse/src/index.d.ts'],'@pulse-compute/runtime':['packages/runtime/src/index.d.ts']},types:[],strict:true,noEmit:true,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.NodeNext,moduleResolution:ts.ModuleResolutionKind.NodeNext,skipLibCheck:false});
+  const program=ts.createProgram([fixture, path.join(__dirname, 'expiry/types.ts'), path.join(__dirname, 'expiry/consumer.ts')],{baseUrl:path.resolve(__dirname,'../../..'),paths:{'@pulse-compute/pulse':['packages/pulse/src/index.d.ts'],'@pulse-compute/runtime':['packages/runtime/src/index.d.ts']},types:[],strict:true,noEmit:true,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.NodeNext,moduleResolution:ts.ModuleResolutionKind.NodeNext,skipLibCheck:false});
   const diagnostics=ts.getPreEmitDiagnostics(program); assert.equal(diagnostics.length,0,ts.formatDiagnosticsWithColorAndContext(diagnostics,{getCanonicalFileName:f=>f,getCurrentDirectory:()=>process.cwd(),getNewLine:()=> '\n'}));
   assert.ok(fs.readFileSync(fixture,'utf8').includes('@ts-expect-error'));
   console.log('ok - K2 production types, wire/token/bounds corpus, admission snapshot, redaction and explicit failure outcomes');

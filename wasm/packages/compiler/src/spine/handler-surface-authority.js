@@ -191,7 +191,7 @@ function extractProviderCall(expression, ctxName, kvAliases = new Map(), options
     }
   }
 
-  if (['get', 'put', 'getVersioned', 'insertIfAbsent', 'compareAndSwap', 'list', 'delete'].includes(method)) {
+  if (['get', 'put', 'getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)) {
     let store;
     if (receiver && ts.isCallExpression(receiver) && isPropertyAccessNamed(receiver.expression, ctxName, 'kv', options) && receiver.arguments.length === 1) {
       store = receiver.arguments[0];
@@ -199,22 +199,31 @@ function extractProviderCall(expression, ctxName, kvAliases = new Map(), options
       store = kvAliases.get(receiver.text);
     }
     if (store) {
-      if (['getVersioned', 'insertIfAbsent', 'compareAndSwap', 'list', 'delete'].includes(method)
+      if (['getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)
         && !ts.isStringLiteral(store) && !ts.isNoSubstitutionTemplateLiteral(store)) return undefined;
-      const expected = method === 'compareAndSwap' ? 3 : ['get', 'getVersioned', 'delete', 'list'].includes(method) ? 1 : 2;
+      const expiring = method === 'putExpiring' || (method === 'insertIfAbsent' && current.arguments.length === 3);
+      const operation = expiring && method === 'insertIfAbsent' ? 'insertIfAbsentExpiring' : method;
+      if (expiring) {
+        const record = unwrapExpression(current.arguments[2]);
+        if (!record || !ts.isObjectLiteralExpression(record) || record.properties.length !== 1) return undefined;
+        const field = record.properties[0];
+        if (!(ts.isPropertyAssignment(field) || ts.isShorthandPropertyAssignment(field))
+          || !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) || field.name.text !== 'ttl') return undefined;
+      }
+      const expected = expiring || method === 'compareAndSwap' ? 3 : ['get', 'getVersioned', 'delete', 'list'].includes(method) ? 1 : 2;
       if (current.arguments.length === expected) {
         return Object.freeze({
           call: current,
-          surfaceId: `ctx.kv.${method}`,
+          surfaceId: `ctx.kv.${operation}`,
           valueTypeNode: method === 'getVersioned' && (ts.isCallExpression(receiver) ? receiver : store.parent)?.typeArguments?.length === 1 ? (ts.isCallExpression(receiver) ? receiver : store.parent).typeArguments[0] : undefined,
-          kind: `kv.${method}`,
+          kind: `kv.${operation}`,
           providerKind: 'kv',
-          operation: method,
-          capability: `kv.${method}`,
+          operation,
+          capability: `kv.${operation}`,
           resource: store,
           store,
           key: method === 'list' ? undefined : current.arguments[0],
-          options: method === 'list' ? current.arguments[0] : undefined,
+          options: method === 'list' ? current.arguments[0] : expiring ? current.arguments[2] : undefined,
           value: current.arguments[method === 'compareAndSwap' ? 2 : 1],
           generation: method === 'compareAndSwap' ? current.arguments[1] : undefined,
           args: Object.freeze([...current.arguments])

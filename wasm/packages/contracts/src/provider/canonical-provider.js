@@ -24,7 +24,7 @@ const CANONICAL_PROVIDER_CAPABILITIES = Object.freeze([
   'secret.get',
   'kv.get',
   'kv.put',
-  'kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.list', 'kv.delete',
+  'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete',
   'event.ingress',
   'event.emit',
   'assets.lookup',

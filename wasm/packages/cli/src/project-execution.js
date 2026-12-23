@@ -540,7 +540,7 @@ function requiresExactNativeExecution(compiled) {
     || compiled.metadata?.capabilities?.some(id => id === 'request.body.forward' || id === 's3.putBody')
     || compiled.metadata?.capabilities?.includes('request.body.transform')
     || (compiled.metadata?.router?.entries || []).some((entry) => entry.kind === 'error')
-    || operations.some((entry) => ['kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.list', 'kv.delete'].includes(entry.capability));
+    || operations.some((entry) => ['kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete'].includes(entry.capability));
 }
 
 function prepareNativeExecution(project, compiled, native) {

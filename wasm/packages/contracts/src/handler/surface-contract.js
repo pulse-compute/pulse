@@ -483,9 +483,13 @@ const HANDLER_SURFACE_DEFINITIONS = Object.freeze([
     nativeBehavior: 'emit-kv-put-effect',
     status: 'supported'
   }),
-  ...['getVersioned', 'insertIfAbsent', 'compareAndSwap', 'list', 'delete'].map((method) => surface({
+  ...['getVersioned', 'insertIfAbsent', 'insertIfAbsentExpiring', 'putExpiring', 'compareAndSwap', 'list', 'delete'].map((method) => surface({
     id: `ctx.kv.${method}`, class: 'effect', canonicalOperation: `effect.kv.${method}`,
-    publicForms: [`ctx.kv<T>('namespace').${method}(${method === 'list' ? '{ limit, prefix?, cursor? }' : method === 'getVersioned' || method === 'delete' ? 'key' : method === 'compareAndSwap' ? 'key, generation, value' : 'key, value'})`],
+    publicForms: [`ctx.kv<T>('namespace').${method === 'insertIfAbsentExpiring' ? 'insertIfAbsent' : method}(${
+      method === 'list' ? '{ limit, prefix?, cursor? }'
+        : method === 'getVersioned' || method === 'delete' ? 'key'
+        : method === 'compareAndSwap' ? 'key, generation, value'
+        : method === 'insertIfAbsent' ? 'key, value' : 'key, value, { ttl }'})`],
     awaitPolicy: 'required-when-consumed', validPositions: ['await-expression', 'parallel-member'],
     targetSupport: { javascript: true, native: true }, nativeBehavior: 'emit-conditional-kv-effect-and-continuation',
     redaction: 'key-generation-value-required', status: 'supported'

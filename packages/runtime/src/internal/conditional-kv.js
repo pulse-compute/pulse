@@ -5,12 +5,15 @@
 const { cloneKvValue, normalizeKvNamespace } = require('./bindings.js');
 const { PulseRuntimeContractError } = require('./errors.js');
 // Historical host export name: all bounded KV operations share this lifecycle.
-const KV_CONDITIONAL_KINDS = Object.freeze(['kv.getVersioned', 'kv.insertIfAbsent', 'kv.compareAndSwap', 'kv.delete', 'kv.list']);
+const KV_CONDITIONAL_KINDS = Object.freeze(['kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.delete', 'kv.list']);
 const KV_CONDITIONAL_LIMITS = Object.freeze({ namespaceBytes: 256, keyBytes: 1024, generationBytes: 256,
   valueBytes: 65536, wireBytes: 65560, depth: 64, entries: 10000, envelopeBytes: 262144, timeoutMs: 10000,
   listLimit: 100, cursorBytes: 8192 });
 const readReasons = new Set(['invalid-key', 'configuration', 'not-authorized', 'throttled', 'unavailable', 'transport', 'timeout', 'protocol', 'too-large', 'invalid-value']);
 const writeReasons = new Set([...readReasons, 'invalid-generation', 'rejected']);
+const expiryReasons = new Set([...writeReasons, 'invalid-options', 'invalid-ttl']);
+const isExpiring = effect => effect.kind === 'kv.insertIfAbsentExpiring' || effect.kind === 'kv.putExpiring';
+const writeReasonsFor = effect => isExpiring(effect) ? expiryReasons : writeReasons;
 const unknownReasons = new Set(['transport', 'timeout', 'unavailable', 'protocol']);
 const encoder = new TextEncoder();
 const admissions = new WeakSet();
@@ -45,6 +48,16 @@ function boundedText(value, max, reason, allowEmpty = false) {
   if (typeof value !== 'string' || (!allowEmpty && !value.length) || value.length > max || byteLength(value) > max
     || /[\u0000-\u001f\u007f-\u009f]/u.test(value) || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value)) fail(reason);
   return value;
+}
+function normalizeExpiryOptions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || ![null, Object.prototype].includes(Object.getPrototypeOf(value))
+    || Reflect.ownKeys(value).length !== 1) fail('invalid-options');
+  const field = Object.getOwnPropertyDescriptor(value, 'ttl');
+  if (!field?.enumerable || !Object.hasOwn(field, 'value')) fail('invalid-options');
+  const ttl = field.value;
+  if (!Number.isInteger(ttl) || ttl < 1 || ttl > 0xffffffff) fail('invalid-ttl');
+  return frozen({ ttl });
 }
 function normalizeListOptions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('invalid-options');
@@ -104,7 +117,7 @@ function decodeConditionalKvValue(bytes, options = {}) {
 }
 function kvFailure(effect, reason, dispatched = false) {
   return frozen(isRead(effect) ? { status: 'failed', reason: reasonsFor(effect).has(reason) ? reason : 'protocol' }
-    : { status: dispatched ? 'unknown' : effect.kind === 'kv.delete' ? 'not-deleted' : 'not-stored', reason: (dispatched ? unknownReasons : writeReasons).has(reason) ? reason : 'protocol' });
+    : { status: dispatched ? 'unknown' : effect.kind === 'kv.delete' ? 'not-deleted' : 'not-stored', reason: (dispatched ? unknownReasons : writeReasonsFor(effect)).has(reason) ? reason : 'protocol' });
 }
 function admitConditionalKv(input, options = {}) {
   if (admissions.has(input)) return input;
@@ -118,7 +131,8 @@ function admitConditionalKv(input, options = {}) {
     if (input.kind === 'kv.list') result.options = normalizeListOptions(input.options);
     else result.key = normalizeConditionalKvKey(input.key, options);
     if (input.kind === 'kv.compareAndSwap') result.generation = normalizeKvGeneration(input.generation);
-    if (input.kind === 'kv.insertIfAbsent' || input.kind === 'kv.compareAndSwap') result.value = decodeConditionalKvValue(encodeConditionalKvValue(input.value, options), options);
+    if (isExpiring(input)) result.options = normalizeExpiryOptions(input.options);
+    if (isExpiring(input) || input.kind === 'kv.insertIfAbsent' || input.kind === 'kv.compareAndSwap') result.value = decodeConditionalKvValue(encodeConditionalKvValue(input.value, options), options);
     if (byteLength(JSON.stringify(result)) > KV_CONDITIONAL_LIMITS.envelopeBytes) fail('too-large');
   } catch (error) { result.validationResult = kvFailure(result, validationReason(error)); }
   result[admissionSymbol] = result;
@@ -169,9 +183,10 @@ function normalizeConditionalKvResult(effect, value, options = {}) {
       exactRecord(value, ['status', 'reason']);
       if (tag !== 'failed' || !reasonsFor(effect).has(value.reason)) fail('protocol');
     } else {
+      if (effect.kind === 'kv.putExpiring' && tag === 'conflict') fail('protocol');
       if ((effect.kind === 'kv.delete' ? ['deleted', 'not-found'] : ['stored', 'conflict']).includes(tag)) { exactRecord(value, ['status']); return frozen({ status: tag }); }
       exactRecord(value, ['status', 'reason']);
-      if (!((tag === (effect.kind === 'kv.delete' ? 'not-deleted' : 'not-stored') && writeReasons.has(value.reason)) || (tag === 'unknown' && unknownReasons.has(value.reason)))) fail('protocol');
+      if (!((tag === (effect.kind === 'kv.delete' ? 'not-deleted' : 'not-stored') && writeReasonsFor(effect).has(value.reason)) || (tag === 'unknown' && unknownReasons.has(value.reason)))) fail('protocol');
     }
     return frozen({ status: tag, reason: value.reason });
   } catch (error) { return kvFailure(effect, validationReason(error) === 'invalid-generation' ? 'protocol' : validationReason(error), !isRead(effect)); }
@@ -239,7 +254,7 @@ async function executeConditionalKv(effect, prepare, execution = {}, options = {
           controller.abort();
           return kvFailure(admitted, 'timeout', dispatched);
         }
-        return kvFailure(admitted, dispatched ? 'transport' : error && writeReasons.has(error.kvReason) ? error.kvReason : 'unavailable', dispatched);
+        return kvFailure(admitted, dispatched ? 'transport' : error && writeReasonsFor(admitted).has(error.kvReason) ? error.kvReason : 'unavailable', dispatched);
       }
     };
     const work = Promise.resolve().then(() => execution.executionObserver

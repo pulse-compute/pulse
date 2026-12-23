@@ -510,6 +510,43 @@ is abandoned to invocation teardown and may still commit. Host termination never
 resumes an inactive handler. Local Wasm evidence is separate from K4's deployed
 cross-location acceptance.
 
+## Expiring KV writes
+
+On Node Native and Node JavaScript, use a literal KV namespace and an inline
+options record. Both direct await and keyed parallel calls are supported.
+
+```ts
+const sessions = ctx.kv<string>('sessions')
+const created = await sessions.insertIfAbsent('claim', 'pending', { ttl: 60 })
+const revoked = await sessions.putExpiring('revoked/previous', '1', { ttl: 28800 })
+```
+
+`ttl` accepts a whole number of seconds from 1 through 4,294,967,295.
+A runtime expression such as `{ ttl: endSeconds - nowSeconds }` is valid.
+Admission takes a snapshot of the duration and the value. An invalid duration
+returns `not-stored` with `invalid-ttl`. A malformed record or an explicit
+undefined options argument returns `not-stored` with `invalid-options` when
+it reaches admission. Native compilation can reject a malformed shape earlier.
+Only a two-argument insert selects the ordinary operation.
+
+The authority installs the value and physical expiry in one mutation.
+Conflicts preserve the previous generation and deadline. A successful
+`putExpiring` sets a new duration even for identical bytes. Its result
+excludes `conflict`. Both methods preserve dispatch uncertainty and never
+retry automatically. Missing provider capabilities prevent target selection.
+Neither Fastly target currently supports these writes.
+
+The Node reference considers a key absent from the exact deadline onward,
+including in lists and conditional writes. Recreating the key assigns a fresh
+generation. Ordinary put and successful CAS replace the record without expiry.
+Host tests can inject `kvNowMs` on the shared Node reference independently
+of request timeout clocks. The reference reclaims expired entries when used,
+without scheduling timers.
+
+Enforce session deadlines on every use. When refreshing a revocation marker,
+cover the entire remaining protected lifetime, since overwriting it can shorten
+retention. A failed or uncertain write cannot confirm revocation.
+
 ## KV listing and deletion
 
 `ctx.kv('catalog').list({ limit: 10, prefix: 'user/', cursor })` requests exactly

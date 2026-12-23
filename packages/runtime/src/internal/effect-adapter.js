@@ -241,6 +241,7 @@ function createCapabilityEffectAdapter(capabilities = {}) {
       return () => method === 'list' ? namespace[method](effect.options, execution)
         : method === 'delete' ? namespace[method](effect.key, execution)
         : method === 'getVersioned' ? namespace[method](effect.key, execution)
+        : method === 'insertIfAbsentExpiring' || method === 'putExpiring' ? namespace[method](effect.key, effect.value, effect.options, execution)
         : method === 'insertIfAbsent' ? namespace[method](effect.key, effect.value, execution)
         : namespace[method](effect.key, effect.generation, effect.value, execution);
     },
