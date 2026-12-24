@@ -29,6 +29,7 @@ function writeProject(cwd) {
   fs.mkdirSync(path.join(cwd, '.pulse'));
   if (packed) {
     fs.copyFileSync(path.join(packed, 'package.json'), path.join(cwd, 'package.json'));
+    fs.symlinkSync(path.join(packed, 'node_modules'), path.join(cwd, 'node_modules'), 'junction');
   } else {
     fs.mkdirSync(path.join(cwd, 'node_modules/@pulse-compute'), { recursive: true });
     for (const name of ['pulse', 'jwt']) fs.symlinkSync(path.resolve(__dirname, '../../../packages', name),
