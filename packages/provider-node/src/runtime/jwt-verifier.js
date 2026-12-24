@@ -222,13 +222,17 @@ function createNodeNativeJwtVerify(baseOptions = {}) {
     let input;
     if (signing) {
       const resource = dataRecord(effect.resource), payload = dataRecord(effect.payload);
+      const capped = payload?.get('capped') === true;
       if (effect.contractId !== 'pulse.jwt' || effect.package !== '@pulse-compute/jwt'
         || effect.operation !== 'sign' || effect.capability !== 'jwt.sign'
         || !resource || resource.size !== 3 || resource.get('keyType') !== 'secret'
-        || resource.get('keyArtifactId') !== null || !payload || ![3, 4].includes(payload.size) || [...payload.keys()].some(name => !['claims', 'algorithm', 'expiresInSeconds', 'kid'].includes(name))) {
+        || resource.get('keyArtifactId') !== null || !payload
+        || payload.has('capped') !== capped || payload.has('expiresAt') !== capped
+        || payload.size !== 3 + Number(payload.has('kid')) + (capped ? 2 : 0)
+        || [...payload.keys()].some(name => !['claims', 'algorithm', 'expiresInSeconds', 'kid', 'capped', 'expiresAt'].includes(name))) {
         throw jwtProvider.jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'sign-input' });
       }
-      input = { claims: payload.get('claims'), options: { algorithm: payload.get('algorithm'),
+      input = { claims: payload.get('claims'), ...(capped ? { expiresAt: payload.get('expiresAt') } : {}), options: { algorithm: payload.get('algorithm'),
         expiresInSeconds: payload.get('expiresInSeconds'), key: { type: 'secret', binding: resource.get('secretBinding') }, ...(payload.has('kid') ? { kid: payload.get('kid') } : {}) } };
     } else input = effectInput(effect, executionOptions, jwtProvider);
     const selectedCrypto = requireCryptoVerifier(

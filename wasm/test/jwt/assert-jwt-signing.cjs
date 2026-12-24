@@ -81,6 +81,10 @@ app.get('/verify', async ctx => {
       { route: '/one-day', ttl: 86400 },
       { route: '/date-limit', ttl: 8640000000000 - NOW },
       { route: '/date-overflow', failed: true },
+      { route: '/deadline', fixture: 'earlier', ttl: 15 },
+      { route: '/deadline', fixture: 'later', ttl: 45 },
+      { route: '/deadline', fixture: 'expired', failed: true },
+      { route: '/deadline', fixture: 'fractional', failed: true },
     ];
     function validate(token, claims, ttl, key = KEY) {
       const [header, payload, signature] = token.split('.');
@@ -93,7 +97,7 @@ app.get('/verify', async ctx => {
       const key = Object.hasOwn(row, 'key') ? row.key : KEY;
       const secrets = key === undefined ? {} : { WORKER_KEY: key };
       const route = row.route || '/sign';
-      const request = { method: row.route ? 'GET' : 'POST', path: route, url: `https://sign.test${route}`, headers: row.route === '/verify' ? [['authorization', `Bearer ${issued[mode]}`]] : [], ...(row.route ? {} : { body: JSON.stringify(row.claims) }) };
+      const request = { method: row.route ? 'GET' : 'POST', path: route, url: `https://sign.test${route}`, headers: row.fixture ? [['x-fixture', row.fixture]] : row.route === '/verify' ? [['authorization', `Bearer ${issued[mode]}`]] : [], ...(row.route ? {} : { body: JSON.stringify(row.claims) }) };
       const observations = [], logs = [];
       let result;
       try {

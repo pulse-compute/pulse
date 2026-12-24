@@ -13,7 +13,7 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
   localExecution: true,
   capabilities: [
     'host.extension', 'request', 'fastly.execution', 'fastly.geo', 'fastly.device', 'request.body.forward', 'response.json', 'response.text', 'response.custom', 'fetch',
-    'time.wall-clock', 'crypto.verifyMacText', 'crypto.digestText', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'assets.lookup',
+    'time.wall-clock', 'crypto.signMacText', 'crypto.randomHandle', 'crypto.verifyMacText', 'crypto.digestText', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'assets.lookup',
     'grip.channel', 'grip.hold', 'grip.publish', 'grip.broadcast', 'jwt.verify', 'jwt.sign',
     'opaque.pass-through', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'
   ],
@@ -29,6 +29,8 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
     'response.custom': 'fastly.compute.response.custom',
     fetch: 'fastly.backend.fetch',
     'time.wall-clock': 'wasi.clock_time_get.realtime',
+    'crypto.signMacText': 'pulse.crypto.guest-source.hmac-sha256',
+    'crypto.randomHandle': 'wasi.random_get',
     'crypto.verifyMacText': 'pulse.crypto.guest-source.hs256',
     'crypto.digestText': 'pulse.crypto.guest-source.sha256',
     'config.get': 'fastly.config-store.get',

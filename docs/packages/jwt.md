@@ -179,6 +179,15 @@ and explicit JavaScript Web Crypto realizations. Native calls require literal
 options and a direct awaited local assignment or keyed `ctx.parallel` member.
 Claims can be computed within the supported handler language.
 
+The development package accepts an optional fourth argument,
+`jwt.sign(ctx, claims, options, expiresAt)`. Pass a trusted session deadline
+in whole Unix seconds. The effective expiration is the earlier of that
+deadline and `iat + options.expiresInSeconds`. The provider checks the
+deadline against its signing clock, so time spent before signing cannot
+extend the session. An expired, fractional, out-of-range or explicitly
+missing deadline fails issuance. The literal lifetime must still be valid.
+Omitting the fourth argument retains the original behavior.
+
 The protected header contains the selected `alg`, `typ: "JWT"`, and an
 optional explicit `kid`. One trusted
 provider clock reading supplies integer `iat` and `exp`; `expiresInSeconds`

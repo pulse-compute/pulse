@@ -215,12 +215,50 @@ function normalizeMacTextResult(value) {
 }
 
 
+function normalizeMacSignature(value) {
+  try {
+    const signed = macTextRecord(value, ['status', 'tag']);
+    if (signed?.status === 'ok' && typeof signed.tag === 'string' && /^[0-9a-f]{64}$/.test(signed.tag)) {
+      return Object.freeze({ status: 'ok', tag: signed.tag });
+    }
+    const failure = normalizeMacTextResult(value);
+    if (failure.status !== 'valid' && failure.status !== 'invalid-authenticator') return failure;
+  } catch { /* Discard malformed provider results. */ }
+  return Object.freeze({ status: 'realization-failure' });
+}
+function normalizeRandomHandle(value) {
+  try {
+    const handle = macTextRecord(value, ['status', 'value']);
+    if (handle?.status === 'ok' && typeof handle.value === 'string' && /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(handle.value)) {
+      return Object.freeze({ status: 'ok', value: handle.value });
+    }
+  } catch { /* No substitute for request-time randomness. */ }
+  return Object.freeze({ status: 'unavailable' });
+}
+function executeRandomHandle(effect, execution = {}) {
+  if (!effect || effect.package !== '@pulse-compute/crypto' || effect.contractId !== 'pulse.crypto'
+    || effect.providerKind !== 'crypto' || effect.operation !== 'randomHandle' || effect.kind !== 'crypto.randomHandle'
+    || effect.capability !== effect.kind || !macTextRecord(effect.payload, [])) throw new TypeError('Invalid random handle effect.');
+  execution.signal?.throwIfAborted();
+  const bytes = new Uint8Array(32);
+  try {
+    globalThis.crypto.getRandomValues(bytes);
+    const value = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').slice(0, 43);
+    execution.registerRedactionValue?.(value);
+    return normalizeRandomHandle({ status: 'ok', value });
+  } catch {
+    execution.signal?.throwIfAborted();
+    return normalizeRandomHandle(null);
+  } finally { bytes.fill(0); }
+}
+
 // Request-owned framing. Secret lookup and realization are explicit provider
 // authority; no ambient secret access or algorithm fallback lives here.
 async function executeMacText(effect, options = {}) {
+  const signing = effect?.operation === 'signMacText';
   if (!effect || effect.package !== '@pulse-compute/crypto' || effect.contractId !== 'pulse.crypto'
-    || effect.providerKind !== 'crypto' || effect.operation !== 'verifyMacText'
-    || effect.kind !== 'crypto.verifyMacText' || effect.capability !== effect.kind) throw new TypeError('Invalid Crypto MAC effect authority.');
+    || effect.providerKind !== 'crypto' || (!signing && effect.operation !== 'verifyMacText')
+    || effect.kind !== 'crypto.' + effect.operation || effect.capability !== effect.kind) throw new TypeError('Invalid Crypto MAC effect authority.');
   const active = () => options.signal?.throwIfAborted();
   const result = status => normalizeMacTextResult({ status });
   active();
@@ -229,14 +267,17 @@ async function executeMacText(effect, options = {}) {
   if (!descriptor) return result('invalid-input');
   const length = textDigestByteLength(payload.message, 65536);
   if (length < 0) return result(length === -2 ? 'too-large' : 'invalid-input');
-  if (typeof payload.tag !== 'string' || payload.tag.length !== 64 || !/^[0-9a-f]{64}$/.test(payload.tag)) return result('invalid-input');
+  if (!signing && (typeof payload.tag !== 'string' || payload.tag.length !== 64 || !/^[0-9a-f]{64}$/.test(payload.tag))) return result('invalid-input');
   const realization = options.cryptoTarget === 'javascript' ? 'runtime-builtin' : 'guest-source:pulse-hmac-as';
-  const implementation = realization === 'runtime-builtin' ? 'webcrypto.subtle.hmac-sha-256.v1' : 'pulse-hmac-as.v1';
-  const verify = options.cryptoVerifier?.macText?.verify;
-  if (typeof options.secretLookup !== 'function' || typeof verify !== 'function'
+  const algorithm = signing ? 'HMAC-SHA256' : 'HS256';
+  const implementation = realization === 'runtime-builtin'
+    ? signing ? IMPLEMENTATIONS[algorithm] : 'webcrypto.subtle.hmac-sha-256.v1'
+    : 'pulse-hmac-as.v1';
+  const operation = signing ? options.cryptoVerifier?.bytes?.hmacSha256 : options.cryptoVerifier?.macText?.verify;
+  if (typeof options.secretLookup !== 'function' || typeof operation !== 'function'
     || options.cryptoRealization?.automaticFallback !== false
     || !Array.isArray(options.cryptoRealization?.algorithms)
-    || !options.cryptoRealization.algorithms.some(entry => entry?.algorithm === 'HS256'
+    || !options.cryptoRealization.algorithms.some(entry => entry?.algorithm === algorithm
       && entry.realization === realization && entry.implementation === implementation && entry.available === true)) return result('unavailable');
   let key, data, tag;
   try {
@@ -250,21 +291,37 @@ async function executeMacText(effect, options = {}) {
       key = new Uint8Array(value);
     } else return result('invalid-key');
     data = new TextEncoder().encode(payload.message);
+    if (signing) {
+      tag = await operation(key, data);
+      active();
+      if (!(tag instanceof Uint8Array) || tag.length !== 32) return result('realization-failure');
+      const hex = Array.from(tag, byte => byte.toString(16).padStart(2, '0')).join('');
+      options.registerRedactionValue?.(hex);
+      return normalizeMacSignature({ status: 'ok', tag: hex });
+    }
     tag = new Uint8Array(32);
     for (let i = 0; i < 32; i++) tag[i] = parseInt(payload.tag.slice(i * 2, i * 2 + 2), 16);
-    const verified = normalizeMacTextResult(await verify({ algorithm: 'HS256', key: { type: 'hmac-key-bytes', bytes: key }, data, tag }));
+    const verified = normalizeMacTextResult(await operation({ algorithm: 'HS256', key: { type: 'hmac-key-bytes', bytes: key }, data, tag }));
     active();
     return ['valid', 'invalid-authenticator', 'realization-failure'].includes(verified.status) ? verified : result('realization-failure');
   } catch {
     active();
     return result('realization-failure');
-  } finally { key?.fill(0); data?.fill(0); tag?.fill(0); }
+  } finally { key?.fill(0); data?.fill(0); if (tag instanceof Uint8Array) tag.fill(0); }
 }
 function createJavascriptMacText(options = {}) {
   return async (effect, execution = {}) => {
     let selected;
     let subtle;
     try { subtle = options.macSubtle === undefined ? globalThis.crypto?.subtle : options.macSubtle; } catch {}
+    if (effect.operation === 'signMacText') {
+      if (subtle) {
+        try { selected = bindJavascriptDigestMac(['HMAC-SHA256'], subtle); } catch {}
+      }
+      return executeMacText(effect, { signal: execution.signal, secretLookup: options.secretLookup,
+        registerRedactionValue: execution.registerRedactionValue, cryptoTarget: 'javascript',
+        cryptoVerifier: selected, cryptoRealization: selected?.realization });
+    }
     if (typeof subtle?.importKey === 'function' && typeof subtle?.verify === 'function') {
       selected = { macText: { async verify(request) {
         const { verifyHs256WithSubtle } = await import('../dist/internal/realization.js');
@@ -278,5 +335,5 @@ function createJavascriptMacText(options = {}) {
   };
 }
 
-module.exports = Object.freeze({ executeMacText, createJavascriptMacText, normalizeMacTextOptions, normalizeMacTextResult, rsaPrivateKeyBytes, bindJavascriptRs256Signer, bindJavascriptEs256Signer, IMPLEMENTATIONS, bindJavascriptDigestMac, DIGEST_TEXT_MAX_BYTES,
+module.exports = Object.freeze({ executeRandomHandle, normalizeRandomHandle, normalizeMacSignature, executeMacText, createJavascriptMacText, normalizeMacTextOptions, normalizeMacTextResult, rsaPrivateKeyBytes, bindJavascriptRs256Signer, bindJavascriptEs256Signer, IMPLEMENTATIONS, bindJavascriptDigestMac, DIGEST_TEXT_MAX_BYTES,
   textDigestByteLength, normalizeTextDigestResult, executeTextDigest, createJavascriptTextDigest });

@@ -3,13 +3,15 @@
   "kind": "pulse.package-contract",
   "contractId": "pulse.crypto",
   "npmPackage": "@pulse-compute/crypto",
-  "description": "Bounded exact-text digest and HMAC verification authoring through execution-owned effects.",
+  "description": "Bounded exact-text digest, HMAC signing and verification, and random handle authoring through execution-owned effects.",
   "authoring": {
     "namespace": "crypto",
     "import": "@pulse-compute/crypto",
     "symbols": [
       "digestText",
-      "verifyMacText"
+      "verifyMacText",
+      "signMacText",
+      "randomHandle"
     ]
   },
   "ownership": {

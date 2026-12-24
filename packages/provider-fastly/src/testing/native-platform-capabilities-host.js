@@ -314,6 +314,16 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
       }
     },
     wasi_snapshot_preview1: {
+      random_get(pointer, length) {
+        trace.push({ module: 'wasi_snapshot_preview1', name: 'random_get', length });
+        if (length !== 32) return FASTLY_STATUS_INVALID_ARGUMENT;
+        try {
+          const bytes = options.randomBytes ? options.randomBytes(length) : require('node:crypto').randomBytes(length);
+          if (!(bytes instanceof Uint8Array) || bytes.length !== length) return FASTLY_STATUS_ERROR;
+          new Uint8Array(memory().buffer, pointer, length).set(bytes);
+          return FASTLY_STATUS_OK;
+        } catch { return FASTLY_STATUS_ERROR; }
+      },
       environ_sizes_get(count, size) {
         trace.push({ module: 'wasi_snapshot_preview1', name: 'environ_sizes_get' });
         writeU32(count, environment.length);
@@ -761,7 +771,7 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
         const name = readUtf8(namePointer, nameLength);
         const value = readUtf8(valuePointer, valueLength);
         response.headers.push([name, value]);
-        trace.push({ module: 'fastly_http_resp', name: 'header_append', handle: Number(handle), header: [name, value] });
+        trace.push({ module: 'fastly_http_resp', name: 'header_append', handle: Number(handle), header: redactRuntimeHeaders([[name, value]])[0] });
         return FASTLY_STATUS_OK;
       },
       header_values_get(handle, pointer, length, buffer, size, cursor, end, written) {

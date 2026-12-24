@@ -15,13 +15,14 @@ function unavailable(effect = {}) {
 function createFastlyJavascriptPackageEffectCapabilities(options = {}) {
   const assetsLookup = options.assetsLookup;
   const gripBroadcast = options.gripBroadcast;
-  const verifyMacText = require('@pulse-compute/crypto/provider').createJavascriptMacText(options);
+  const macText = require('@pulse-compute/crypto/provider').createJavascriptMacText(options);
   const digestText = require('@pulse-compute/crypto/provider').createJavascriptTextDigest(options);
   const jwtVerify = options.jwtVerify;
   return Object.freeze({
     version: FASTLY_JAVASCRIPT_PACKAGE_EFFECTS_VERSION,
     effect(effect, execution) {
-      if (effect && effect.contractId === 'pulse.crypto' && effect.operation === 'verifyMacText') return verifyMacText(effect, execution);
+      if (effect && effect.kind === 'crypto.randomHandle') return require('@pulse-compute/crypto/provider').executeRandomHandle(effect, execution);
+      if (effect && effect.contractId === 'pulse.crypto' && ['signMacText', 'verifyMacText'].includes(effect.operation)) return macText(effect, execution);
       if (effect && effect.contractId === 'pulse.crypto' && effect.operation === 'digestText') return digestText(effect, execution);
       if (effect && effect.contractId === 'pulse.assets' && effect.operation === 'lookup') {
         if (typeof assetsLookup !== 'function') return unavailable(effect);

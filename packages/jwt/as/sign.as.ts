@@ -128,12 +128,21 @@ export function pulse_jwt_fastly_sign(effectIndex: i32, outerHandle: i32): i32 {
     __pulse_jwt_wipe(key)
     return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_OPERATION_FAILED, 248)
   }
+  let expiration = now + lifetime
+  if (__pulse_jwt_has_field(policy, 'capped')) {
+    const deadline = __pulse_jwt_numeric_claim(invocation, 'expiresAt')
+    if (!isFinite(deadline) || Math.floor(deadline) != deadline || deadline <= now || deadline > 8640000000000.0) {
+      __pulse_jwt_wipe(key)
+      return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_OPERATION_FAILED, 248)
+    }
+    expiration = Math.min(expiration, deadline)
+  }
   const issued = host_value_object()
   for (let i = 0; i < claims.keys.length; i++) {
     host_value_object_set(issued, __pulse_fastly_string_value(unchecked(claims.keys[i])), unchecked(claims.values[i]))
   }
   host_value_object_set(issued, __pulse_fastly_string_value('iat'), host_value_number(now))
-  host_value_object_set(issued, __pulse_fastly_string_value('exp'), host_value_number(now + lifetime))
+  host_value_object_set(issued, __pulse_fastly_string_value('exp'), host_value_number(expiration))
   const text = __pulse_fastly_json(issued, 0)
   if (String.UTF8.byteLength(text) > 8192) {
     __pulse_jwt_wipe(key)

@@ -148,7 +148,7 @@ async function privateKeyBytes(secret: Uint8Array, options: JwtSignOptions, host
 }
 
 export async function signJwtWithCrypto(
-  input: Readonly<{ claims: JwtClaims; options: JwtSignOptions }>,
+  input: Readonly<{ claims: JwtClaims; options: JwtSignOptions; expiresAt?: number }>,
   host: JwtVerifierHost,
   crypto: JwtSignerCrypto,
 ): Promise<string> {
@@ -157,7 +157,7 @@ export async function signJwtWithCrypto(
   let tag: Uint8Array | undefined;
   try {
     const record = jwtDataRecord(input);
-    if (!record || record.size !== 2) throw jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'sign-input' });
+    if (!record || record.size !== (record.has('expiresAt') ? 3 : 2)) throw jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'sign-input' });
     const options = normalizeJwtSignOptions(record.get('options') as JwtSignOptions);
     const claims = normalizeJwtSignClaims(record.get('claims') as JwtClaims);
     registerClaimStrings(host, claims);
@@ -178,7 +178,15 @@ export async function signJwtWithCrypto(
     if (now > 8_640_000_000_000 - options.expiresInSeconds) {
       throw jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'sign-expiration' });
     }
-    const text = boundedClaimsText({ ...claims, iat: now, exp: now + options.expiresInSeconds });
+    let exp = now + options.expiresInSeconds;
+    if (record.has('expiresAt')) {
+      const deadline = record.get('expiresAt');
+      if (typeof deadline !== 'number' || !Number.isSafeInteger(deadline) || deadline <= now || deadline > 8_640_000_000_000) {
+        throw jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'sign-expiration' });
+      }
+      exp = Math.min(exp, deadline);
+    }
+    const text = boundedClaimsText({ ...claims, iat: now, exp });
     registerSensitive(host, text);
     const signingInput = protectedSegment(options) + '.' + base64url(new TextEncoder().encode(text));
     data = new TextEncoder().encode(signingInput);

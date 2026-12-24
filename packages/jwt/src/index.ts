@@ -66,10 +66,12 @@ export function verify(
   );
 }
 
-export function sign(ctx: PulseContext, claims: JwtClaims, options: JwtSignOptions): PulseParallelEffect<string> {
+export function sign(ctx: PulseContext, claims: JwtClaims, options: JwtSignOptions, expiresAt?: number): PulseParallelEffect<string> {
   const normalized = normalizeJwtSignOptions(options);
   return pulseJwtRuntime.effect(ctx, 'sign', {
     claims: normalizeJwtSignClaims(claims),
+    // An explicitly missing bound must never silently become an uncapped request.
+    ...(arguments.length > 3 ? { expiresAt: expiresAt ?? null } : {}),
     options: normalized,
   }, value => normalizeJwtSignature(value, normalized));
 }
