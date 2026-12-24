@@ -2745,6 +2745,19 @@ qualification remain release gates. Request cancellation retains
 existing lifecycle behavior and does not fabricate a typed S3 outcome. Fastly
 pending requests lack a cancel ABI; invocation termination owns their release.
 
+The S3 transfer operations take a literal binding, a runtime key and one
+runtime options record. `signUpload` requires a fixed `signedUploadPrefix`
+and a single child name. The binding cannot include a session token. It
+authorizes one PUT shape with fixed type, length, digest and matching metadata
+without opening a connection or processing the file. The returned signature
+is delegated authority. Applications own recipient admission and expiry.
+`copyObject` requires a same-bucket source and one strong ETag, signs the
+source and condition, and parses a bounded XML acknowledgement. A complete
+412 is a rejection. Lost or malformed acknowledgements remain uncertain.
+HEAD exposes validated `metadata.sha256` when present. `readPrefix` requires
+an exact 206 with matching range, total, length and completed bytes and returns
+up to 1 MiB in hexadecimal. The opaque `getBody` contract is unchanged.
+
 LIST adds one ListObjectsV2 page per effect with runtime prefix, maximum keys
 (1–1000, default 100) and an opaque continuation token. Binding authority is
 unchanged. S3 owns query encoding/signing and a bounded 2 MiB XML parser in

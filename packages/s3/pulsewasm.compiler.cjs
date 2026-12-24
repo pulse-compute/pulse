@@ -35,7 +35,8 @@ function buildS3LoweringPlan(input = {}) {
       && ts.isIdentifier(node.expression.expression) && namespaces.has(node.expression.expression.text)) {
       const method = node.expression.name.text;
       const op = S3_OPERATIONS[method];
-      if (!op) { error(node, 'OPERATION_UNSUPPORTED', 'S3 supports head, getText, getBody, putText, putBody, list and delete.'); return; }
+      if (!op) { error(node, 'OPERATION_UNSUPPORTED', 'S3 supports head, getText, getBody, putText, putBody, list, delete, copyObject, readPrefix and signUpload.'); return; }
+      const optionsInput = ['copyObject', 'readPrefix', 'signUpload'].includes(method);
       const upload = method === 'putBody';
       const put = method === 'putText' || upload;
       const list = method === 'list';
@@ -43,7 +44,7 @@ function buildS3LoweringPlan(input = {}) {
       let fn = node.parent;
       while (fn && !ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) fn = fn.parent;
       const ctx = fn && fn.parameters[0] && fn.parameters[0].name;
-      if (!(list ? [2, 3].includes(node.arguments.length) : put ? [4, 5].includes(node.arguments.length) : body ? [3, 4].includes(node.arguments.length) : node.arguments.length === 3) || !ctx || !ts.isIdentifier(ctx)
+      if (!(optionsInput ? node.arguments.length === 4 : list ? [2, 3].includes(node.arguments.length) : put ? [4, 5].includes(node.arguments.length) : body ? [3, 4].includes(node.arguments.length) : node.arguments.length === 3) || !ctx || !ts.isIdentifier(ctx)
         || !ts.isIdentifier(node.arguments[0]) || node.arguments[0].text !== ctx.text) {
         error(node, 'ARGUMENTS_UNSUPPORTED', 'S3 requires current handler context and literal binding; LIST takes optional runtime options, other operations take a key and documented operation arguments.'); return;
       }
@@ -109,9 +110,9 @@ function buildS3LoweringPlan(input = {}) {
         ...op, providerKind: 's3', operation: method, placement,
         range: { start: node.getStart(source), end: node.getEnd() },
         resource: { binding: binding.text }, payload: { binding: binding.text, ...(list && node.arguments.length === 2 ? { options: {} } : {}), ...options },
-        runtimeInputs: list ? (node.arguments.length === 2 ? [] : [{ name: 'options', argumentIndex: 2, source: 'package-call-argument' }]) : [{ name: 'key', argumentIndex: 2, source: 'package-call-argument' }, ...(put && !upload ? [{ name: 'text', argumentIndex: 3, source: 'package-call-argument' }] : [])],
+        runtimeInputs: list ? (node.arguments.length === 2 ? [] : [{ name: 'options', argumentIndex: 2, source: 'package-call-argument' }]) : [{ name: 'key', argumentIndex: 2, source: 'package-call-argument' }, ...(optionsInput ? [{ name: 'options', argumentIndex: 3, source: 'package-call-argument' }] : put && !upload ? [{ name: 'text', argumentIndex: 3, source: 'package-call-argument' }] : [])],
         providerRequirements: [op.kind, 'secret.get', 'time.wall-clock'], schemaReferences: [],
-        redaction: list ? ['options', 'entries', 'nextContinuationToken'] : ['key', 'text', 'sha256', 'etag', 'contentType'], loc: sourceLoc(source, node)
+        redaction: optionsInput ? ['key', 'options', 'authorization', 'hex', 'etag'] : list ? ['options', 'entries', 'nextContinuationToken'] : ['key', 'text', 'sha256', 'etag', 'contentType'], loc: sourceLoc(source, node)
       });
     }
     ts.forEachChild(node, visit);

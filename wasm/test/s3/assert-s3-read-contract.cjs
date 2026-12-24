@@ -40,5 +40,34 @@ for (const body of ["const r = await s3.head(ctx, 'objects', key)", "const r = a
 for (const body of ["const r = await s3.head(ctx, name, key)", "const r = await s3.putText(ctx, 'objects', key)",
   "const read = s3.head; const r = await read(ctx, 'objects', key)", "return await s3.head(ctx, 'objects', key)",
   "const r = await s3.head(other, 'objects', key)", "const r = await s3.head(ctx, 'objects', key, {})"]) assert.equal(lower(body).hasErrors, true, body);
+for (const operation of ['signUpload', 'copyObject', 'readPrefix']) {
+  const plan = lower(`const r = await s3.${operation}(ctx, 'objects', key, options)`);
+  assert.deepEqual(plan.canonicalEffects[0].runtimeInputs.map(v => v.name), ['key', 'options']);
+  assert(lower(`const r = await s3.${operation}(ctx, name, key, options)`).hasErrors);
+  assert(lower(`const r = await s3.${operation}(ctx, 'objects', key)`).hasErrors);
+}
+for (const signedUploadPrefix of ['', '/', 'missing-slash', 'a/../', 'a//b/', 'stage%2F/']) {
+  assert.throws(() => protocol.normalizeBinding({ ...binding, signedUploadPrefix }));
+}
+assert.throws(() => protocol.normalizeBinding({ ...binding, signedUploadPrefix: 'stage/', sessionTokenSecret: 'SESSION' }));
+const signer = { kind: 's3.signUpload', operation: 'signUpload', resource: { binding: 'objects' } };
+assert.throws(() => require('../../../packages/provider-node/src/config/s3.js').validateNodeS3Operations({ providerOperations: [signer] }, bindings.node.bindings), /signedUploadPrefix/);
+assert.throws(() => require('../../../packages/provider-fastly/src/toolchain/s3.js').resolveFastlyS3([signer], bindings.fastly.bindings.s3), /signedUploadPrefix/);
+assert.throws(() => protocol.normalizeResult('head', { status: 'found', byteLength: 1, metadata: { sha256: 'bad' } }));
+const digestMetadata = { sha256: 'a'.repeat(64) };
+const projected = protocol.normalizeResult('head', { status: 'found', byteLength: 1, metadata: digestMetadata });
+assert(Object.isFrozen(projected.metadata));
+assert.notEqual(projected.metadata, digestMetadata);
+let accessed = false;
+for (const [operation, field] of [['head', 'metadata'], ['head', 'byteLength'], ['readPrefix', 'status'], ['signUpload', 'status']]) {
+  const result = { status: 'found', byteLength: 1, metadata: digestMetadata };
+  if (operation !== 'head') delete result.metadata;
+  Object.defineProperty(result, field, { enumerable: true, get() { accessed = true; return digestMetadata; } });
+  assert.throws(() => protocol.normalizeResult(operation, result), /unsupported field/);
+}
+assert.equal(accessed, false);
+assert.throws(() => protocol.normalizeResult('readPrefix', { status: 'found', byteLength: 2, hex: 'ff' }));
+assert.throws(() => protocol.normalizeResult('signUpload', { status: 'signed', authorization: 'bad' }));
+assert.throws(() => protocol.normalizeResult('copyObject', { status: 'copied', reason: 'timeout' }));
 console.log('ok - S3 read bindings, literal authority, dynamic key seam and result bounds');
 require('./assert-text-state-plan.cjs');

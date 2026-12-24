@@ -15,7 +15,7 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
     'host.extension', 'request', 'fastly.execution', 'fastly.geo', 'fastly.device', 'request.body.forward', 'response.json', 'response.text', 'response.custom', 'fetch',
     'time.wall-clock', 'crypto.signMacText', 'crypto.randomHandle', 'crypto.verifyMacText', 'crypto.digestText', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'assets.lookup',
     'grip.channel', 'grip.hold', 'grip.publish', 'grip.broadcast', 'jwt.verify', 'jwt.sign',
-    'opaque.pass-through', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'
+    'opaque.pass-through', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload'
   ],
   lowering: {
     'host.extension': 'fastly.native.terminal-request-backend.v1',
@@ -54,6 +54,9 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
     's3.head': 'fastly.native.s3.head',
     's3.getText': 'fastly.native.s3.getText',
     's3.getBody': 'fastly.native.s3.getBody',
+    's3.copyObject': 'fastly.native.s3.copyObject',
+    's3.readPrefix': 'fastly.native.s3.readPrefix',
+    's3.signUpload': 'fastly.native.s3.signUpload',
     's3.list': 'fastly.native.s3.list', 's3.delete': 'fastly.native.s3.delete', 's3.putBody': 'fastly.native.s3.putBody',
     's3.putText': 'fastly.native.s3.putText',
     'opaque.pass-through': 'fastly.response-body.stream'

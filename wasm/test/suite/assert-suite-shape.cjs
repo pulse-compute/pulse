@@ -206,7 +206,7 @@ assert.ok(release.includes('clean-machine-acceptance'));
 assert.ok(release.includes('multifile-source-indexes'));
 assert.deepEqual(Object.keys(installedCorpusOwners).sort(), [
   'http-input-outcomes', 'kv-conditional-adversarial', 'multifile-source-identity',
-  'request-budget-transport', 's3-list-delete-conformance', 's3-native-read', 's3-write-conformance'
+  'request-budget-transport', 's3-list-delete-conformance', 's3-native-read', 's3-transfer-conformance', 's3-write-conformance'
 ]);
 for (const name of Object.keys(installedCorpusOwners)) {
   assert.ok(tasks[name], `${name} retains a directly runnable development task`);

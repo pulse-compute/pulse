@@ -31,11 +31,12 @@ function normalizeFastlyS3(input = {}) {
 function resolveFastlyS3(effects, input) {
   const configured = normalizeFastlyS3(input);
   return Object.freeze(effects.flatMap((effect, index) => {
-    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)) return [];
+    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload'].includes(effect.kind)) return [];
     const name = effect.resource && effect.resource.binding;
     if (!Object.hasOwn(configured, name)) throw new TypeError('The required Fastly S3 binding is missing.');
     if (configured[name].readBudget && effect.kind !== 's3.getText')
       throw new TypeError('Fastly S3 readBudget requires a dedicated getText binding.');
+    if (effect.kind === 's3.signUpload' && !configured[name].signedUploadPrefix) throw new TypeError('S3 signUpload requires signedUploadPrefix on its binding.');
     if (effect.kind === 's3.putBody' && !configured[name].maxUploadBytes) throw new TypeError('S3 putBody requires maxUploadBytes on its binding.');
     const project = keys => Object.fromEntries(keys.filter(key => effect.payload?.[key] !== undefined).map(key => [key, effect.payload[key]]));
     let options = {};

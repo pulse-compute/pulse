@@ -13,7 +13,8 @@ function normalizeNodeS3(input = {}) {
 }
 function validateNodeS3Operations(metadata, bindings) {
   for (const effect of metadata.providerOperations || []) {
-    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)) continue;
+    if (!['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload'].includes(effect.kind)) continue;
+    if (effect.kind === 's3.signUpload' && !bindings.s3?.[effect.resource?.binding]?.signedUploadPrefix) throw new TypeError('S3 signUpload requires signedUploadPrefix on its binding.');
     if (effect.kind === 's3.putBody' && !bindings.s3?.[effect.resource?.binding]?.maxUploadBytes) throw new TypeError('S3 putBody requires maxUploadBytes on its binding.');
     if (!bindings.s3 || !Object.hasOwn(bindings.s3, effect.resource && effect.resource.binding)) throw new TypeError('The required Node S3 binding is missing.');
   }

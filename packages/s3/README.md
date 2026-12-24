@@ -5,12 +5,18 @@
 > **Audience:** Applications using bounded S3 reads, writes, single-key deletion and paginated listing through Pulse effects.<br>
 > **Install directly:** Yes, when an application uses S3 object operations.<br>
 > **Supported entry points:** `@pulse-compute/s3`<br>
-> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds bounded list, single-key delete and incoming binary putBody on these three targets. Upload requires maxUploadBytes. Installed acceptance and hosted upload limits remain RC gates. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
+> **Stability:** The package root supports head, getText, getBody and putText on Node Native, Node JavaScript and Fastly Native. Current source adds list, delete, putBody, signUpload, copyObject and readPrefix on these three targets. Incoming uploads require maxUploadBytes. Delegated signing requires signedUploadPrefix. Installed acceptance and hosted upload limits remain RC gates. getBody returns bounded opaque binary responses with the documented HTTP subset. Fastly JavaScript is ineligible. Provider and lowering subpaths are toolchain-only; live origin acceptance is separate.<br>
 > **npm:** [`@pulse-compute/s3`](https://www.npmjs.com/package/@pulse-compute/s3)<br>
 > **Canonical documentation:** [Package guide](https://pulsecompute.io/v1.0.0-rc.1/packages/s3/)
 >
 > This release-status block is generated from the synchronized `Pulse 1.0.0-rc.1` package policy.
 <!-- pulse-package-status:end -->
+
+For direct uploads, `signUpload` delegates only a digest-bound PUT below an
+explicit prefix. HEAD can read the asserted `metadata.sha256`. Use `copyObject`
+with a strong source ETag and check the destination before using `readPrefix`
+to inspect up to 1 MiB as hex. See the S3 guide for grant, expiry, verification
+and acknowledgement requirements.
 
 This package provides bounded `head`, `getText`, `getBody`, `putText`, `list` and
 single-key `delete` effects for
@@ -60,6 +66,7 @@ Put mappings under `<profile>.node.bindings.s3` or
 | `bucket`, `region` | Explicit bucket and signing region |
 | `accessKeyIdSecret`, `secretAccessKeySecret` | Named provider secret references |
 | `sessionTokenSecret` | Optional named session-token reference |
+| `signedUploadPrefix` | Optional fixed directory for delegated PUT signing, such as `stage/`. Incompatible with session tokens. |
 | `maxUploadBytes` | Optional integer from 1 to 33554432. Omission disables incoming upload. |
 | `maxTextBytes` | 1–2097152; default 32768 |
 | `timeoutMs` | 1–30000; default 10000 |

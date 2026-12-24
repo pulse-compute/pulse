@@ -515,7 +515,7 @@ One provider-owned monotonic budget shared by request effects and continuations;
 
 ### `<profile>.node.bindings.s3`
 
-Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000).
+Maps literal logical names to fixed HTTPS endpoint, bucket, region, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432), optional signedUploadPrefix for delegated PUTs and timeoutMs (1–30000, default 10000).
 
 - **Type:** Readonly<Record<string, S3Binding>>
 - **Required/default:** Optional; default `{}`.
@@ -653,7 +653,7 @@ Opt in to bounded request-timeout logging, probe correlation and conditional-KV 
 
 ### `<profile>.fastly.bindings.s3`
 
-Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432) and timeoutMs (1–30000, default 10000). An experimental readBudget on a dedicated getText binding requires explicit timeoutMs, maxDurationMs and a bounded returning operation.
+Maps logical names to fixed HTTPS endpoint, bucket, region, named static backend, accessKeyIdSecret, secretAccessKeySecret, optional sessionTokenSecret, maxTextBytes (1–2097152, default 32768), optional maxUploadBytes (1–33554432), optional signedUploadPrefix for delegated PUTs and timeoutMs (1–30000, default 10000). An experimental readBudget on a dedicated getText binding requires explicit timeoutMs, maxDurationMs and a bounded returning operation.
 
 - **Type:** Readonly<Record<string, S3Binding & { backend: string, readBudget?: { verifyMs: number, finalMs: number, sendMs: number, settleMs: number } }>>
 - **Required/default:** Optional; default `{}`.
