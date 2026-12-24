@@ -1026,28 +1026,52 @@ function bearerIntrinsic(sourceFile, call) {
   });
 }
 
-function validateBearerTokenSource(ts, sourceFile, node, contextName, bindings, diagnostics, consumedBearers) {
+// Only recognize the projection. The ordinary handler lowerer still owns
+// fetch, JSON decoding, and the value carried across the await boundary.
+function isFetchJsonField(ts, field, contextName) {
+  if (!field || !ts.isPropertyAccessExpression(field) || field.questionDotToken) return false;
+  const receiver = unwrapExpression(ts, field.expression);
+  if (!ts.isIdentifier(receiver)) return false;
+  let statement = field;
+  while (statement.parent && !ts.isBlock(statement.parent)) {
+    if (ts.isFunctionLike(statement)) return false;
+    statement = statement.parent;
+  }
+  if (!statement.parent) return false;
+  for (const prior of statement.parent.statements) {
+    if (prior === statement) break;
+    if (!ts.isVariableStatement(prior) || !(prior.declarationList.flags & ts.NodeFlags.Const)) continue;
+    for (const declaration of prior.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== receiver.text) continue;
+      const init = unwrapExpression(ts, declaration.initializer);
+      if (!init || !ts.isAwaitExpression(init)) return false;
+      const json = unwrapExpression(ts, init.expression);
+      if (!ts.isCallExpression(json) || json.arguments.length || json.questionDotToken
+        || !ts.isPropertyAccessExpression(json.expression) || json.expression.questionDotToken
+        || json.expression.name.text !== 'json') return false;
+      const fetch = unwrapExpression(ts, json.expression.expression);
+      return ts.isCallExpression(fetch) && !fetch.questionDotToken
+        && ts.isPropertyAccessExpression(fetch.expression) && !fetch.expression.questionDotToken
+        && fetch.expression.name.text === 'fetch'
+        && currentContextArgument(ts, fetch.expression.expression, contextName);
+    }
+  }
+  return false;
+}
+
+function validateTokenSource(ts, sourceFile, node, contextName, bindings, diagnostics, consumedBearers) {
   const current = unwrapExpression(ts, node);
-  if (!current || !ts.isCallExpression(current)) {
+  if (isFetchJsonField(ts, current, contextName)) return { explicit: true };
+  const resolved = current && ts.isCallExpression(current) && resolveFacadeCall(ts, current, bindings);
+  if (!resolved || resolved.method !== 'bearer') {
     diagnostics.push(makeDiagnostic(
       sourceFile,
       current || node,
       jwtContracts.JWT_DIAGNOSTIC_CODES.TOKEN_SOURCE_UNSUPPORTED,
-      'Native JWT verification accepts only jwt.bearer(ctx.req) as its token source.',
-      'Read the current request Bearer token through the package helper.'
+      'JWT verification requires a request Bearer token or a direct field of a fetched JSON response.',
+      'Pass jwt.bearer(ctx.req) or a field of a preceding const initialized with await ctx.fetch(...).json().'
     ));
-    return undefined;
-  }
-  const resolved = resolveFacadeCall(ts, current, bindings);
-  if (!resolved || resolved.method !== 'bearer') {
-    diagnostics.push(makeDiagnostic(
-      sourceFile,
-      current,
-      jwtContracts.JWT_DIAGNOSTIC_CODES.TOKEN_SOURCE_UNSUPPORTED,
-      'Native JWT verification accepts only the package Bearer intrinsic as its token source.',
-      'Pass jwt.bearer(ctx.req) directly.'
-    ));
-    return undefined;
+    return {};
   }
   consumedBearers.add(current);
   if (current.arguments.length !== 1 || !currentRequestArgument(ts, current.arguments[0], contextName)) {
@@ -1059,10 +1083,10 @@ function validateBearerTokenSource(ts, sourceFile, node, contextName, bindings, 
       `Pass jwt.bearer(${contextName || 'ctx'}.req) directly.`
     ));
   }
-  return bearerIntrinsic(sourceFile, current);
+  return { intrinsic: bearerIntrinsic(sourceFile, current) };
 }
 
-function canonicalEffect(sourceFile, call, placement, parsed) {
+function canonicalEffect(sourceFile, call, placement, parsed, explicit) {
   return Object.freeze({
     ...jwtContracts.JWT_VERIFY_OPERATION,
     version: canonicalRuntimeContracts.CANONICAL_PACKAGE_EFFECT_VERSION,
@@ -1070,7 +1094,9 @@ function canonicalEffect(sourceFile, call, placement, parsed) {
     range: rangeFor(sourceFile, call),
     resource: parsed.key.resource,
     payload: Object.freeze({
-      token: Object.freeze({ kind: 'bearer-request-header' }),
+      // The Node host merges invocation.token into the static payload.
+      // Keep the explicit source tag independent of that runtime input.
+      ...(explicit ? { tokenSource: 'fetch-json-field' } : { token: Object.freeze({ kind: 'bearer-request-header' }) }),
       ...clone(parsed.policy)
     }),
     runtimeInputs: Object.freeze([
@@ -1210,7 +1236,7 @@ function buildJwtLoweringPlan(inputs = {}) {
           sourceFile,
           node,
           jwtContracts.JWT_DIAGNOSTIC_CODES.ARGUMENT_SHAPE_UNSUPPORTED,
-          'jwt.verify(...) requires the current context, Bearer token source, and static options.',
+          'jwt.verify(...) requires the current context, token source, and static options.',
           'Call jwt.verify(ctx, jwt.bearer(ctx.req), { ...staticPolicy }).'
         ));
         if (!currentContextArgument(ts, node.arguments[0], contextName)) diagnostics.push(makeDiagnostic(
@@ -1220,7 +1246,7 @@ function buildJwtLoweringPlan(inputs = {}) {
           'jwt.verify(...) must receive the current canonical handler context.',
           `Pass ${contextName || 'ctx'} directly as the first argument.`
         ));
-        const intrinsic = validateBearerTokenSource(
+        const { intrinsic, explicit } = validateTokenSource(
           ts,
           sourceFile,
           node.arguments[1],
@@ -1246,7 +1272,7 @@ function buildJwtLoweringPlan(inputs = {}) {
         if (parsed.key.realizationArtifact) {
           privateRealizationArtifacts.push(parsed.key.realizationArtifact);
         }
-        const effect = canonicalEffect(sourceFile, node, placement, parsed);
+        const effect = canonicalEffect(sourceFile, node, placement, parsed, explicit);
         entries.push(Object.freeze({
           kind: 'jwt-verify',
           symbol: 'jwt.verify',
@@ -1343,7 +1369,7 @@ function buildJwtLoweringPlan(inputs = {}) {
       packageOwnsRecognition: true,
       compilerOwnsPackageMapping: false,
       canonicalOperationOnly: true,
-      bearerIntrinsicOnly: true,
+      tokenSources: jwtContracts.JWT_NATIVE_LOWERING_CONTRACT.tokenSources,
       staticPolicyOnly: true,
       keyMaterialExcludedFromPlan: true,
       rawTokenExcludedFromPlan: true,

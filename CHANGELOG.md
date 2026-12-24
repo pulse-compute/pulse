@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Allow `jwt.verify(ctx, exchange.id_token, { ... })` with a direct JSON field
+  from a preceding `const exchange = await ctx.fetch(...).json()`. The compact
+  token uses the existing static verification policy on Node and Fastly.
+  Request bearer extraction remains explicit through `jwt.bearer(ctx.req)`.
+
 - Add atomic `insertIfAbsent(key, value, { ttl })` and
   `putExpiring(key, value, { ttl })` on Node Native, Node JavaScript and Fastly Native.
   TTL is in whole seconds. Existing two-argument writes keep their results.

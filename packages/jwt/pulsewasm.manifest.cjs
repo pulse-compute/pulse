@@ -68,7 +68,7 @@ const pulseWasmManifest = Object.freeze({
         Object.freeze({
           tsSymbol: 'jwt.verify',
           asSymbol: 'pulse_jwt_verify',
-          callShape: 'request-bearer-static-policy',
+          callShape: 'request-bearer-or-fetch-json-field-static-policy',
           hostCapabilities: Object.freeze([
             'clock',
             'headers',

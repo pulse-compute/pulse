@@ -193,6 +193,7 @@ const JWT_NATIVE_LOWERING_CONTRACT = Object.freeze({
   cryptoCompositionVersion: JWT_CRYPTO_COMPOSITION_VERSION,
   operation: 'jwt.verify',
   tokenSource: 'bearer-request-header',
+  tokenSources: Object.freeze(['bearer-request-header', 'fetch-json-field']),
   result: 'jwt-verification',
   targetCapabilities: Object.freeze([
     'jwt.verify',

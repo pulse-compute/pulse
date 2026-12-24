@@ -160,8 +160,12 @@ function effectInput(effect, executionOptions, jwtProvider) {
       category: 'verifier-input'
     });
   }
-  const authorization = payload.get('token');
-  if (authorization !== undefined && typeof authorization !== 'string') {
+  const explicit = payload.get('tokenSource') === 'fetch-json-field';
+  if (payload.has('tokenSource') && !explicit) {
+    throw jwtProvider.jwtError('PULSE_JWT_OPERATION_FAILED', { category: 'verifier-input' });
+  }
+  const input = payload.get('token');
+  if (!explicit && input !== undefined && typeof input !== 'string') {
     throw jwtProvider.jwtError('PULSE_JWT_BEARER_INVALID', {
       category: 'authorization'
     });
@@ -193,10 +197,10 @@ function effectInput(effect, executionOptions, jwtProvider) {
     throw jwtProvider.jwtError('PULSE_JWT_KEY_INVALID', { category: 'key' });
   }
   const policy = Object.fromEntries(
-    [...payload.entries()].filter(([name]) => name !== 'token')
+    [...payload.entries()].filter(([name]) => name !== 'token' && name !== 'tokenSource')
   );
   return Object.freeze({
-    token: jwtProvider.bearerFromAuthorizationValue(authorization),
+    token: explicit ? input : jwtProvider.bearerFromAuthorizationValue(input),
     options: Object.freeze({
       ...policy,
       key
