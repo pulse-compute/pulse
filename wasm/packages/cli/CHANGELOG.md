@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Fastly Native can verify RS256 tokens against a fresh JWKS from a fixed
+  HTTPS endpoint. Pin the issuer in the verification policy and pass
+  `keys: doc.keys` from the immediately preceding JSON fetch. Every verification
+  requests a new set and fails closed if refresh or key selection fails.
+
 - Allow `jwt.verify(ctx, exchange.id_token, { ... })` with a direct JSON field
   from a preceding `const exchange = await ctx.fetch(...).json()`. The compact
   token uses the existing static verification policy on Node and Fastly.

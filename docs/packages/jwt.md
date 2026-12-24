@@ -46,7 +46,7 @@ const exchange = await ctx.fetch('https://issuer.example/token', {
 
 Use `exchange.id_token` as the second argument of `jwt.verify`. Keep the
 verification options inline. For an RS256 exchange, select `RS256` in the
-profile and policy, supply the issuer's static public JWK or JWKS, set
+profile and policy, supply the issuer's public JWK or JWKS, set
 `issuer` and `audience`, and require the claims the application relies on,
 including `exp`. The handler owns the exchange and the login transaction.
 Before creating a session, require an expected nonce from that transaction
@@ -75,6 +75,52 @@ identities.
 
 EdDSA, remote discovery, custom crypto providers, and automatic
 fallback are not part of this release.
+
+## Refresh RS256 verification keys on Fastly Native
+
+Select `RS256` in the profile and bind the key endpoint to the issuer's
+trusted HTTPS backend. Configure the exact issuer and key URL in source.
+They can have different origins. The application owner establishes that
+relationship. No token field can supply a key, issuer policy or URL.
+
+```ts
+const doc = await ctx.fetch('https://issuer.example/jwks')
+  .json<{ keys: { kty: 'RSA', kid: string, n: string, e: string }[] }>()
+const verified = await jwt.verify(ctx, exchange.id_token, {
+  algorithms: ['RS256'],
+  issuer: 'https://issuer.example',
+  audience: 'client',
+  requiredClaims: ['sub', 'exp'],
+  key: { type: 'jwks', keys: doc.keys },
+})
+```
+
+Use the preceding exchange example or pass `jwt.bearer(ctx.req)`. Keep the
+key fetch and verification adjacent in the same block. The fetch takes one
+literal HTTPS URL with no credentials, query or fragment. A target must
+declare `jwt.verify.fetched-jwks`. Node and Fastly JavaScript projects and
+Node Native reject this form with `PULSE_PACKAGE_TARGET_UNSUPPORTED`.
+
+Each verification issues one GET with Fastly cache bypass. The response
+must be HTTP 200 with `application/json` or `application/jwk-set+json`,
+absent or zero `Age`, and at most 16 KiB of UTF-8 JSON, subject to the
+deployment's lower body limit. The only top-level member is `keys`. Supply
+1–16 public RSA verification keys under the RS256 rules below. Every key
+must have a unique nonempty `kid` of at most 256 UTF-8 bytes. The token must
+select exactly one key. A malformed entry invalidates the entire set.
+
+For rotation, publish both keys before switching signers. Removing a key
+takes effect on the next successful fetch. Unknown IDs, invalid sets,
+redirects, aged responses and failed refreshes stop verification. There is
+no retry, last-known-good copy or cross-request key cache. The issuer must
+serve the current set. Pulse cannot detect an origin returning obsolete keys
+in a fresh 200 response.
+
+The projection `keys: [{ kty: 'RSA', e: 'AQAB', n: doc.keys[0].n }]`
+requires exactly one valid key with that exponent. Its ID must match the
+token or both must omit the ID. If the policy omits `issuer` in this form,
+the key URL's HTTPS origin is the exact expected issuer. Use the full
+`doc.keys` form for overlapping keys.
 
 ## Issue a short-lived worker token
 
@@ -174,8 +220,8 @@ boolean `ext`, and a `kid` of at most 256 UTF-8 bytes. If signing options and
 the secret both carry `kid`, they must agree. Never put private JWKs into
 application source or verification options.
 
-Verification uses `algorithms: ['RS256']` with an inline public JWK or a
-static JWKS of at most 16 entries. Public keys require only `kty`, `n`, and
+All targets support `algorithms: ['RS256']` with an inline public JWK
+or a static JWKS of at most 16 entries. Public keys require only `kty`, `n`, and
 `e`; optional `alg`, `use`, `key_ops: ['verify']`, and `kid` follow the same
 policy. Private, certificate, multi-prime (`oth`), and unknown fields are
 rejected. Duplicate `kid` values reject the set; selection is exact by `kid`

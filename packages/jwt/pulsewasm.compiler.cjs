@@ -577,15 +577,17 @@ function parseRs256Jwk(ts, sourceFile, node, diagnostics) {
   return deepFreeze(output);
 }
 
-function parseEs256Jwks(ts, sourceFile, node, diagnostics, algorithm = 'ES256') {
+function parsePublicJwks(ts, sourceFile, node, diagnostics, algorithm = 'ES256') {
   const current = unwrapExpression(ts, node);
   if (!current || !ts.isArrayLiteralExpression(current)) {
     diagnostics.push(makeDiagnostic(
       sourceFile,
       current || node,
       jwtContracts.JWT_DIAGNOSTIC_CODES.KEY_LITERAL_REQUIRED,
-      'ES256 JWKS keys must be a bounded static array.',
-      'Inline no more than 16 public P-256 JWK objects.'
+      algorithm === 'RS256' ? 'RS256 JWKS requires static keys or a direct trusted JSON key set.'
+        : 'ES256 JWKS keys must be a bounded static array.',
+      algorithm === 'RS256' ? 'Use an inline array or fetch a fixed HTTPS URL immediately before verification.'
+        : 'Inline no more than 16 public P-256 JWK objects.'
     ));
     return [];
   }
@@ -593,14 +595,14 @@ function parseEs256Jwks(ts, sourceFile, node, diagnostics, algorithm = 'ES256') 
     sourceFile,
     current,
     jwtContracts.JWT_DIAGNOSTIC_CODES.JWKS_AMBIGUOUS,
-    'ES256 JWKS cannot be empty.',
+    algorithm + ' JWKS cannot be empty.',
     'Declare at least one public P-256 JWK.'
   ));
   if (current.elements.length > jwtContracts.JWT_RESOURCE_LIMITS.jwksEntries) diagnostics.push(makeDiagnostic(
     sourceFile,
     current,
     jwtContracts.JWT_DIAGNOSTIC_CODES.JWKS_LIMIT_EXCEEDED,
-    'ES256 JWKS exceeds the static key limit.',
+    algorithm + ' JWKS exceeds the static key limit.',
     `Use no more than ${jwtContracts.JWT_RESOURCE_LIMITS.jwksEntries} keys.`,
     {
       limit: jwtContracts.JWT_RESOURCE_LIMITS.jwksEntries,
@@ -614,7 +616,7 @@ function parseEs256Jwks(ts, sourceFile, node, diagnostics, algorithm = 'ES256') 
     sourceFile,
     current,
     jwtContracts.JWT_DIAGNOSTIC_CODES.JWKS_AMBIGUOUS,
-    'ES256 JWKS contains duplicate kid values.',
+    algorithm + ' JWKS contains duplicate kid values.',
     'Keep each configured kid unique.'
   ));
   return keys;
@@ -655,7 +657,64 @@ function keyArtifact(type, keys) {
   });
 }
 
-function parseKey(ts, sourceFile, node, algorithms, diagnostics) {
+// Recognize a complete key set, or a single RSA modulus projection. Both
+// forms require the provider to validate the original document, before any
+// application projection. Never turn a dynamic modulus into a key artifact.
+function fetchedProjection(ts, node) {
+  let current = unwrapExpression(ts, node);
+  let singleton = false;
+  if (current && ts.isArrayLiteralExpression(current) && current.elements.length === 1) {
+    const key = current.elements[0];
+    if (!ts.isObjectLiteralExpression(key) || key.properties.length !== 3
+      || !key.properties.every(p => ts.isPropertyAssignment(p))) return;
+    const fields = new Map(key.properties.map(p => [propertyName(ts, p.name), p.initializer]));
+    if (literalString(ts, fields.get('kty')) !== 'RSA' || literalString(ts, fields.get('e')) !== 'AQAB') return;
+    const modulus = unwrapExpression(ts, fields.get('n'));
+    if (!modulus || !ts.isPropertyAccessExpression(modulus) || modulus.questionDotToken || modulus.name.text !== 'n') return;
+    const first = modulus.expression;
+    if (!ts.isElementAccessExpression(first) || first.questionDotToken
+      || !ts.isNumericLiteral(first.argumentExpression) || first.argumentExpression.text !== '0') return;
+    current = first.expression;
+    singleton = true;
+  }
+  if (!current || !ts.isPropertyAccessExpression(current) || current.questionDotToken
+    || current.name.text !== 'keys' || !ts.isIdentifier(current.expression)) return;
+  return { local: current.expression.text, singleton };
+}
+
+function fetchedKey(ts, keys, call, contextName, issuer, diagnostics, sourceFile) {
+  const projection = fetchedProjection(ts, keys);
+  if (!projection) return;
+  const statement = ts.findAncestor(call, node => ts.isStatement(node) || ts.isFunctionLike(node));
+  if (!statement || !ts.isBlock(statement.parent) || !ts.isVariableStatement(statement)
+    || statement.declarationList.declarations.length !== 1
+    || statement.declarationList.declarations[0].initializer !== call.parent || !ts.isAwaitExpression(call.parent)) return;
+  const statements = statement.parent.statements;
+  const prior = statements[statements.indexOf(statement) - 1];
+  if (!prior || !ts.isVariableStatement(prior) || !(prior.declarationList.flags & ts.NodeFlags.Const)
+    || prior.declarationList.declarations.length !== 1) return;
+  const declaration = prior.declarationList.declarations[0];
+  if (!ts.isIdentifier(declaration.name) || declaration.name.text !== projection.local) return;
+  const fetch = jsonFetchCall(ts, declaration.initializer, contextName);
+  if (!fetch || fetch.arguments.length !== 1) return;
+  const keyUrl = literalString(ts, fetch.arguments[0]);
+  if (!jwtContracts.jwtFixedHttps(keyUrl)) return;
+  // A singleton without a separate issuer is scoped to its exact HTTPS origin.
+  const expected = projection.singleton && !issuer ? new URL(keyUrl).origin : literalString(ts, issuer);
+  if (!jwtContracts.jwtFixedHttps(expected)) {
+    diagnostics.push(makeDiagnostic(sourceFile, issuer || keys, jwtContracts.JWT_DIAGNOSTIC_CODES.POLICY_LITERAL_REQUIRED,
+      'Fetched JWKS requires one fixed HTTPS issuer.', 'Set issuer to the exact trusted issuer URL.'));
+    return;
+  }
+  const type = jwtContracts.JWT_FETCHED_JWKS.keyType;
+  return Object.freeze({
+    descriptor: Object.freeze({ type }),
+    resource: Object.freeze({ keyType: type, keyUrl, issuer: expected, singleton: projection.singleton }),
+    realizationArtifact: null
+  });
+}
+
+function parseKey(ts, sourceFile, node, algorithms, diagnostics, call, contextName, issuer) {
   const members = objectMembers(
     ts,
     sourceFile,
@@ -754,9 +813,13 @@ function parseKey(ts, sourceFile, node, algorithms, diagnostics) {
     'Static JWKS descriptors require exactly type and keys.',
     'Use { type: "jwks", keys: [ ...publicP256Jwks ] }.'
   ));
+  if (algorithms[0] === 'RS256' && members.size === 2) {
+    const fetched = fetchedKey(ts, members.get('keys'), call, contextName, issuer, diagnostics, sourceFile);
+    if (fetched) return fetched;
+  }
   return keyArtifact(
     type,
-    parseEs256Jwks(ts, sourceFile, members.get('keys'), diagnostics, algorithms[0])
+    parsePublicJwks(ts, sourceFile, members.get('keys'), diagnostics, algorithms[0])
   );
 }
 
@@ -777,7 +840,7 @@ function schemaSets(schemaBundle) {
   return { declared, realized };
 }
 
-function parseOptions(ts, sourceFile, node, diagnostics, inputs) {
+function parseOptions(ts, sourceFile, node, diagnostics, inputs, call, contextName) {
   const members = objectMembers(
     ts,
     sourceFile,
@@ -796,9 +859,10 @@ function parseOptions(ts, sourceFile, node, diagnostics, inputs) {
   ));
 
   const algorithms = parseAlgorithms(ts, sourceFile, members.get('algorithms'), diagnostics);
-  const key = parseKey(ts, sourceFile, members.get('key'), algorithms, diagnostics);
+  const key = parseKey(ts, sourceFile, members.get('key'), algorithms, diagnostics, call, contextName, members.get('issuer'));
   const policy = { algorithms };
-  if (members.has('issuer')) policy.issuer = parseStringOrStringArray(ts, sourceFile, members.get('issuer'), diagnostics, 'JWT issuer');
+  if (key.resource.keyType === jwtContracts.JWT_FETCHED_JWKS.keyType) policy.issuer = key.resource.issuer;
+  else if (members.has('issuer')) policy.issuer = parseStringOrStringArray(ts, sourceFile, members.get('issuer'), diagnostics, 'JWT issuer');
   if (members.has('audience')) policy.audience = parseStringOrStringArray(ts, sourceFile, members.get('audience'), diagnostics, 'JWT audience');
   if (members.has('subject')) policy.subject = parseOptionalString(ts, sourceFile, members.get('subject'), diagnostics, 'JWT subject');
   if (members.has('typ')) policy.typ = parseOptionalString(ts, sourceFile, members.get('typ'), diagnostics, 'JWT typ');
@@ -1026,6 +1090,20 @@ function bearerIntrinsic(sourceFile, call) {
   });
 }
 
+function jsonFetchCall(ts, initializer, contextName) {
+  const init = unwrapExpression(ts, initializer);
+  if (!init || !ts.isAwaitExpression(init)) return;
+  const json = unwrapExpression(ts, init.expression);
+  if (!ts.isCallExpression(json) || json.arguments.length || json.questionDotToken
+    || !ts.isPropertyAccessExpression(json.expression) || json.expression.questionDotToken
+    || json.expression.name.text !== 'json') return;
+  const fetch = unwrapExpression(ts, json.expression.expression);
+  if (ts.isCallExpression(fetch) && !fetch.questionDotToken
+    && ts.isPropertyAccessExpression(fetch.expression) && !fetch.expression.questionDotToken
+    && fetch.expression.name.text === 'fetch'
+    && currentContextArgument(ts, fetch.expression.expression, contextName)) return fetch;
+}
+
 // Only recognize the projection. The ordinary handler lowerer still owns
 // fetch, JSON decoding, and the value carried across the await boundary.
 function isFetchJsonField(ts, field, contextName) {
@@ -1043,17 +1121,7 @@ function isFetchJsonField(ts, field, contextName) {
     if (!ts.isVariableStatement(prior) || !(prior.declarationList.flags & ts.NodeFlags.Const)) continue;
     for (const declaration of prior.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || declaration.name.text !== receiver.text) continue;
-      const init = unwrapExpression(ts, declaration.initializer);
-      if (!init || !ts.isAwaitExpression(init)) return false;
-      const json = unwrapExpression(ts, init.expression);
-      if (!ts.isCallExpression(json) || json.arguments.length || json.questionDotToken
-        || !ts.isPropertyAccessExpression(json.expression) || json.expression.questionDotToken
-        || json.expression.name.text !== 'json') return false;
-      const fetch = unwrapExpression(ts, json.expression.expression);
-      return ts.isCallExpression(fetch) && !fetch.questionDotToken
-        && ts.isPropertyAccessExpression(fetch.expression) && !fetch.expression.questionDotToken
-        && fetch.expression.name.text === 'fetch'
-        && currentContextArgument(ts, fetch.expression.expression, contextName);
+      return Boolean(jsonFetchCall(ts, declaration.initializer, contextName));
     }
   }
   return false;
@@ -1107,6 +1175,8 @@ function canonicalEffect(sourceFile, call, placement, parsed, explicit) {
       })
     ]),
     providerRequirements: parsed.providerRequirements,
+    ...(parsed.key.resource.keyType === jwtContracts.JWT_FETCHED_JWKS.keyType
+      ? { requiredTargetCapabilities: Object.freeze([jwtContracts.JWT_FETCHED_JWKS.capability]) } : {}),
     schemaReferences: parsed.schemaReference ? Object.freeze([parsed.schemaReference]) : Object.freeze([]),
     redaction: jwtContracts.JWT_EXECUTION_REQUIREMENTS.redaction,
     loc: locFor(sourceFile, call)
@@ -1268,7 +1338,7 @@ function buildJwtLoweringPlan(inputs = {}) {
           'Directly await it into a variable, return it, or place it directly inside awaited ctx.parallel({ ... }).',
           { placement: placement.kind, awaited: placement.awaited }
         ));
-        const parsed = parseOptions(ts, sourceFile, node.arguments[2], diagnostics, inputs);
+        const parsed = parseOptions(ts, sourceFile, node.arguments[2], diagnostics, inputs, node, contextName);
         if (parsed.key.realizationArtifact) {
           privateRealizationArtifacts.push(parsed.key.realizationArtifact);
         }

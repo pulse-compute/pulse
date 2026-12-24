@@ -179,6 +179,7 @@ function createDriver() {
           'jwt.verify.hs256',
           'jwt.verify.es256',
           'jwt.verify.rs256',
+          'jwt.verify.fetched-jwks',
           'secret.get',
           'fastly.execution',
           'fastly.geo',

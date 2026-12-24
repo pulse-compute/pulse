@@ -7,14 +7,16 @@ const packageManifest = require('./package.json');
 
 const JWT_NATIVE_SOURCE_CONTRACT_VERSION = 'pulse.jwt-native-source.v1';
 const sourceRelativeFile = 'as/index.as.ts';
-const sourceFile = path.join(__dirname, sourceRelativeFile);
 
 function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
 function pulseJwtAssemblyScriptSource(options = {}) {
-  const source = fs.readFileSync(sourceFile, 'utf8') + (options.includeSigning === true ? '\n' + fs.readFileSync(path.join(__dirname, 'as/sign.as.ts'), 'utf8') : '');
+  const sourceFiles = [sourceRelativeFile];
+  if (options.includeSigning === true) sourceFiles.push('as/sign.as.ts');
+  if (options.includeFetchedJwks === true) sourceFiles.push('as/fetched-jwks.as.ts');
+  const source = sourceFiles.map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
   return Object.freeze({
     version: JWT_NATIVE_SOURCE_CONTRACT_VERSION,
     id: 'pulse-jwt-as',
@@ -26,7 +28,7 @@ function pulseJwtAssemblyScriptSource(options = {}) {
     origin: 'package-source',
     sourceIncluded: true,
     sourceFile: sourceRelativeFile,
-    sourceFiles: Object.freeze([sourceRelativeFile, ...(options.includeSigning === true ? ['as/sign.as.ts'] : [])]),
+    sourceFiles: Object.freeze(sourceFiles),
     source,
     sourceBytes: Buffer.byteLength(source),
     sourceSha256: sha256(source),

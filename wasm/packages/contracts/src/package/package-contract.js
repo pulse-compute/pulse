@@ -82,6 +82,7 @@ const CANONICAL_PACKAGE_EFFECT_FIELDS = Object.freeze([
   'payload',
   'runtimeInputs',
   'providerRequirements',
+  'requiredTargetCapabilities',
   'schemaReferences',
   'redaction',
   'clock',
@@ -492,8 +493,14 @@ function normalizeCanonicalPackageEffect(input, authorityInput = {}) {
     throw new TypeError('canonical package effect.range must contain a bounded start and end.');
   }
   const providerRequirements = sortedUnique(input.providerRequirements || [], 'canonical package effect.providerRequirements');
+  const required = input.requiredTargetCapabilities === undefined ? null
+    : sortedUnique(input.requiredTargetCapabilities, 'canonical package effect.requiredTargetCapabilities');
+  if (required && required.some(capability => !providerRequirements.includes(capability))) {
+    throw new TypeError('Required target capabilities must be declared provider requirements.');
+  }
   return deepFreeze({
     ...immutableData(input, 'canonical package effect'),
+    ...(required ? { requiredTargetCapabilities: required } : {}),
     runtimeInputs: normalizeCanonicalRuntimeInputs(input.runtimeInputs),
     providerRequirements
   });
