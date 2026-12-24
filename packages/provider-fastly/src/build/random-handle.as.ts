@@ -18,7 +18,7 @@ function __pulse_fastly_handle_begin(index: i32, outer: __PulseFastlyValue): voi
         value += alphabet.charAt((pending >>> bits) & 63)
       }
     }
-    value += alphabet.charAt((pending << 4) & 63)
+    value += alphabet.charAt((pending << (6 - bits)) & 63)
     __pulse_fastly_remember_secret(value)
     host_value_object_set(result, __pulse_fastly_string_value('value'), __pulse_fastly_string_value(value))
   }

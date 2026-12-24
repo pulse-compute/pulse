@@ -77,6 +77,17 @@ export default app`);
       }
       console.log('ok - '+mode+' request signing and random handles');
     }
+    // Exercise all 16 possible final nibbles of a 32-byte base64url value.
+    for (let i = 0; i < 16; i++) {
+      const bytes = Buffer.alloc(32, 0xe0 + i);
+      const result = t.executeFastlyNativePlatformCapabilities(fastly, {
+        request: {method:'POST',path:'/',url:'https://mac.test/',body:'fixture'},
+        secrets: {PROOF_KEY:secret}, randomBytes: () => bytes
+      });
+      const pair = JSON.parse(result.response.body);
+      assert.equal(pair.first,bytes.toString('base64url'));
+      assert.equal(pair.second,bytes.toString('base64url'));
+    }
     for (const randomBytes of [()=>new Uint8Array(31),()=>{ throw Error('unavailable'); }]) {
       const result = t.executeFastlyNativePlatformCapabilities(fastly,{request:{method:'POST',path:'/',url:'https://mac.test/'},randomBytes});
       assert.equal(result.response.status,503);
