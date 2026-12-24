@@ -75,6 +75,32 @@ function main() {
     assert.deepEqual(invoke(faultAt(operation + '_wait', { kvError: 7 })).body, { status: rejected, reason: 'throttled' });
     assert.deepEqual(invoke(faultAt(operation + '_wait', { kvError: 4 })).body, { status: success, reason: 'protocol' });
   }
+  // Small lists share the point-read buffer. Cross its boundary in the
+  // middle of a UTF-8 key, then exercise the envelope limit and overflow.
+  const scratch = 65560 + 1;
+  const prefix = '{"data":["', suffix = '雪"],"meta":{"limit":1}}';
+  const split = prefix.padStart(scratch - 1) + suffix;
+  const grown = list({ limit: 1 }, faultAt('list_wait', { wire: split }));
+  assert.deepEqual(grown.body, { status: 'listed', keys: ['雪'], cursor: null });
+  // The ABI fixture returns at most 65536 bytes per call. Expect the full
+  // chunk, the rest of the first buffer, the expanded suffix and EOF.
+  const afterWait = grown.calls.slice(grown.calls.findIndex(x => x.stage === 'list_wait') + 1);
+  assert.equal(afterWait.filter(x => x.stage === 'body_read').length, 4);
+  assert.equal(grown.calls.filter(x => x.stage === 'body_close').length, 1);
+  const empty = '{"data":[],"meta":{"limit":1}}';
+  for (const bytes of [scratch - 1, scratch, 262144, 262145]) {
+    const r = list({ limit: 1 }, faultAt('list_wait', { wire: empty.padEnd(bytes) }));
+    assert.deepEqual(r.body, bytes > 262144 ? { status: 'failed', reason: 'too-large' } :
+      { status: 'listed', keys: [], cursor: null });
+    assert.equal(r.calls.filter(x => x.stage === 'body_close').length, 1);
+  }
+  let reads = 0, readingList = false;
+  const interrupted = list({ limit: 1 }, stage => {
+    if (stage === 'list_wait') { readingList = true; return { wire: split }; }
+    if (readingList && stage === 'body_read' && ++reads === 3) return { status: 1 };
+  });
+  assert.deepEqual(interrupted.body, { status: 'failed', reason: 'transport' });
+  assert.equal(interrupted.calls.filter(x => x.stage === 'body_close').length, 1);
   for (const [wire, reason] of [
     ['{"data":["item/b"],"meta":{"limit":1}}', null],
     ['{"data":[],"meta":{"limit":1,"prefix":null,"next_cursor":null,"consistency":null}}', null],
