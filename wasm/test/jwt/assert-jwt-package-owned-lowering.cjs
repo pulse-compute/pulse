@@ -253,7 +253,19 @@ assert.deepEqual(explicit.cryptoRequirements, direct.cryptoRequirements);
 assert.deepEqual(explicit.canonicalIntrinsics, []);
 assert.doesNotMatch(JSON.stringify(explicit.artifact), /authorization|issuer\.example\/token|id_token/i);
 
+const statusFetch = 'const response = await ctx.fetch("https://issuer.example/token").jsonWithStatus("app.Reply")';
+const statusToken = build(fetchedSource('response.value.id_token', statusFetch));
+assert.equal(statusToken.artifact.status, 'ok');
+assert.deepEqual(statusToken.canonicalEffects[0].payload, explicit.canonicalEffects[0].payload);
+assert.deepEqual(statusToken.canonicalEffects[0].runtimeInputs, explicit.canonicalEffects[0].runtimeInputs);
 for (const source of [
+  fetchedSource('response.value.id_token'),
+  fetchedSource('response.id_token', statusFetch),
+  fetchedSource('response.value?.id_token', statusFetch),
+  fetchedSource('response.other.id_token', statusFetch),
+  fetchedSource('response.value.id_token', statusFetch.replace('"app.Reply"', 'schema')),
+  fetchedSource('response.value.id_token', statusFetch.replace('"app.Reply"', '')),
+  fetchedSource('response.value.id_token', statusFetch.replace('ctx.fetch("https://issuer.example/token")', 'ctx.req')),
   fetchedSource('response[key]'),
   fetchedSource('response.id_token.trim()'),
   fetchedSource('response?.id_token'),

@@ -289,6 +289,10 @@ const tasks = Object.freeze({
     timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
     description: 'Fastly Native fixed-issuer key refresh, rotation and fail-closed admission'
   }),
+  'jwt-status-token': nodeTask('test/jwt/assert-jwt-explicit-token.cjs', {
+    args: ['--status'], timeoutMs: 240000, evidence: 'conformance', scheduling: { compiler: true },
+    description: 'Verify a schema-bound token response after checking HTTP status on all four targets'
+  }),
   'jwt-explicit-token': nodeTask('test/jwt/assert-jwt-explicit-token.cjs', {
     timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
     description: 'Fetched compact JWT and request Bearer separation on Node and Fastly'
@@ -1730,6 +1734,7 @@ const profiles = Object.freeze({
     'jwt-es256-signing',
     'jwt-rs256',
     'jwt-explicit-token',
+    'jwt-status-token',
     'jwt-fetched-jwks',
     'jwt02-native-composition',
     'jwt02-runtime-boundaries',

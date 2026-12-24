@@ -53,9 +53,35 @@ Before creating a session, require an expected nonce from that transaction
 and compare it with `verified.claims.nonce` after verification. A required
 claim checks presence only.
 
+For an exchange where the HTTP status controls acceptance, register a token
+response schema with a required string `id_token`. Check the status and value
+before passing the nested field to verification.
+
+```ts
+const reply = await ctx.fetch('https://issuer.example/token', {
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  body: encodedForm,
+}).jsonWithStatus<{ id_token: string }>('app.TokenReply')
+if (reply.status !== 200 || !reply.value) return ctx.text('declined', { status: 401 })
+const verified = await jwt.verify(ctx, reply.value.id_token, {
+  algorithms: ['RS256'],
+  key: { type: 'jwk', key: { kty: 'RSA', n: 'REPLACE_WITH_PUBLIC_MODULUS', e: 'AQAB' } },
+  issuer: 'https://issuer.example',
+  audience: 'client',
+  requiredClaims: ['sub', 'iat', 'exp', 'nonce'],
+})
+```
+
+Replace the example modulus with a literal public key or use the Fastly
+Native refresh form below. A non-2xx status returns a null value. The handler
+decides which successful statuses to accept. With a registered response
+schema, malformed JSON and missing required fields fail during decoding.
+
 The canonical lowerer admits a direct field of a preceding `const` initialized
-with `await ctx.fetch(...).json()` in the same block. This applies to Native
-and JavaScript projects. The value passes unchanged to the same compact-JWS
+with `await ctx.fetch(...).json()` or `.json('app.TokenReply')` in the same
+block. For `.jsonWithStatus('app.TokenReply')`, use `reply.value.id_token`.
+This applies to Native and JavaScript projects. The value passes unchanged to the same compact-JWS
 verifier. A missing or empty field fails with `PULSE_JWT_TOKEN_REQUIRED`.
 A non-string or malformed compact token fails with `PULSE_JWT_MALFORMED`.
 The verifier never reads the incoming Authorization header for this input
@@ -100,6 +126,12 @@ key fetch and verification adjacent in the same block. The fetch takes one
 literal HTTPS URL with no credentials, query or fragment. A target must
 declare `jwt.verify.fetched-jwks`. Node and Fastly JavaScript projects and
 Node Native reject this form with `PULSE_PACKAGE_TARGET_UNSUPPORTED`.
+
+In strict projects with registered schemas, bind the key response too.
+Use `.json<KeySet>('app.KeySet')` with an appropriate registered schema.
+The complete response must pass the provider's key checks before schema
+projection. Dropping an invalid key or private field in a codec cannot make
+the response eligible.
 
 Each verification issues one GET with Fastly cache bypass. The response
 must be HTTP 200 with `application/json` or `application/jwk-set+json`,

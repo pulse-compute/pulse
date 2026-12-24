@@ -12,6 +12,9 @@ function enabled(effect) {
 function paired(effects, effect) {
   const fetch = effects[effects.indexOf(effect) - 1];
   const resource = effect.resource;
+  const args = fetch?.result?.decoder?.arguments;
+  const json = fetch?.result?.decoder?.kind === 'json' && (args?.length === 0
+    || (args?.length === 1 && args[0].kind === 'literal' && typeof args[0].value === 'string' && args[0].value.length > 0));
   const inputs = new Map(fetch?.inputs?.map(input => [input.name, input.value]));
   const payload = effect.inputs?.find(input => input.name === 'payload')?.value;
   const field = name => payload?.entries?.find(entry => entry.key?.value === name)?.value;
@@ -26,8 +29,7 @@ function paired(effects, effect) {
     && algorithms.items[0].kind === 'literal' && algorithms.items[0].value === JWT_FETCHED_JWKS.algorithm
     && inputs.get('url')?.kind === 'literal' && inputs.get('url').value === resource.keyUrl
     && inputs.get('init')?.kind === 'undefined' && inputs.get('projection')?.value === 'json'
-    && !effect.grouped && (fetch.grouped ? fetch.result?.valueKind === 'fetch-response'
-      : fetch.result?.decoder?.kind === 'json' && fetch.result.decoder.arguments?.length === 0);
+    && !effect.grouped && (fetch.grouped ? fetch.result?.valueKind === 'fetch-response' : json);
 }
 
 function source(effects) {
@@ -83,7 +85,7 @@ function __pulse_jwks_header(handle: i32, name: string): string {
   return __pulse_fastly_decode(bytes, count - 1)
 }
 
-function __pulse_receive_jwks(handle: i32, index: i32, singleton: bool, grouped: bool): i32 {
+function __pulse_receive_jwks(handle: i32, index: i32, singleton: bool, grouped: bool, schemaId: string): i32 {
   const response = __pulse_fastly_value(handle)
   const head = response.responseHandle, body = response.bodyHandle
   const status = __pulse_fastly_out_i32()
@@ -104,7 +106,7 @@ function __pulse_receive_jwks(handle: i32, index: i32, singleton: bool, grouped:
   if (doc <= 0) return __pulse_jwt_fail(index, __PULSE_JWT_ERROR_KEY_INVALID, 231)
   // Grouped fetches keep their response handle until the continuation calls
   // .json(). Return the same validated document without a second body read.
-  if (!grouped) return doc
+  if (!grouped) return schemaId.length ? __pulse_fastly_schema_apply(schemaId, doc, false) : doc
   response.jwksDocument = doc
   return handle
 }

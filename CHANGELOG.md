@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Allow `jwt.verify(ctx, reply.value.id_token, ...)` after a schema-bound
+  `jsonWithStatus` fetch. Handlers can reject unsuccessful token responses
+  before verification. Fastly Native also applies registered schemas to
+  refreshed key sets and implements `typeof` for claim checks.
+
 - Fastly Native can verify RS256 tokens against a fresh JWKS from a fixed
   HTTPS endpoint. Pin the issuer in the verification policy and pass
   `keys: doc.keys` from the immediately preceding JSON fetch. Every verification
