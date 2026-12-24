@@ -257,13 +257,25 @@ function __kv_utf8(data: Uint8Array, length: i32): bool {
 @lazy let __kv_read_buffer: Uint8Array | null = null;
 function __kv_read(index: i32, body: i32, generation: u64): i32 {
   const isList = __KV_HAS_LIST && __pulse_fastly_effect_kind(index) == 23, max = isList ? __KV_envelopeBytes : __KV_wireBytes;
-  if (__kv_read_buffer === null || __kv_read_buffer!.length < max + 1) __kv_read_buffer = new Uint8Array(max + 1);
-  const buffer = __kv_read_buffer!, written = new StaticArray<i32>(1); let count = 0;
+  // A short list fits in the point-read scratch space. Reserving the
+  // entire envelope up front can trap a fixed-memory linked guest even
+  // for an empty page. Grow only after actually filling the first buffer.
+  if (__kv_read_buffer === null) __kv_read_buffer = new Uint8Array(__KV_wireBytes + 1);
+  let buffer = __kv_read_buffer!;
+  const written = new StaticArray<i32>(1); let count = 0;
   while (true) {
     const ready = __kv_ready(index, body); if (ready <= 0) return __kv_ready_failure(index, ready);
+    if (__KV_HAS_LIST && count == buffer.length) {
+      const expanded = new Uint8Array(max + 1);
+      expanded.set(buffer);
+      __kv_read_buffer = buffer = expanded;
+    }
+    // A subsequent point read can reuse an expanded list buffer, but must
+    // still stop at its own first excess byte.
+    const capacity = min<i32>(buffer.length, max + 1) - count;
     written[0] = 0;
-    if (fastly_http_body_read(body, buffer.dataStart + count, max + 1 - count, changetype<usize>(written)) != 0) return __kv_failure(index, 'transport');
-    if (written[0] < 0 || written[0] > max + 1 - count) return __kv_failure(index, 'protocol');
+    if (fastly_http_body_read(body, buffer.dataStart + count, capacity, changetype<usize>(written)) != 0) return __kv_failure(index, 'transport');
+    if (written[0] < 0 || written[0] > capacity) return __kv_failure(index, 'protocol');
     if (!written[0]) break;
     count += written[0]; if (count > max) return __kv_failure(index, 'too-large');
   }
