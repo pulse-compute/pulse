@@ -285,6 +285,10 @@ const tasks = Object.freeze({
   'crypto-digest-text-contract': nodeTask('test/crypto/assert-digest-text-contract.cjs', {
     description: 'Exact-text digest admission, bounded failures, unavailable providers and cancellation'
   }),
+  'jwt-fetched-jwks': nodeTask('test/jwt/assert-jwt-fetched-jwks.cjs', {
+    timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
+    description: 'Fastly Native fixed-issuer key refresh, rotation and fail-closed admission'
+  }),
   'jwt-explicit-token': nodeTask('test/jwt/assert-jwt-explicit-token.cjs', {
     timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
     description: 'Fetched compact JWT and request Bearer separation on Node and Fastly'
@@ -1726,6 +1730,7 @@ const profiles = Object.freeze({
     'jwt-es256-signing',
     'jwt-rs256',
     'jwt-explicit-token',
+    'jwt-fetched-jwks',
     'jwt02-native-composition',
     'jwt02-runtime-boundaries',
     's3-write-conformance',

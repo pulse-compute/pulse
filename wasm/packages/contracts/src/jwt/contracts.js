@@ -187,6 +187,29 @@ const JWT_EXECUTION_REQUIREMENTS = Object.freeze({
   ])
 });
 
+const JWT_FETCHED_JWKS = Object.freeze({
+  capability: 'jwt.verify.fetched-jwks',
+  keyType: 'fetched-jwks',
+  algorithm: 'RS256',
+  maxBytes: 16384,
+  maxKeys: JWT_RESOURCE_LIMITS.jwksEntries,
+  maxKidBytes: 256,
+  maxUrlBytes: 2048,
+  refresh: 'one-uncached-get-per-verification',
+  staleFallback: false
+});
+
+// Require canonical, fixed HTTPS locations. Never accept userinfo, query
+// parameters, fragments, or a URL computed from a protected header or claim.
+function jwtFixedHttps(value) {
+  if (typeof value !== 'string' || value.length > JWT_FETCHED_JWKS.maxUrlBytes
+      || !/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password && (value === url.href || value === url.origin);
+  } catch { return false; }
+}
+
 const JWT_NATIVE_LOWERING_CONTRACT = Object.freeze({
   planVersion: JWT_LOWERING_PLAN_VERSION,
   sidecarAbiVersion: JWT_SIDECAR_ABI_VERSION,
@@ -209,6 +232,7 @@ const JWT_NATIVE_LOWERING_CONTRACT = Object.freeze({
     'jwt.verify.hs256',
     'jwt.verify.es256',
     'jwt.verify.rs256',
+    JWT_FETCHED_JWKS.capability,
     'secret.get',
     'time.wall-clock'
   ]),
@@ -381,6 +405,7 @@ function jwtVerifyNativeRequirements(options = {}) {
   }
   const key = ordinaryObject(options.key) ? options.key : {};
   if (key.type === 'secret') requirements.push('secret.get');
+  if (key.type === JWT_FETCHED_JWKS.keyType) requirements.push(JWT_FETCHED_JWKS.capability);
   if (typeof options.claimsSchema === 'string') requirements.push('schema.decode');
   return Object.freeze(requirements);
 }
@@ -458,6 +483,8 @@ module.exports = Object.freeze({
   normalizeJwtSignEffect,
   JWT_EXECUTION_REQUIREMENTS,
   JWT_NATIVE_LOWERING_CONTRACT,
+  JWT_FETCHED_JWKS,
+  jwtFixedHttps,
   JWT_TARGET_REALIZATIONS,
   PulseJwtContractError,
   normalizeJwtVerifyEffect,

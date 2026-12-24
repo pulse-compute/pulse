@@ -204,6 +204,45 @@ function fetchedSource(token = 'response.id_token', declaration = 'const respons
   return sourceWith(options(false), token).replace('  const verified', '  ' + declaration + '\n  const verified');
 }
 
+const refresh = sourceWith(`{ algorithms:['RS256'], issuer:'https://issuer.example',
+  key:{type:'jwks', keys:doc.keys} }`).replace('  const verified',
+  '  const doc = await ctx.fetch("https://keys.example/jwks").json()\n  const verified');
+const fetched = build(refresh);
+assert.equal(fetched.artifact.status, 'ok');
+assert.deepEqual(fetched.keyArtifacts, []);
+assert.deepEqual(fetched.realizationArtifacts, []);
+assert.deepEqual(fetched.canonicalEffects[0].resource, {
+  keyType:'fetched-jwks', keyUrl:'https://keys.example/jwks', issuer:'https://issuer.example', singleton:false
+});
+assert.deepEqual(fetched.canonicalEffects[0].requiredTargetCapabilities, ['jwt.verify.fetched-jwks']);
+assert.ok(fetched.canonicalEffects[0].providerRequirements.includes('jwt.verify.fetched-jwks'));
+assert.equal(direct.canonicalEffects[0].requiredTargetCapabilities, undefined);
+const singleton = refresh.replace("issuer:'https://issuer.example',", '')
+  .replace('keys:doc.keys', "keys:[{kty:'RSA',e:'AQAB',n:doc.keys[0].n}]");
+assert.equal(build(singleton).canonicalEffects[0].payload.issuer, 'https://keys.example');
+for (const invalid of [
+  refresh.replace('const doc', 'let doc'),
+  refresh.replace('doc.keys', 'ctx.req.keys'),
+  refresh.replace('ctx.fetch("https://keys.example/jwks")', 'ctx.req'),
+  refresh.replace('const verified', 'doc.keys = other; const verified'),
+  refresh.replace('"https://keys.example/jwks"', 'ctx.param("url")'),
+  refresh.replace('"https://keys.example/jwks"', '"https://keys.example/jwks", {method:"POST"}'),
+  ...['http://keys.example', 'https://user@keys.example', 'https://keys.example/?a=private-sentinel',
+    'https://keys.example/#anchor'].map(value => refresh.replace('https://keys.example/jwks', value))
+]) {
+  const rejected = expectCode(invalid, jwtContracts.JWT_DIAGNOSTIC_CODES.KEY_LITERAL_REQUIRED);
+  assert.doesNotMatch(JSON.stringify(rejected.diagnostics), /private-sentinel/);
+}
+for (const invalid of [refresh.replace("issuer:'https://issuer.example',", ''),
+  refresh.replace("'https://issuer.example'", 'ctx.param("issuer")'),
+  refresh.replace("'https://issuer.example'", "['https://issuer.example']")]) {
+  expectCode(invalid, jwtContracts.JWT_DIAGNOSTIC_CODES.POLICY_LITERAL_REQUIRED);
+}
+for (const invalid of [singleton.replace('doc.keys[0].n', 'ctx.param("n")'),
+  singleton.replace('doc.keys[0].n', 'doc.keys[1].n'), singleton.replace('AQAB', 'Aw')]) {
+  expectCode(invalid, jwtContracts.JWT_DIAGNOSTIC_CODES.JWK_INVALID);
+}
+
 const explicit = build(fetchedSource());
 assert.equal(explicit.artifact.status, 'ok');
 assert.equal(explicit.canonicalEffects[0].payload.tokenSource, 'fetch-json-field');

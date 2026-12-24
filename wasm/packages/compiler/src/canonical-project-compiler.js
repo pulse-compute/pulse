@@ -1048,6 +1048,19 @@ function compileCanonicalProjectLegacy(entryFile, options = {}) {
     workspaceRoot: options.workspaceRoot,
     schemaBundle: schema.bundle
   });
+  // A package may require explicit target support for one form of an operation.
+  // Enforce that requirement before either target can emit an application.
+  for (const operation of packageOperationRecognition.operations) {
+    const required = operation.canonicalEffect.requiredTargetCapabilities || [];
+    const declared = options.packageTargetDescriptor?.capabilities;
+    const missing = required.filter(name => !Array.isArray(declared) || !declared.includes(name));
+    if (missing.length) {
+      const code = 'PULSE_PACKAGE_TARGET_UNSUPPORTED';
+      const message = `Selected target does not declare ${missing.join(', ')} for ${operation.kind}.`;
+      const detail = { missing, automaticFallback: false };
+      throw new CanonicalProjectCompileError(message, [{ code, severity: 'error', message, detail }], detail, code);
+    }
+  }
   let managedHandlers = null;
   if (packageOperationRecognition.managedHandlers.length > 0) {
     try {
