@@ -200,6 +200,37 @@ const directText = JSON.stringify(direct.artifact);
 assert.doesNotMatch(directText, /secret-material|token-value/i);
 assert.match(directText, /rawTokenExcludedFromPlan/);
 
+function fetchedSource(token = 'response.id_token', declaration = 'const response = await ctx.fetch("https://issuer.example/token").json<{ id_token?: string }>()') {
+  return sourceWith(options(false), token).replace('  const verified', '  ' + declaration + '\n  const verified');
+}
+
+const explicit = build(fetchedSource());
+assert.equal(explicit.artifact.status, 'ok');
+assert.equal(explicit.canonicalEffects[0].payload.tokenSource, 'fetch-json-field');
+assert.equal(Object.hasOwn(explicit.canonicalEffects[0].payload, 'token'), false);
+assert.deepEqual(explicit.canonicalEffects[0].runtimeInputs, direct.canonicalEffects[0].runtimeInputs);
+assert.deepEqual(explicit.canonicalEffects[0].providerRequirements, build(sourceWith(options(false))).canonicalEffects[0].providerRequirements);
+assert.deepEqual(explicit.cryptoRequirements, direct.cryptoRequirements);
+assert.deepEqual(explicit.canonicalIntrinsics, []);
+assert.doesNotMatch(JSON.stringify(explicit.artifact), /authorization|issuer\.example\/token|id_token/i);
+
+for (const source of [
+  fetchedSource('response[key]'),
+  fetchedSource('response.id_token.trim()'),
+  fetchedSource('response?.id_token'),
+  fetchedSource('response.id_token', 'const response = await ctx.req.json()'),
+  fetchedSource('response.id_token', 'let response = await ctx.fetch("https://issuer.example").json()'),
+  fetchedSource('response.id_token', 'const response = { id_token: "private-token-sentinel" }'),
+  fetchedSource('issued', 'const issued = "private-token-sentinel"'),
+  fetchedSource('"private-token-sentinel"'),
+  fetchedSource('ctx.param("token")'),
+]) {
+  const rejected = expectCode(source, jwtContracts.JWT_DIAGNOSTIC_CODES.TOKEN_SOURCE_UNSUPPORTED);
+  assert.doesNotMatch(JSON.stringify(rejected.artifact), /private-token-sentinel/);
+}
+expectCode(fetchedSource().replace("['HS256']", 'algorithms'),
+  jwtContracts.JWT_DIAGNOSTIC_CODES.ALGORITHMS_LITERAL_REQUIRED);
+
 const generic = buildPackageOwnedLoweringPlan({
   cwd: repoRoot,
   workspaceRoot: repoRoot,

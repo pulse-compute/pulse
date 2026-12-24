@@ -32,11 +32,39 @@ claims, captures one wall-clock instant after authenticity, evaluates
 registered claims, and then applies an optional runtime schema. Results are
 detached and deeply frozen.
 
-The canonical JWT lowerer accepts `jwt.bearer(ctx.req)` as the verification
-token source. A local variable holding a freshly signed token is not an
-admitted source (`PULSE_JWT_TOKEN_SOURCE_UNSUPPORTED`). Exercise issuance and
-verification as separate requests. This compile-time restriction also applies
-to ordinary JavaScript projects that use the canonical package lowerer.
+## Verify an ID token from a JSON response
+
+An exchange can supply a compact token directly. For example, bind the
+decoded response in the handler before verification.
+
+```ts
+const exchange = await ctx.fetch('https://issuer.example/token', {
+  method: 'POST',
+  body: formBody,
+}).json<{ id_token?: string }>()
+```
+
+Use `exchange.id_token` as the second argument of `jwt.verify`. Keep the
+verification options inline. For an RS256 exchange, select `RS256` in the
+profile and policy, supply the issuer's static public JWK or JWKS, set
+`issuer` and `audience`, and require the claims the application relies on,
+including `exp`. The handler owns the exchange and the login transaction.
+Before creating a session, require an expected nonce from that transaction
+and compare it with `verified.claims.nonce` after verification. A required
+claim checks presence only.
+
+The canonical lowerer admits a direct field of a preceding `const` initialized
+with `await ctx.fetch(...).json()` in the same block. This applies to Native
+and JavaScript projects. The value passes unchanged to the same compact-JWS
+verifier. A missing or empty field fails with `PULSE_JWT_TOKEN_REQUIRED`.
+A non-string or malformed compact token fails with `PULSE_JWT_MALFORMED`.
+The verifier never reads the incoming Authorization header for this input
+or strips a Bearer prefix from the field. Keep tokens and exchange bodies
+out of application logs and error responses.
+
+Other expressions, including a local holding a freshly signed token, remain
+unsupported (`PULSE_JWT_TOKEN_SOURCE_UNSUPPORTED`). Use separate requests to
+exercise issuance and bearer verification.
 
 ## Algorithms and keys
 

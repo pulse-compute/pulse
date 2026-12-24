@@ -255,16 +255,19 @@ export function pulse_jwt_fastly_verify(effectIndex: i32, outerHandle: i32): i32
   if (policy.kind != PULSE_VALUE_OBJECT || invocation.kind != PULSE_VALUE_OBJECT) {
     return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_OPERATION_FAILED, 201)
   }
-  const authorizationValue = __pulse_fastly_value(__pulse_jwt_object_field(invocation, "token"))
-  if (authorizationValue.kind == PULSE_VALUE_UNDEFINED) {
+  const input = __pulse_fastly_value(__pulse_jwt_object_field(invocation, "token"))
+  const explicit = __pulse_jwt_has_field(policy, "tokenSource")
+  if (explicit && __pulse_jwt_string_member(policy, "tokenSource") != "fetch-json-field") {
+    return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_OPERATION_FAILED, 201)
+  }
+  if (input.kind == PULSE_VALUE_UNDEFINED || (explicit && input.kind == PULSE_VALUE_STRING && input.text.length == 0)) {
     return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_TOKEN_REQUIRED, 202)
   }
-  if (authorizationValue.kind != PULSE_VALUE_STRING) {
-    return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_BEARER_INVALID, 203)
+  if (input.kind != PULSE_VALUE_STRING) {
+    return __pulse_jwt_fail(effectIndex, explicit ? __PULSE_JWT_ERROR_MALFORMED : __PULSE_JWT_ERROR_BEARER_INVALID, 203)
   }
-  const bearer = __pulse_jwt_bearer(authorizationValue.text)
-  if (bearer === null) return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_BEARER_INVALID, 204)
-  const token = bearer
+  const token = explicit ? input.text : __pulse_jwt_bearer(input.text)
+  if (token === null) return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_BEARER_INVALID, 204)
   if (String.UTF8.encode(token, false).byteLength > __PULSE_JWT_TOKEN_BYTES_MAX) {
     return __pulse_jwt_fail(effectIndex, __PULSE_JWT_ERROR_LIMIT_EXCEEDED, 205)
   }
