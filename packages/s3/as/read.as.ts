@@ -42,9 +42,12 @@ function __pulse_s3_utf8_valid(bytes: Uint8Array): bool {
   return true;
 }
 function __pulse_s3_hex(bytes: Uint8Array): string {
-  const alphabet = '0123456789abcdef'; let output = '';
-  for (let i = 0; i < bytes.length; i++) output += alphabet.charAt(bytes[i] >> 4) + alphabet.charAt(bytes[i] & 15);
-  return output;
+  const alphabet = '0123456789abcdef', output = new Uint8Array(bytes.length * 2);
+  for (let i = 0; i < bytes.length; i++) {
+    output[i * 2] = u8(alphabet.charCodeAt(bytes[i] >> 4));
+    output[i * 2 + 1] = u8(alphabet.charCodeAt(bytes[i] & 15));
+  }
+  return String.UTF8.decodeUnsafe(output.dataStart, output.length, false);
 }
 function __pulse_s3_sha(bytes: Uint8Array): Uint8Array {
   const output = new Uint8Array(32);
@@ -83,11 +86,16 @@ function __pulse_s3_date(seconds: i64): string {
 class __PulseS3Signature {
   date: string = ''; digest: string = ''; authorization: string = '';
 }
-function __pulse_s3_sign(method: string, path: string, host: string, region: string, id: string, secret: string, token: string, seconds: i64, body: Uint8Array, contentType: string, range: string = '', ifNoneMatch: string = '', query: string = '', uploadLength: i32 = -1): __PulseS3Signature {
+function __pulse_s3_sign(method: string, path: string, host: string, region: string, id: string, secret: string, token: string, seconds: i64, body: Uint8Array, contentType: string, range: string = '', ifNoneMatch: string = '', query: string = '', uploadLength: i32 = -1, payloadHash: string = '', copySource: string = '', copyTag: string = ''): __PulseS3Signature {
   const result = new __PulseS3Signature(); result.date = __pulse_s3_date(seconds);
-  result.digest = uploadLength >= 0 ? 'UNSIGNED-PAYLOAD' : __pulse_s3_hex(__pulse_s3_sha(body));
-  const names = (uploadLength >= 0 ? 'content-length;' : '') + (contentType.length ? 'content-type;' : '') + 'host;' + (ifNoneMatch.length ? 'if-none-match;' : '') + (range.length ? 'range;' : '') + 'x-amz-content-sha256;x-amz-date' + (token.length ? ';x-amz-security-token' : '');
-  const headers = (uploadLength >= 0 ? 'content-length:' + uploadLength.toString() + '\n' : '') + (contentType.length ? 'content-type:' + __pulse_s3_header_spaces(contentType) + '\n' : '') + 'host:' + host + '\n' + (ifNoneMatch.length ? 'if-none-match:' + ifNoneMatch + '\n' : '') + (range.length ? 'range:' + range + '\n' : '') + 'x-amz-content-sha256:' + result.digest + '\nx-amz-date:' + result.date + '\n'
+  result.digest = payloadHash.length ? payloadHash : uploadLength >= 0 ? 'UNSIGNED-PAYLOAD' : __pulse_s3_hex(__pulse_s3_sha(body));
+  const names = (uploadLength >= 0 ? 'content-length;' : '') + (contentType.length ? 'content-type;' : '') + 'host;' + (ifNoneMatch.length ? 'if-none-match;' : '') + (range.length ? 'range;' : '') + 'x-amz-content-sha256;' +
+    (copySource.length ? 'x-amz-copy-source;x-amz-copy-source-if-match;' : '') + 'x-amz-date' +
+    (payloadHash.length ? ';x-amz-meta-sha256' : '') + (token.length ? ';x-amz-security-token' : '');
+  const headers = (uploadLength >= 0 ? 'content-length:' + uploadLength.toString() + '\n' : '') + (contentType.length ? 'content-type:' + __pulse_s3_header_spaces(contentType) + '\n' : '') + 'host:' + host + '\n' + (ifNoneMatch.length ? 'if-none-match:' + ifNoneMatch + '\n' : '') + (range.length ? 'range:' + range + '\n' : '') + 'x-amz-content-sha256:' + result.digest + '\n'
+    + (copySource.length ? 'x-amz-copy-source:' + copySource + '\nx-amz-copy-source-if-match:' + copyTag + '\n' : '')
+    + 'x-amz-date:' + result.date + '\n'
+    + (payloadHash.length ? 'x-amz-meta-sha256:' + payloadHash + '\n' : '')
     + (token.length ? 'x-amz-security-token:' + token + '\n' : '');
   const canonical = method + '\n' + path + '\n' + query + '\n' + headers + '\n' + names + '\n' + result.digest;
   const day = result.date.slice(0, 8), scope = day + '/' + region + '/s3/aws4_request';
@@ -143,4 +151,36 @@ function __pulse_s3_body_range(status: i32, length: f64, contentRange: string, r
     return total >= 0 && __pulse_s3_decimal(range.slice(6).split('-')[0]) >= total;
   }
   return !contentRange.length && (status == 200 || status == 304 || status == 404 || status == 412);
+}
+
+function __pulse_s3_digest_valid(s: string): bool {
+  if (s.length != 64) return false;
+  for (let i = 0; i < 64; i++) {
+    const c = s.charCodeAt(i);
+    if (!(c >= 48 && c <= 57 || c >= 97 && c <= 102)) return false;
+  }
+  return true;
+}
+function __pulse_s3_strong_tag(s: string): bool {
+  if (s.length < 3 || s.length > 1024 || s.charCodeAt(0) != 34 || s.charCodeAt(s.length - 1) != 34) return false;
+  for (let i = 1; i < s.length - 1; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 33 || c > 126 || c == 34) return false;
+  }
+  return true;
+}
+function __pulse_s3_ticket_valid(key: string, prefix: string, mime: string): bool {
+  if (!prefix.length || !key.startsWith(prefix) || key.length <= prefix.length || key.length > prefix.length + 128) return false;
+  for (let i = prefix.length; i < key.length; i++) {
+    const c = key.charCodeAt(i);
+    if (!(c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 45 || c == 95)) return false;
+  }
+  if (mime.length < 3 || mime.length > 128) return false;
+  let slash = false;
+  for (let i = 0; i < mime.length; i++) {
+    const c = mime.charCodeAt(i);
+    if (c == 47 && !slash && i > 0 && i + 1 < mime.length) slash = true;
+    else if (!(c >= 48 && c <= 57 || c >= 97 && c <= 122 || c == 43 || c == 45 || c == 46)) return false;
+  }
+  return slash;
 }

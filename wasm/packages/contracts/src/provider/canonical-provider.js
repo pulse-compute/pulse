@@ -36,7 +36,7 @@ const CANONICAL_PROVIDER_CAPABILITIES = Object.freeze([
   's3.head',
   's3.getText',
   's3.putText',
-  's3.getBody', 's3.list', 's3.delete', 's3.putBody',
+  's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload',
   'opaque.pass-through'
 ]);
 

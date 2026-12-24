@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add digest-bound S3 upload signing, SHA-256 metadata on HEAD, same-bucket
+  copy with a required source ETag and exact binary prefix reads on Node
+  Native, Node JavaScript and Fastly Native. Delegation requires an explicit
+  signing prefix on the binding.
+
 - Support signed create-only `s3.putText` with literal `ifNoneMatch: '*'` on
   Node Native, Node JavaScript and Fastly Native. Preserve the existing
   rejection and uncertain-write outcomes without automatic retries.

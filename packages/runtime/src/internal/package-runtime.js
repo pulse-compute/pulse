@@ -31,6 +31,9 @@ const TRUSTED_PACKAGE_EFFECT_CATALOG = Object.freeze({
   }),
   '@pulse-compute/s3': Object.freeze({
     contractId: 'pulse.s3', providerKind: 's3', operations: Object.freeze({
+      copyObject: Object.freeze({ kind: 's3.copyObject', capability: 's3.copyObject', result: 's3-copy-result' }),
+      readPrefix: Object.freeze({ kind: 's3.readPrefix', capability: 's3.readPrefix', result: 's3-prefix-result' }),
+      signUpload: Object.freeze({ kind: 's3.signUpload', capability: 's3.signUpload', result: 's3-sign-upload-result' }),
       putBody: Object.freeze({ kind: 's3.putBody', capability: 's3.putBody', result: 's3-put-body-result' }),
       list: Object.freeze({ kind: 's3.list', capability: 's3.list', result: 's3-list-result' }),
       delete: Object.freeze({ kind: 's3.delete', capability: 's3.delete', result: 's3-delete-result' }),

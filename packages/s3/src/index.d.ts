@@ -19,7 +19,7 @@ export interface S3ReadFailure {
 }
 
 export type S3HeadResult =
-  | ({ readonly status: 'found' } & S3Metadata)
+  | ({ readonly status: 'found'; readonly metadata?: { readonly sha256: string } } & S3Metadata)
   | { readonly status: 'not-found' }
   | S3ReadFailure;
 
@@ -78,7 +78,31 @@ export interface S3GetBodyOptions {
   readonly ifNoneMatch?: string;
 }
 
+export type S3CopyResult =
+  | { readonly status: 'copied' }
+  | { readonly status: 'not-copied'; readonly reason: 'invalid-key' | 'invalid-options' | 'configuration' | 'credentials' | 'not-authorized' | 'rejected' | 'throttled' | 'transport' | 'timeout'; readonly httpStatus?: number }
+  | { readonly status: 'unknown'; readonly reason: 'transport' | 'timeout' | 'unavailable' | 'protocol'; readonly httpStatus?: number };
+export type S3PrefixResult =
+  | { readonly status: 'found'; readonly byteLength: number; readonly hex: string }
+  | { readonly status: 'not-found' }
+  | S3ReadFailure | { readonly status: 'failed'; readonly reason: 'invalid-options' };
+export type S3SignedUploadResult =
+  | { readonly status: 'signed'; readonly authorization: string; readonly amzDate: string }
+  | { readonly status: 'failed'; readonly reason: 'invalid-key' | 'invalid-options' | 'configuration' | 'credentials' | 'timeout' };
+
 export declare const s3: {
+  /** One same-bucket copy conditioned on a quoted strong source ETag. */
+  copyObject(ctx: PulseContext, binding: string, key: string, options: {
+    readonly source: string; readonly copySourceIfMatch: string
+  }): PulseParallelEffect<S3CopyResult>;
+  /** Require an exact 206 for the first min(limit, byteLength) bytes. */
+  readPrefix(ctx: PulseContext, binding: string, key: string, options: {
+    readonly byteLength: number; readonly limit: number
+  }): PulseParallelEffect<S3PrefixResult>;
+  /** Sign one digest-bound PUT below the configured prefix. No body or network transfer. */
+  signUpload(ctx: PulseContext, binding: string, key: string, options: {
+    readonly byteLength: number; readonly contentType: string; readonly sha256: string
+  }): PulseParallelEffect<S3SignedUploadResult>;
   /** Runtime prefix/cursor/page size; bucket authority remains in the binding. */
   list(ctx: PulseContext, binding: string, options?: S3ListOptions): PulseParallelEffect<S3ListResult>;
   /** Complete 204 acknowledgement; does not prove prior existence or erase version history. */

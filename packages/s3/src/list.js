@@ -43,7 +43,7 @@ function decodeXml(value) {
   }
   return output;
 }
-function xmlTree(text) {
+function xmlTree(text, expected = 'ListBucketResult') {
   if (typeof text !== 'string' || !text.isWellFormed() || bytes(text) > S3_LIMITS.listBytes || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u.test(text)) throw Error('protocol');
   text = text.replace(/\r\n?/g, '\n');
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
@@ -72,7 +72,7 @@ function xmlTree(text) {
     if (stack.length) stack[stack.length - 1].children.push(node); else { if (root) throw Error('protocol'); root = node; }
     if (!m[3]) stack.push(node);
   }
-  if (stack.length || !root || root.name !== 'ListBucketResult' || root.text.trim()) throw Error('protocol');
+  if (stack.length || !root || root.name !== expected || root.text.trim()) throw Error('protocol');
   return root;
 }
 function field(node, name, required = true) {
@@ -111,4 +111,11 @@ function normalizeListResult(value) {
   if (new Set(entries.map(e => e.key)).size !== entries.length) throw new TypeError('Duplicate S3 list entries.');
   return Object.freeze({ ...value, entries: Object.freeze(entries) });
 }
-module.exports = { listOptions, listQuery, parseList, normalizeListResult };
+function copyAcknowledged(text) {
+  try {
+    const root = xmlTree(text, 'CopyObjectResult');
+    return root.children.every(child => !child.children.length && child.name !== 'Error' && child.name !== 'Code')
+      && !!field(root, 'ETag')?.trim();
+  } catch { return false; }
+}
+module.exports = { copyAcknowledged, listOptions, listQuery, parseList, normalizeListResult };

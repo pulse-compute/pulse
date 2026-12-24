@@ -10,10 +10,12 @@
 @external('fastly_http_resp', 'header_values_get') declare function __s3_header_values(response: i32, name: usize, length: i32, buffer: usize, size: i32, cursor: i32, end: usize, written: usize): i32
 
 class __PulseS3Binding {
-  method: string = ''; range: string = ''; ifNoneMatch: string = '';
+  prefix: string = ''; method: string = ''; range: string = ''; ifNoneMatch: string = '';
   contentType: string = ''; endpoint: string = ''; bucket: string = ''; region: string = ''; backend: string = '';
   id: string = ''; secret: string = ''; token: string = ''; uploadMax: i32 = 0; max: i32 = 32768; timeout: i32 = 10000;
 }
+@lazy const __s3_prefix_total = new StaticArray<i32>(PULSE_FASTLY_EFFECT_COUNT)
+@lazy const __s3_prefix_count = new StaticArray<i32>(PULSE_FASTLY_EFFECT_COUNT)
 @lazy const __s3_list_options = new Array<__PulseS3ListOptions | null>(PULSE_FASTLY_EFFECT_COUNT).fill(null)
 @lazy const __s3_dispatched = new StaticArray<bool>(PULSE_FASTLY_EFFECT_COUNT)
 @lazy const __s3_sent_bytes = new StaticArray<i32>(PULSE_FASTLY_EFFECT_COUNT)
@@ -38,6 +40,7 @@ function __s3_result(status: string, reason: string = '', http: i32 = 0): i32 {
 }
 function __s3_failure(index: i32, reason: string, http: i32 = 0): i32 {
   if (__pulse_fastly_effect_kind(index) == 21) return __s3_body_failure(reason);
+  if (__s3_copyObject_enabled && __pulse_fastly_effect_kind(index) == 33) return __s3_result(__s3_dispatched[index] ? 'unknown' : 'not-copied', reason, http);
   if (__pulse_fastly_effect_kind(index) == 27) return __s3_result(__s3_dispatched[index] ? 'unknown' : 'not-deleted', reason, http);
   return __s3_result((__pulse_fastly_effect_kind(index) == 14 || __pulse_fastly_effect_kind(index) == 28) ? (__s3_dispatched[index] ? 'unknown' : 'not-stored') : 'failed', reason, http);
 }
@@ -73,7 +76,10 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
     }
     __s3_upload_claimed = true;
   }
-  let encoded = '', query = '';
+  const copy = __s3_copyObject_enabled && __pulse_fastly_effect_kind(index) == 33;
+  const prefix = __s3_readPrefix_enabled && __pulse_fastly_effect_kind(index) == 34;
+  const signing = __s3_signUpload_enabled && __pulse_fastly_effect_kind(index) == 35;
+  let encoded = '', query = '', logical = '';
   if (list) {
     const options = __s3_options(__pulse_fastly_value(__pulse_fastly_payload_field(payload, 'options')));
     if (options === null) { __s3_fail(index, 'invalid-options'); return; }
@@ -84,13 +90,46 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
     if (input.kind != PULSE_VALUE_STRING) { __s3_fail(index, 'invalid-key'); return; }
     const key = __pulse_s3_key(input.text);
     if (key === null) { __s3_fail(index, 'invalid-key'); return; }
-    encoded = key; __pulse_fastly_remember_secret(input.text);
+    logical = input.text; encoded = key; __pulse_fastly_remember_secret(input.text);
   }
   const binding = __pulse_fastly_s3_binding(index), start = __s3_clock(1);
   if (start < 0) { __s3_fail(index, 'configuration'); return; }
   __s3_deadlines[index] = start + i64(binding.timeout) * 1000000;
   let data = new Uint8Array(0);
-  let uploadLength = -1;
+  let uploadLength = -1, digest = '', source = '', tag = '';
+  if (copy || prefix || signing) {
+    const opts = __pulse_fastly_value(__pulse_fastly_payload_field(payload, 'options'));
+    if (opts.kind != PULSE_VALUE_OBJECT || opts.keys.length != (signing ? 3 : 2)) { __s3_fail(index, 'invalid-options'); return; }
+    if (copy) {
+      const from = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'source'));
+      const match = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'copySourceIfMatch'));
+      const path = __pulse_s3_key(from.text);
+      if (from.kind != PULSE_VALUE_STRING || match.kind != PULSE_VALUE_STRING || path === null ||
+          from.text == logical || !__pulse_s3_strong_tag(match.text)) { __s3_fail(index, 'invalid-options'); return; }
+      source = '/' + binding.bucket + '/' + path; tag = match.text;
+      __pulse_fastly_remember_secret(source); __pulse_fastly_remember_secret(tag);
+    } else {
+      const length = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'byteLength'));
+      if (length.kind != PULSE_VALUE_NUMBER || !(length.number >= 1 && length.number <= 536870912)
+          || Math.floor(length.number) != length.number) { __s3_fail(index, 'invalid-options'); return; }
+      if (prefix) {
+        const limit = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'limit'));
+        if (limit.kind != PULSE_VALUE_NUMBER || !(limit.number >= 1 && limit.number <= 1048576)
+            || limit.number > binding.max || Math.floor(limit.number) != limit.number) { __s3_fail(index, 'invalid-options'); return; }
+        __s3_prefix_total[index] = i32(length.number);
+        __s3_prefix_count[index] = min<i32>(i32(length.number), i32(limit.number));
+        binding.range = 'bytes=0-' + (__s3_prefix_count[index] - 1).toString();
+      } else {
+        const hash = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'sha256'));
+        const mime = __pulse_fastly_value(__pulse_fastly_payload_field(opts, 'contentType'));
+        if (hash.kind != PULSE_VALUE_STRING || mime.kind != PULSE_VALUE_STRING || binding.token.length
+            || !__pulse_s3_digest_valid(hash.text) || !__pulse_s3_ticket_valid(logical, binding.prefix, mime.text)) {
+          __s3_fail(index, 'invalid-options'); return;
+        }
+        digest = hash.text; uploadLength = i32(length.number); binding.contentType = mime.text;
+      }
+    }
+  }
   if (upload) {
     uploadLength = __s3_upload_length_header();
     if (uploadLength < 0) { __s3_fail(index, 'invalid-length'); return; }
@@ -110,14 +149,20 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
   const token = binding.token.length ? __s3_secret(store[0], binding.token) : '';
   if (__s3_remaining(index) == 0) { __s3_fail(index, 'timeout'); return; }
   if (id === null || secret === null || token === null || !__pulse_s3_credentials(id, secret, token)) { __s3_fail(index, 'credentials'); return; }
-  const method = binding.method.length ? binding.method : del ? 'DELETE' : put ? 'PUT' : __pulse_fastly_effect_kind(index) == 12 ? 'HEAD' : 'GET', path = '/' + binding.bucket + '/' + encoded;
+  const method = binding.method.length ? binding.method : del ? 'DELETE' : put || copy || signing ? 'PUT' : __pulse_fastly_effect_kind(index) == 12 ? 'HEAD' : 'GET', path = '/' + binding.bucket + '/' + encoded;
   const now = __s3_clock(0);
   if (now < 0 || !__pulse_s3_date(now / 1000000000).length) { __s3_fail(index, 'configuration'); return; }
-  const signature = __pulse_s3_sign(method, path, binding.endpoint.slice(8), binding.region, id, secret, token, now / 1000000000, data, binding.contentType, binding.range, binding.ifNoneMatch, query, uploadLength);
+  const signature = __pulse_s3_sign(method, path, binding.endpoint.slice(8), binding.region, id, secret, token, now / 1000000000, data, binding.contentType, binding.range, binding.ifNoneMatch, query, uploadLength, digest, source, tag);
   __s3_sent_bytes[index] = data.length; __s3_digests[index] = signature.digest;
   __pulse_fastly_remember_secret(signature.digest);
   __pulse_fastly_remember_secret(signature.authorization); __pulse_fastly_remember_secret(binding.endpoint + path + (query.length ? '?' + query : ''));
   if (__s3_remaining(index) == 0) { __s3_fail(index, 'timeout'); return; }
+  if (signing) {
+    const ticket = __s3_result('signed');
+    __s3_set(ticket, 'authorization', __pulse_fastly_string_value(signature.authorization));
+    __s3_set(ticket, 'amzDate', __pulse_fastly_string_value(signature.date));
+    __pulse_fastly_ready_effect(index, ticket); return;
+  }
   const request = new StaticArray<i32>(1), body = new StaticArray<i32>(1), pending = new StaticArray<i32>(1);
   if (fastly_http_req_new(changetype<usize>(request)) != 0) { __s3_fail(index, 'transport'); return; }
   const req = request[0], url = __pulse_s3_bytes(binding.endpoint + path + (query.length ? '?' + query : '')), verb = __pulse_s3_bytes(method), backend = __pulse_s3_bytes(binding.backend);
@@ -126,6 +171,7 @@ function __pulse_fastly_s3_begin(index: i32, outer: __PulseFastlyValue): void {
     && __s3_header(req, 'host', binding.endpoint.slice(8)) && __s3_header(req, 'x-amz-date', signature.date)
     && __s3_header(req, 'x-amz-content-sha256', signature.digest) && __s3_header(req, 'authorization', signature.authorization)
     && __s3_header(req, 'accept-encoding', 'identity');
+  if (ok && copy) ok = __s3_header(req, 'x-amz-copy-source', source) && __s3_header(req, 'x-amz-copy-source-if-match', tag);
   if (ok && binding.range.length) ok = __s3_header(req, 'range', binding.range);
   if (ok && binding.ifNoneMatch.length) ok = __s3_header(req, 'if-none-match', binding.ifNoneMatch);
   if (ok && put) ok = __s3_header(req, 'content-type', binding.contentType) && __s3_header(req, 'content-length', (upload ? uploadLength : data.length).toString());
@@ -171,11 +217,14 @@ function __s3_list(buffer: Uint8Array, size: i32): Array<string> | null {
 function __s3_read_response(index: i32, response: i32, body: i32, status: i32): i32 {
   if (__pulse_fastly_effect_kind(index) == 21) return __s3_body_response(index, response, body, status);
   const upload = __s3_upload_enabled && __pulse_fastly_effect_kind(index) == 28;
-  const put = upload || __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27, mutation = put || del;
+  const put = upload || __pulse_fastly_effect_kind(index) == 14, list = __pulse_fastly_effect_kind(index) == 26, del = __pulse_fastly_effect_kind(index) == 27;
+  const copy = __s3_copyObject_enabled && __pulse_fastly_effect_kind(index) == 33, mutation = put || del || copy;
+  const prefix = __s3_readPrefix_enabled && __pulse_fastly_effect_kind(index) == 34;
+  const head = __pulse_fastly_effect_kind(index) == 12;
   const rejected = mutation && status >= 400 && status <= 499 && status != 408;
   if (!mutation && !list && status == 404) return __s3_result('not-found');
   if (list && status == 404) return __s3_failure(index, 'unavailable', status);
-  if (status != (del ? 204 : 200) && !rejected) return __s3_failure(index, __pulse_s3_status_reason(status), status);
+  if (status != (del ? 204 : prefix ? 206 : 200) && !rejected) return __s3_failure(index, __pulse_s3_status_reason(status), status);
   const buffer = new Uint8Array(16384), end = new StaticArray<i64>(1), size = new StaticArray<i32>(1);
   if (__s3_header_names(response, buffer.dataStart, buffer.length, 0, changetype<usize>(end), changetype<usize>(size)) != 0 || end[0] >= 0) return __s3_failure(index, 'protocol', status);
   const names = __s3_list(buffer, size[0]); if (names === null) return __s3_failure(index, 'protocol', status);
@@ -185,7 +234,7 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
     const rawName = names[i], name = rawName.toLowerCase(), bytes = __pulse_s3_bytes(rawName);
     if (__s3_header_values(response, bytes.dataStart, bytes.length, buffer.dataStart, buffer.length, 0, changetype<usize>(end), changetype<usize>(size)) != 0 || end[0] >= 0) return __s3_failure(index, 'protocol', status);
     const values = __s3_list(buffer, size[0]); if (values === null) return __s3_failure(index, 'protocol', status);
-    const selected = name == 'content-length' || name == 'content-type' || name == 'etag' || name == 'content-encoding';
+    const selected = (head && name == 'x-amz-meta-sha256') || (prefix && name == 'content-range') || name == 'content-length' || name == 'content-type' || name == 'etag' || name == 'content-encoding';
     if (selected && (seen.has(name) || values.length != 1)) return __s3_failure(index, 'protocol', status);
     seen.add(name);
     for (let v = 0; v < values.length; v++) {
@@ -193,21 +242,28 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
       total += bytes.length + count + 4; if (total > 16384) return __s3_failure(index, 'protocol', status);
       if (!selected) continue;
       if (count > 1024 || !__pulse_s3_scalar(value, true)) return __s3_failure(index, 'protocol', status);
+      if (head && name == 'x-amz-meta-sha256') {
+        if (!__pulse_s3_digest_valid(value)) return __s3_failure(index, 'protocol', status);
+        const metadata = host_value_object(); __s3_set(metadata, 'sha256', __pulse_fastly_string_value(value)); __s3_set(result, 'metadata', metadata);
+      }
+      if (prefix && name == 'content-range' && value != 'bytes 0-' + (__s3_prefix_count[index] - 1).toString() + '/' + __s3_prefix_total[index].toString())
+        return __s3_failure(index, 'protocol', status);
       if (name == 'content-encoding' && value.toLowerCase() != 'identity') return __s3_failure(index, 'protocol', status);
       if (name == 'content-length') {
         if (!value.length || (value.length > 1 && value.charCodeAt(0) == 48)) return __s3_failure(index, 'protocol', status);
         length = 0;
         for (let c = 0; c < value.length; c++) { const digit = value.charCodeAt(c) - 48; if (digit < 0 || digit > 9) return __s3_failure(index, 'protocol', status); length = length * 10 + digit; if (length > 9007199254740991) return __s3_failure(index, 'protocol', status); }
       }
-      if (name == 'etag') { if (!value.length) return __s3_failure(index, 'protocol', status); if (!del && !list) __s3_set(result, 'etag', __pulse_fastly_string_value(value)); }
-      if (name == 'content-type' && !mutation && !list) __s3_set(result, 'contentType', __pulse_fastly_string_value(value));
+      if (name == 'etag') { if (!value.length) return __s3_failure(index, 'protocol', status); if (!del && !list && !copy && !prefix) __s3_set(result, 'etag', __pulse_fastly_string_value(value)); }
+      if (name == 'content-type' && !mutation && !list && !prefix) __s3_set(result, 'contentType', __pulse_fastly_string_value(value));
     }
   }
   if (__s3_remaining(index) == 0) return __s3_failure(index, 'timeout', status);
-  const head = __pulse_fastly_effect_kind(index) == 12, binding = __pulse_fastly_s3_binding(index);
+  if (prefix && (!seen.has('content-range') || length != __s3_prefix_count[index])) return __s3_failure(index, 'protocol', status);
+  const binding = __pulse_fastly_s3_binding(index);
   if (head && length < 0) return __s3_failure(index, 'protocol', status);
   if (!head) {
-    const maximum = mutation && !rejected ? 0 : upload ? 16384 : list ? 2097152 : binding.max;
+    const maximum = prefix ? __s3_prefix_count[index] : copy ? 16384 : mutation && !rejected ? 0 : upload ? 16384 : list ? 2097152 : binding.max;
     if (length > maximum) return __s3_failure(index, mutation ? 'protocol' : 'too-large', status);
     const data = new Uint8Array(maximum + 1); let count = 0;
     while (true) {
@@ -221,7 +277,13 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
     if (length >= 0 && length != count) return __s3_failure(index, 'protocol', status);
     if (mutation) {
       if (__s3_remaining(index) == 0) return __s3_failure(index, 'timeout', status);
-      if (rejected) return __s3_result(del ? 'not-deleted' : 'not-stored', status == 401 || status == 403 ? 'not-authorized' : status == 429 ? 'throttled' : 'rejected', status);
+      if (rejected) return __s3_result(del ? 'not-deleted' : copy ? 'not-copied' : 'not-stored', status == 401 || status == 403 ? 'not-authorized' : status == 429 ? 'throttled' : 'rejected', status);
+      if (copy) {
+        const xml = data.subarray(0, count);
+        if (!__pulse_s3_utf8_valid(xml) || !__pulse_s3_copy_ok(String.UTF8.decodeUnsafe(xml.dataStart, xml.length, false)))
+          return __s3_failure(index, 'protocol', status);
+        return __s3_remaining(index) == 0 ? __s3_failure(index, 'timeout', status) : __s3_result('copied');
+      }
       if (del) return result;
       const sent = new __PulseFastlyValue(); sent.kind = PULSE_VALUE_NUMBER; sent.number = f64(__s3_sent_bytes[index]);
       __s3_set(result, 'byteLength', __pulse_fastly_put(sent));
@@ -229,6 +291,12 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
       return result;
     }
     length = f64(count); const raw = data.subarray(0, count);
+    if (prefix) {
+      __s3_set(result, 'hex', __pulse_fastly_string_value(__pulse_s3_hex(raw)));
+      const n = new __PulseFastlyValue(); n.kind = PULSE_VALUE_NUMBER; n.number = length;
+      __s3_set(result, 'byteLength', __pulse_fastly_put(n));
+      return __s3_remaining(index) == 0 ? __s3_failure(index, 'timeout', status) : result;
+    }
     if (!__pulse_s3_utf8_valid(raw)) return __s3_failure(index, 'invalid-utf8', status);
     if (list) {
       const options = __s3_list_options[index]; if (options === null) return __s3_failure(index, 'configuration', status);

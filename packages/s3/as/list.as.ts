@@ -89,7 +89,7 @@ function __pulse_s3_xml_declaration(text: string): bool {
   }
   return version && i == text.length - 2;
 }
-function __pulse_s3_xml_tree(input: string): __PulseS3XmlNode | null {
+function __pulse_s3_xml_tree(input: string, expected: string = 'ListBucketResult'): __PulseS3XmlNode | null {
   if (!__pulse_s3_scalar(input) || __pulse_s3_bytes(input).length > 2097152) return null;
   for (let n = 0; n < input.length; n++) { const c = input.charCodeAt(n); if (c < 32 && c != 9 && c != 10 && c != 13 || c == 0xfffe || c == 0xffff) return null; }
   const text = input.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -120,7 +120,7 @@ function __pulse_s3_xml_tree(input: string): __PulseS3XmlNode | null {
     if (stack.length) stack[stack.length - 1].children.push(node); else { if (root !== null) return null; root = node; }
     if (!closed) stack.push(node);
   }
-  if (stack.length || root === null || root.name != 'ListBucketResult' || root.text.trim().length) return null;
+  if (stack.length || root === null || root.name != expected || root.text.trim().length) return null;
   return root;
 }
 function __pulse_s3_parse_list(text: string, options: __PulseS3ListOptions, bucket: string): __PulseS3ListPage | null {
@@ -141,4 +141,15 @@ function __pulse_s3_parse_list(text: string, options: __PulseS3ListOptions, buck
     page.entries.push(entry); seen.add(key); if (page.entries.length > options.maxKeys) return null;
   }
   return root.valid && count !== null && __pulse_s3_decimal(count) == f64(page.entries.length) ? page : null;
+}
+
+function __pulse_s3_copy_ok(text: string): bool {
+  const root = __pulse_s3_xml_tree(text, 'CopyObjectResult');
+  if (root === null) return false;
+  for (let i = 0; i < root.children.length; i++) {
+    const child = root.children[i];
+    if (child.children.length || child.name == 'Error' || child.name == 'Code') return false;
+  }
+  const tag = root.field('ETag');
+  return root.valid && tag !== null && tag.trim().length > 0;
 }

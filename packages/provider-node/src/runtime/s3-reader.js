@@ -38,12 +38,14 @@ function abortable(promise, signal) {
   });
 }
 async function readS3(effect, options, lookup) {
-  const operation = effect.operation, upload = operation === 'putBody', put = operation === 'putText' || upload, bodyRead = operation === 'getBody', list = operation === 'list', del = operation === 'delete', mutation = put || del;
+  const operation = effect.operation, upload = operation === 'putBody', put = operation === 'putText' || upload, bodyRead = operation === 'getBody', list = operation === 'list', del = operation === 'delete', copying = operation === 'copyObject';
+  const signing = operation === 'signUpload', reading = operation === 'readPrefix', mutation = put || del || copying;
   const payload = effect.payload || {};
-  if (!['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody'].includes(operation) || effect.kind !== `s3.${operation}` || effect.capability !== effect.kind
+  if (!['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody', 'copyObject', 'readPrefix', 'signUpload'].includes(operation) || effect.kind !== `s3.${operation}` || effect.capability !== effect.kind
     || effect.package !== '@pulse-compute/s3' || effect.contractId !== 'pulse.s3' || effect.providerKind !== 's3') throw new TypeError('Invalid S3 package effect authority.');
   let dispatched = false, status;
-  const failure = (reason) => bodyRead ? new Response(null, { status: reason === 'timeout' ? 504 : 502, headers: { 'x-pulse-s3-error': reason } }) : del ? protocol.deleteFailure(reason, dispatched, status) : put ? protocol.putFailure(reason, dispatched, status) : protocol.failure(reason, status);
+  const copyFailure = value => Object.freeze({ ...value, status: value.status === 'unknown' ? 'unknown' : 'not-copied' });
+  const failure = (reason) => copying ? copyFailure(protocol.putFailure(reason, dispatched, status)) : bodyRead ? new Response(null, { status: reason === 'timeout' ? 504 : 502, headers: { 'x-pulse-s3-error': reason } }) : del ? protocol.deleteFailure(reason, dispatched, status) : put ? protocol.putFailure(reason, dispatched, status) : protocol.failure(reason, status);
   if (options.signal && options.signal.aborted) throw options.signal.reason || new Error('Request cancelled.');
   const configured = typeof payload.binding === 'string' && options.s3 && Object.hasOwn(options.s3, payload.binding) && options.s3[payload.binding];
   let binding;
@@ -85,12 +87,15 @@ async function readS3(effect, options, lookup) {
     if (list && !listOptions) return failure('invalid-options');
     const key = list ? '' : protocol.encodeKey(payload.key);
     if (key === null) return failure('invalid-key');
-    let readOptions;
+    const transfer = copying || signing || reading ? protocol.transferOptions(operation, binding, payload.key, payload.options) : null;
+    if ((copying || signing || reading) && !transfer) return failure('invalid-options');
+    let readOptions = reading ? { range: transfer.range } : undefined;
     if (bodyRead) {
       try { readOptions = protocol.normalizeBodyOptions({ method: payload.method, ...(payload.range === undefined ? {} : { range: payload.range }), ...(payload.ifNoneMatch === undefined ? {} : { ifNoneMatch: payload.ifNoneMatch }) }); }
       catch { return failure('configuration'); }
     }
-    let body, putOptions;
+    let body = copying || signing ? new Uint8Array() : undefined;
+    let putOptions = copying ? { copy: transfer } : signing ? { signedUpload: transfer, contentType: transfer.contentType } : undefined;
     let input, uploadLength;
     if (upload) {
       if (Object.hasOwn(payload, 'ifNoneMatch') || !binding.maxUploadBytes || !options.incomingBody) return failure('configuration');
@@ -126,9 +131,14 @@ async function readS3(effect, options, lookup) {
     if (!crypto || !Array.isArray(algorithms) || ['SHA-256', 'HMAC-SHA256'].some((algorithm) => !algorithms.some((entry) => entry.algorithm === algorithm && entry.available && entry.realization === realization))) return failure('configuration');
     let request;
     try {
-      request = await wait(protocol.signRequest({ binding, method: bodyRead ? readOptions.method : del ? 'DELETE' : put ? 'PUT' : operation === 'head' ? 'HEAD' : 'GET', encodedKey: key, accessId, secret, token, now: Date.now(), body, uploadLength, ...putOptions, readOptions, listOptions }, crypto));
+      request = await wait(protocol.signRequest({ binding, method: bodyRead ? readOptions.method : del ? 'DELETE' : put || copying || signing ? 'PUT' : operation === 'head' ? 'HEAD' : 'GET', encodedKey: key, accessId, secret, token, now: Date.now(), body, uploadLength, ...putOptions, readOptions, listOptions }, crypto));
     } catch (error) { check(); return failure('configuration'); }
     check();
+    if (signing) {
+      const authorization = request.headers.authorization;
+      options.registerRedactionValue?.(authorization);
+      return protocol.normalizeResult(operation, { status: 'signed', authorization, amzDate: request.headers['x-amz-date'] });
+    }
     // The send primitive may have side effects even if it throws synchronously.
     dispatched = true;
     response = upload ? await require('./s3-upload.js').send(request, input.body, uploadLength, binding.maxUploadBytes, controller.signal) : options.fetchImplementation
@@ -148,21 +158,31 @@ async function readS3(effect, options, lookup) {
     }
     // LIST has no object-not-found result; a missing bucket is a failed request.
     if (list && status === 404) return protocol.failure('unavailable', status);
-    const rejected = del ? protocol.deleteStatusResult(status) : put ? protocol.putStatusResult(status) : protocol.statusResult(status);
+    if (reading && status !== 206) return protocol.statusResult(status) || failure('protocol');
+    let rejected = reading ? null : del ? protocol.deleteStatusResult(status) : put || copying ? protocol.putStatusResult(status) : protocol.statusResult(status);
+    if (copying && rejected) rejected = copyFailure(rejected);
     if (rejected && (!mutation || rejected.status === 'unknown')) return rejected;
-    const metadata = protocol.metadataFromHeaders(response.headers, operation === 'head');
+    const metadata = protocol.metadataFromHeaders(response.headers, operation === 'head', reading ? transfer : undefined);
     if (!metadata) return failure('protocol');
     if (operation === 'head') return protocol.normalizeResult(operation, { status: 'found', ...metadata });
-    const maximum = mutation ? rejected ? (upload ? 16384 : binding.maxTextBytes) : 0 : list ? 2097152 : binding.maxTextBytes;
+    const maximum = reading ? transfer.count : copying ? 16384 : mutation ? rejected ? (upload ? 16384 : binding.maxTextBytes) : 0 : list ? 2097152 : binding.maxTextBytes;
     if (metadata.byteLength > maximum) return failure(mutation ? 'protocol' : 'too-large');
     const chunks = []; let total = 0;
     if (response.body) for await (const chunk of response.body) {
       check(); total += chunk.length;
       if (total > maximum) return failure(mutation ? 'protocol' : 'too-large');
-      if (!mutation) chunks.push(Buffer.from(chunk));
+      if (!mutation || copying) chunks.push(Buffer.from(chunk));
     }
     check();
     if (metadata.byteLength !== undefined && metadata.byteLength !== total) return failure('protocol');
+    if (reading) return protocol.normalizeResult(operation, { status: 'found', byteLength: total, hex: Buffer.concat(chunks, total).toString('hex') });
+    if (copying) {
+      if (rejected) return rejected;
+      const xml = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, total));
+      const ok = protocol.copyAcknowledged(xml);
+      check();
+      return ok ? protocol.normalizeResult(operation, { status: 'copied' }) : failure('protocol');
+    }
     if (del) return rejected || protocol.normalizeResult('delete', { status: 'deleted' });
     if (upload) {
       return rejected || protocol.normalizeResult(operation, {status:'stored', byteLength:uploadLength, ...(metadata.etag ? {etag:metadata.etag} : {})});

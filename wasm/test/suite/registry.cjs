@@ -231,6 +231,10 @@ const tasks = Object.freeze({
   's3-list-delete-contract': nodeTask('test/s3/assert-s3-list-delete-contract.cjs', {
     description: 'S3 LIST/DELETE lowering, bounded options and result contracts'
   }),
+  's3-transfer-conformance': nodeTask('test/s3/run-transfer.cjs', {
+    evidence: 'conformance', timeoutMs: 180000,
+    description: 'S3 signed staging, HEAD digest metadata, conditional copy and exact binary prefixes on three targets'
+  }),
   's3-list-delete-conformance': nodeTask('test/s3/run-list-delete-acceptance.cjs', {
     timeoutMs: 180000,
     description: 'S3 pagination, signing, malformed XML and delete uncertainty across Node and Fastly Native'
@@ -1548,6 +1552,7 @@ const installedCorpusOwners = Object.freeze({
   's3-native-read': 's3',
   's3-write-conformance': 's3',
   's3-list-delete-conformance': 's3',
+  's3-transfer-conformance': 's3',
   'request-budget-transport': 'request-deadline',
   'multifile-source-identity': 'multifile',
   'http-input-outcomes': 'http-input',
@@ -1743,6 +1748,7 @@ const profiles = Object.freeze({
     'jwt02-runtime-boundaries',
     's3-write-conformance',
     's3-list-delete-conformance',
+    's3-transfer-conformance',
     'crypto-cross-target-conformance',
     'crypto-request-signing',
     'crypto-mac-text-conformance',

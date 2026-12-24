@@ -46,7 +46,7 @@ export interface NodeLauncherOptions {
   /** Explicit fixed S3 binding and secret references. Uploads require networkFetch and maxUploadBytes. */
   s3?: Readonly<Record<string, {
     endpoint: string; region: string; bucket: string; accessKeyIdSecret: string; secretAccessKeySecret: string;
-    sessionTokenSecret?: string; maxTextBytes?: number; maxUploadBytes?: number; timeoutMs?: number;
+    sessionTokenSecret?: string; maxTextBytes?: number; maxUploadBytes?: number; signedUploadPrefix?: string; timeoutMs?: number;
   }>>;
   config?: Readonly<Record<string, string>>;
   secrets?: Readonly<Record<string, string>>;
