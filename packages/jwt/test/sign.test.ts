@@ -14,6 +14,16 @@ const selected = () => bindJavascriptDigestMac(['HMAC-SHA256']);
 const host = () => ({ resolveSecret: () => secret, captureWallClock: () => ({ trusted: true, unixEpochSeconds: 1800000000.75 }) });
 
 describe('bounded JWT signing', () => {
+  it.each([1800000001, 1800000015, 1800000045, 1800000600])('caps issuance at %s on the signing clock', async expiresAt => {
+    const token = await signJwtWithCrypto({ claims: {}, options, expiresAt }, host(), selected());
+    expect(JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString())).toEqual({
+      iat: 1800000000, exp: Math.min(expiresAt, 1800000045),
+    });
+  });
+  it.each([1800000000, 1799999999, 1800000001.5, 8640000000001, NaN, Infinity, '1800000015', null, undefined])('refuses invalid or expired deadline %s', async expiresAt => {
+    await expect(signJwtWithCrypto({ claims: {}, options, expiresAt } as any, host(), selected())).rejects.toThrowError(/JWT/);
+  });
+
   it('issues an independently authenticated token and round-trips the existing verifier', async () => {
     let clocks = 0;
     const redactions: unknown[] = [];

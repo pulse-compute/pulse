@@ -21,6 +21,8 @@ function classifyFastlyJavascriptCapability(id, restrictions = {}) {
   if (capability === 'fastly.geo') return decision(capability, 'eligible', 'fastly-compute-client-geo', 'provider-fastly');
   if (capability === 'fastly.device') return decision(capability, 'eligible', 'fastly-compute-device', 'provider-fastly');
   if (capability === 'fastly.execution') return decision(capability, 'eligible', 'fastly-compute-execution-metadata', 'provider-fastly');
+  if (capability === 'crypto.randomHandle') return decision(capability, 'eligible', 'fastly-javascript-random-handle', 'provider-fastly');
+  if (capability === 'crypto.signMacText') return decision(capability, 'eligible', 'fastly-javascript-hmac-sha256-runtime-builtin', 'provider-fastly');
   if (capability === 'crypto.verifyMacText') return decision(capability, 'eligible', 'fastly-javascript-crypto-hs256-runtime-builtin', 'provider-fastly');
   if (capability === 'crypto.digestText') return decision(capability, 'eligible', 'fastly-javascript-crypto-sha256-runtime-builtin', 'provider-fastly');
   if (['kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete'].includes(capability)) return decision(capability, 'blocked', 'fastly-conditional-kv-incomplete', 'provider-fastly');
@@ -114,6 +116,8 @@ function classifyFastlyJavascriptProviderRequirement(id, restrictions = {}) {
   if (requirement === 'fastly.geo') return decision(requirement, 'eligible', 'fastly-compute-client-geo', 'provider-fastly');
   if (requirement === 'fastly.device') return decision(requirement, 'eligible', 'fastly-compute-device', 'provider-fastly');
   if (requirement === 'fastly.execution') return decision(requirement, 'eligible', 'fastly-compute-execution-metadata', 'provider-fastly');
+  if (requirement === 'crypto.randomHandle') return decision(requirement, 'eligible', 'fastly-javascript-random-handle', 'provider-fastly');
+  if (requirement === 'crypto.signMacText') return decision(requirement, 'eligible', 'fastly-javascript-hmac-sha256-runtime-builtin', 'provider-fastly');
   if (requirement === 'crypto.verifyMacText') return decision(requirement, 'eligible', 'fastly-javascript-crypto-hs256-runtime-builtin', 'provider-fastly');
   if (requirement === 'crypto.digestText') return decision(requirement, 'eligible', 'fastly-javascript-crypto-sha256-runtime-builtin', 'provider-fastly');
   if (['kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete'].includes(requirement)) return decision(requirement, 'blocked', 'fastly-conditional-kv-incomplete', 'provider-fastly');
@@ -199,7 +203,7 @@ function fastlyJavascriptProjectRestrictions(compiled, project) {
   const assetSites = sites.filter((entry) => entry.contractId === 'pulse.assets' && entry.operation === 'lookup');
   const gripSites = sites.filter((entry) => entry.contractId === 'pulse.grip' && entry.operation === 'broadcast');
   const configSites = sites.filter((entry) => entry.kind === 'config.get');
-  const secretSites = sites.filter((entry) => entry.kind === 'secret.get' || entry.kind === 'crypto.verifyMacText');
+  const secretSites = sites.filter((entry) => entry.kind === 'secret.get' || entry.kind === 'crypto.verifyMacText' || entry.kind === 'crypto.signMacText');
   const jwtSites = sites.filter((entry) => (
     entry.contractId === 'pulse.jwt'
     && (['verify', 'sign'].includes(entry.operation) || ['jwt.verify', 'jwt.sign'].includes(entry.kind))

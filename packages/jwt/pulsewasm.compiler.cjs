@@ -1272,8 +1272,9 @@ function buildJwtLoweringPlan(inputs = {}) {
         const placement = placementForCall(ts, node, contextName);
         const error = (code, message) => diagnostics.push(makeDiagnostic(sourceFile, node, code, message,
           'Await jwt.sign(ctx, claims, { algorithm: "HS256", key: { type: "secret", binding: "NAME" }, expiresInSeconds: 45 }) into a local or in ctx.parallel.'));
-        if (node.arguments.length !== 3 || !currentContextArgument(ts, node.arguments[0], contextName)) {
-          error(jwtContracts.JWT_DIAGNOSTIC_CODES.ARGUMENT_SHAPE_UNSUPPORTED, 'Signing requires the current handler context, claims, and static options.');
+        const capped = node.arguments.length === 4;
+        if ((!capped && node.arguments.length !== 3) || node.arguments.some(ts.isSpreadElement) || !currentContextArgument(ts, node.arguments[0], contextName)) {
+          error(jwtContracts.JWT_DIAGNOSTIC_CODES.ARGUMENT_SHAPE_UNSUPPORTED, 'Signing requires the current handler context, claims, static options and optionally an absolute expiry.');
           return;
         }
         if (!(placement.kind === 'variable' && placement.awaited || placement.parallel && ts.isAwaitExpression(placement.parallel.parent))) {
@@ -1298,8 +1299,9 @@ function buildJwtLoweringPlan(inputs = {}) {
         }
         const effect = Object.freeze({ ...jwtContracts.JWT_SIGN_OPERATION, placement: placement.kind,
           range: rangeFor(sourceFile, node), loc: locFor(sourceFile, node), resource: key.resource,
-          payload: { algorithm, expiresInSeconds: expiresInSeconds || 0, ...(kid === undefined ? {} : { kid }) },
-          runtimeInputs: [{ name: 'claims', argumentIndex: 1, source: 'package-call-argument' }],
+          payload: { algorithm, expiresInSeconds: expiresInSeconds || 0, ...(kid === undefined ? {} : { kid }), ...(capped ? { capped: true } : {}) },
+          runtimeInputs: [{ name: 'claims', argumentIndex: 1, source: 'package-call-argument' },
+            ...(capped ? [{ name: 'expiresAt', argumentIndex: 3, source: 'package-call-argument' }] : [])],
           providerRequirements: jwtContracts.JWT_SIGN_CONTRACT.providerRequirements,
           schemaReferences: [], redaction: ['claims', 'token', 'signature', 'key-material', 'secret-value'] });
         entries.push(Object.freeze({ kind: 'jwt-sign', symbol: 'jwt.sign', placement: placement.kind,

@@ -215,6 +215,7 @@ const SHARD_DEFINITIONS = Object.freeze([
       'crypto-digest-text-contract',
       'crypto-mac-text-contract',
       'crypto-mac-text-provider',
+      'crypto-request-signing',
       'crypto-mac-text-conformance',
       'crypto-mac-text-installed',
       'crypto-mac-text-proof-contract',

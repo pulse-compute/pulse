@@ -171,6 +171,7 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS = Object.freeze([
   Object.freeze(['fastly_log', 'write']),
   ...Object.values(METADATA_IMPORTS).flat().map(key => Object.freeze(key.split(':'))),
   Object.freeze(['wasi_snapshot_preview1', 'fd_write']),
+  Object.freeze(['wasi_snapshot_preview1', 'random_get']),
   Object.freeze(['wasi_snapshot_preview1', 'clock_time_get'])
 ].filter(([module, name], index, entries) => entries.findIndex((item) => item[0] === module && item[1] === name) === index));
 
@@ -208,6 +209,8 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KIND = Object.freeze({
   'kv.insertIfAbsentExpiring': 29,
   'kv.putExpiring': 30,
   'time.now': 18,
+  'crypto.signMacText': 31,
+  'crypto.randomHandle': 32,
   'crypto.verifyMacText': 25,
   'crypto.digestText': 19,
   'host.extension': 24
@@ -221,7 +224,7 @@ const FASTLY_NATIVE_PLATFORM_CAPABILITIES_ALLOWED_IMPORTS = new Set([
 const FASTLY_NATIVE_PLATFORM_EFFECT_KINDS = Object.freeze([
   'host.extension',
   'time.now',
-  'crypto.verifyMacText',
+  'crypto.verifyMacText', 'crypto.signMacText', 'crypto.randomHandle',
   'crypto.digestText',
   'fetch',
   'config.get',
@@ -245,7 +248,7 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KINDS = Object.freeze([
 const FASTLY_NATIVE_PLATFORM_CAPABILITY_KINDS = new Set([
   'host.extension',
   'time.now',
-  'crypto.verifyMacText',
+  'crypto.verifyMacText', 'crypto.signMacText', 'crypto.randomHandle',
   'crypto.digestText',
   'config.get',
   'secret.get',
@@ -744,7 +747,7 @@ function validatePlanBoundary(plan, options = {}) {
     const s3 = effect.package === '@pulse-compute/s3' && effect.contractId === 'pulse.s3'
       && ['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
     const digest = effect.package === '@pulse-compute/crypto' && effect.contractId === 'pulse.crypto'
-      && ['digestText', 'verifyMacText'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
+      && ['digestText', 'verifyMacText', 'signMacText', 'randomHandle'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
     const extension = effect.kind === 'host.extension' && selectedExtensions.some(item => hostExtensions.matches(effect, item.artifact));
     return !grip && !assets && !jwt && !s3 && !digest && !extension;
   });
@@ -768,14 +771,14 @@ function validatePlanBoundary(plan, options = {}) {
     const s3 = effect.package === '@pulse-compute/s3' && effect.contractId === 'pulse.s3'
       && ['head', 'getText', 'putText', 'getBody', 'list', 'delete', 'putBody'].includes(effect.operation) && effect.kind === `s3.${effect.operation}` && effect.capability === effect.kind;
     const digest = effect.package === '@pulse-compute/crypto' && effect.contractId === 'pulse.crypto'
-      && ['digestText', 'verifyMacText'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
+      && ['digestText', 'verifyMacText', 'signMacText', 'randomHandle'].includes(effect.operation) && effect.kind === `crypto.${effect.operation}` && effect.capability === effect.kind;
     const extension = effect.kind === 'host.extension' && selectedExtensions.some(item => hostExtensions.matches(effect, item.artifact));
     return !grip && !assets && !jwt && !s3 && !digest && !extension;
   });
   if (unsupportedDeclarations.length > 0) {
     fail('Fastly native package realization is restricted to the Assets, GRIP, JWT, S3, and Crypto text contracts.', 'PULSE_FASTLY_NATIVE_PLATFORM_PACKAGE_UNSUPPORTED', { effects: unsupportedDeclarations });
   }
-  for (const effect of effects.filter(entry => entry.kind === 'crypto.verifyMacText')) {
+  for (const effect of effects.filter(entry => ['crypto.verifyMacText', 'crypto.signMacText'].includes(entry.kind))) {
     const resource = effect.resource;
     if (!resource || Object.keys(resource).length !== 2 || resource.keyType !== 'secret'
       || !require('@pulse-compute/crypto/provider').normalizeMacTextOptions({ algorithm: 'HS256', key: { type: 'secret', binding: resource.secretBinding } })) {
@@ -868,7 +871,7 @@ function resolveCapabilityBindings(plan, options = {}) {
   const effects = plan.effects || [];
   const hasConfig = effects.some((effect) => effect.kind === 'config.get');
   const hasSecret = effects.some((effect) => (
-    effect.kind === 'secret.get' || effect.kind === 'crypto.verifyMacText' || ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)
+    effect.kind === 'secret.get' || ['crypto.verifyMacText', 'crypto.signMacText'].includes(effect.kind) || ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody'].includes(effect.kind)
     || (['jwt.verify', 'jwt.sign'].includes(effect.kind) && effect.resource && effect.resource.keyType === 'secret')
   ));
   const hasGripHold = effects.some((effect) => effect.kind === 'grip.hold');
@@ -1120,10 +1123,11 @@ function requiredImportsForPlan(plan, bindings) {
     && effect.resource
     && effect.resource.keyType === 'secret'
   ));
-  if (kinds.has('secret.get') || kinds.has('crypto.verifyMacText') || jwtSecretRequired || gripAuthenticationRequired) {
+  if (kinds.has('secret.get') || kinds.has('crypto.verifyMacText') || kinds.has('crypto.signMacText') || jwtSecretRequired || gripAuthenticationRequired) {
     for (const key of ['fastly_secret_store:open', 'fastly_secret_store:get', 'fastly_secret_store:plaintext']) keys.add(key);
   }
   for (const kind of conditionalKv.KV_CONDITIONAL_KINDS) if (kinds.has(kind)) for (const key of conditionalKv.kvImports(kind)) keys.add(key);
+  if (kinds.has('crypto.randomHandle')) keys.add('wasi_snapshot_preview1:random_get');
   if (kinds.has('jwt.verify') || kinds.has('jwt.sign') || kinds.has('time.now')) keys.add('wasi_snapshot_preview1:clock_time_get');
   if (kinds.has('kv.get') || kinds.has('kv.put') || kinds.has('assets.lookup')) keys.add('fastly_kv_store:open');
   if (kinds.has('kv.get') || kinds.has('assets.lookup')) for (const key of ['fastly_kv_store:lookup', 'fastly_kv_store:lookup_wait_v2', 'fastly_http_body:read']) keys.add(key);
@@ -1332,7 +1336,7 @@ function effectResultSource(plan, bindings) {
   lines.push(`function __pulse_fastly_secret_store(effectIndex: i32): string { return ${quote(bindings.secretStore)} }`, '');
   lines.push('function __pulse_fastly_jwt_secret_binding(effectIndex: i32): string {', '  switch (effectIndex) {');
   for (const [index, effect] of (plan.effects || []).entries()) {
-    if (['jwt.verify', 'jwt.sign', 'crypto.verifyMacText'].includes(effect.kind) && effect.resource.keyType === 'secret') {
+    if (['jwt.verify', 'jwt.sign', 'crypto.verifyMacText', 'crypto.signMacText'].includes(effect.kind) && effect.resource.keyType === 'secret') {
       lines.push(`    case ${index}: return ${quote(effect.resource.secretBinding)}`);
     }
   }
@@ -1416,6 +1420,8 @@ function effectResultSource(plan, bindings) {
 function effectDispatchSource(plan) {
   const handlerByKind = Object.freeze({
     'time.now': '__pulse_fastly_time_begin',
+    'crypto.signMacText': '__pulse_fastly_mac_sign_begin',
+    'crypto.randomHandle': '__pulse_fastly_handle_begin',
     'crypto.verifyMacText': '__pulse_fastly_mac_begin',
     'crypto.digestText': '__pulse_fastly_digest_begin',
     fetch: '__pulse_fastly_fetch_begin',
@@ -2209,9 +2215,10 @@ ${lifecycle?.site('result-claim') ? lifecycle.site('result-claim') + '\n' : ''} 
 }
 
 function capabilityImports(effect) {
+  if (effect.kind === 'crypto.randomHandle') return ['wasi_snapshot_preview1.random_get'];
   if (effect.kind === 'time.now') return ['wasi_snapshot_preview1.clock_time_get'];
   if (effect.kind === 'config.get') return ['fastly_config_store.open', 'fastly_config_store.get'];
-  if (effect.kind === 'secret.get' || effect.kind === 'crypto.verifyMacText') return ['fastly_secret_store.open', 'fastly_secret_store.get', 'fastly_secret_store.plaintext'];
+  if (effect.kind === 'secret.get' || ['crypto.verifyMacText', 'crypto.signMacText'].includes(effect.kind)) return ['fastly_secret_store.open', 'fastly_secret_store.get', 'fastly_secret_store.plaintext'];
   if (['jwt.verify', 'jwt.sign'].includes(effect.kind)) {
     return [
       ...(fetchedJwks.enabled(effect) ? fetchedJwks.imports.map(key => key.replace(':', '.')) : []),
@@ -2315,6 +2322,8 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
     require('./time-native.js').timeNativeSource(plan),
     require('./digest-native.js').digestNativeSource(plan),
     require('./mac-text-native.js').macTextNativeSource(plan),
+    ...(plan.effects.some(effect => effect.kind === 'crypto.randomHandle')
+      ? [fs.readFileSync(path.join(__dirname, 'random-handle.as.ts'), 'utf8')] : []),
     conditionalKv.kvNativeSource(plan),
     require('./native-request-body.js').runtimeSource(),
     require('./native-request-headers.js').runtimeSource(),
@@ -2595,7 +2604,7 @@ function compileFastlyNativePlatformCapabilitiesPlan(plan, options = {}) {
     ];
     if (emitWat) args.push('--textFile', assemblyScriptWatFile);
     const optimization = appendAssemblyScriptOptimizationArgs(args, nativeOptimization, { guestLinked });
-    if (!guestLinked && (plan.callables?.length || nativeValueBudget.hasBoundedReadLoop(plan) || plan.effects.some(effect => ['crypto.digestText', 'crypto.verifyMacText'].includes(effect.kind) || effect.kind.startsWith('s3.')))) {
+    if (!guestLinked && (plan.callables?.length || nativeValueBudget.hasBoundedReadLoop(plan) || plan.effects.some(effect => ['crypto.digestText', 'crypto.verifyMacText', 'crypto.signMacText', 'crypto.randomHandle'].includes(effect.kind) || effect.kind.startsWith('s3.')))) {
       args.push('--maximumMemory', String(nativeValueBudget.policy.maximumMemoryPages));
     }
     if (generated.guestUnits.length > 0) {

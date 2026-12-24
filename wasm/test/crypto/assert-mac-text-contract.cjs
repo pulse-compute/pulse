@@ -15,6 +15,18 @@ const literal = JSON.stringify(options);
 const lower = (body, imported = '{crypto, verifyMacText}') => buildCryptoLoweringPlan({ sourceText: `import ${imported} from '@pulse-compute/crypto'; app.post('/', async ctx => {${body}});` });
 const call = (name = 'crypto.verifyMacText', opts = literal) => `${name}(ctx, message, tag, ${opts})`;
 async function main() {
+  const draw = lower('const value = await crypto.randomHandle(ctx)');
+  assert.equal(draw.hasErrors, false);
+  assert.deepEqual(draw.cryptoRequirements, []);
+  assert.deepEqual(draw.canonicalEffects[0].runtimeInputs, []);
+  const signed = lower('const value = await crypto.signMacText(ctx, message, ' + literal + ')');
+  assert.equal(signed.hasErrors, false);
+  assert.deepEqual(signed.cryptoRequirements[0].algorithms, ['HMAC-SHA256']);
+  assert.deepEqual(signed.canonicalEffects[0].providerRequirements, ['crypto.signMacText', 'secret.get']);
+  for (const call of ['crypto.randomHandle(ctx, seed)', 'crypto.randomHandle(other)',
+    'crypto.signMacText(ctx, message, options)', 'crypto.signMacText(ctx, message, {algorithm:"HS256",key:{type:"secret",binding:name}})']) {
+    assert.equal(lower('const result = await ' + call).hasErrors, true, call);
+  }
   for (const [imported, name] of [['{crypto}', 'crypto.verifyMacText'], ['{crypto as c}', 'c.verifyMacText'], ['c', 'c.verifyMacText'], ['{verifyMacText as verify}', 'verify']]) {
     const plan = lower(`const result = await ${call(name)}`, imported);
     assert.equal(plan.hasErrors, false, JSON.stringify(plan.diagnostics));

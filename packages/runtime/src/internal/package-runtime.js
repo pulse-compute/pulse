@@ -23,6 +23,8 @@ const PACKAGE_CONTEXTS = new WeakMap();
 const TRUSTED_PACKAGE_EFFECT_CATALOG = Object.freeze({
   '@pulse-compute/crypto': Object.freeze({
     contractId: 'pulse.crypto', providerKind: 'crypto', operations: Object.freeze({
+      randomHandle: Object.freeze({ kind: 'crypto.randomHandle', capability: 'crypto.randomHandle', result: 'random-handle' }),
+      signMacText: Object.freeze({ kind: 'crypto.signMacText', capability: 'crypto.signMacText', result: 'mac-text-signature' }),
       verifyMacText: Object.freeze({ kind: 'crypto.verifyMacText', capability: 'crypto.verifyMacText', result: 'mac-text-verification' }),
       digestText: Object.freeze({ kind: 'crypto.digestText', capability: 'crypto.digestText', result: 'text-digest-result' })
     })
@@ -641,7 +643,7 @@ function createPackageRuntime(input) {
           // The sign payload adds one envelope level around its 32-level claims.
           maxDepth: declared.kind === 'jwt.sign' ? DEFAULT_MAX_PAYLOAD_DEPTH + 1 : DEFAULT_MAX_PAYLOAD_DEPTH,
           maxBytes: declared.kind === 'crypto.digestText' || declared.kind === 's3.putText'
-            ? TEXT_MAX_PAYLOAD_BYTES : declared.kind === 'crypto.verifyMacText' ? MAC_TEXT_MAX_PAYLOAD_BYTES : DEFAULT_MAX_PAYLOAD_BYTES
+            ? TEXT_MAX_PAYLOAD_BYTES : ['crypto.signMacText', 'crypto.verifyMacText'].includes(declared.kind) ? MAC_TEXT_MAX_PAYLOAD_BYTES : DEFAULT_MAX_PAYLOAD_BYTES
         })
       }, projector);
     }

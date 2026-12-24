@@ -2,17 +2,17 @@
 
 <!-- pulse-package-status:start -->
 > **Support tier:** Supported provider/extension surface<br>
-> **Audience:** Applications and first-party packages using provider-neutral verification and exact-text SHA-256.<br>
-> **Install directly:** Yes, when an application uses verification or digestText directly; JWT applications receive it transitively.<br>
+> **Audience:** Applications and first-party packages using verification, exact-text digests and signing, or random handles.<br>
+> **Install directly:** Yes, for direct Crypto use. JWT applications receive it transitively.<br>
 > **Supported entry points:** `@pulse-compute/crypto`<br>
-> **Stability:** The package root supports bounded verification and request-owned exact-text digests; provider, manifest/compiler and Native integration subpaths remain toolchain-only.<br>
+> **Stability:** The package root supports bounded verification, request-owned digests, MAC signing and random handles. Provider, manifest/compiler and Native integration subpaths remain toolchain-only.<br>
 > **npm:** [`@pulse-compute/crypto`](https://www.npmjs.com/package/@pulse-compute/crypto)<br>
 > **Canonical documentation:** [Package guide](https://pulsecompute.io/v1.0.0-rc.1/packages/crypto/)
 >
 > This release-status block is generated from the synchronized `Pulse 1.0.0-rc.1` package policy.
 <!-- pulse-package-status:end -->
 
-Provider-neutral verification and bounded exact-text SHA-256 for Pulse.
+Provider-neutral verification, exact-text SHA-256 and HMAC signing, and request-time random handles for Pulse.
 
 This package and `@pulse-compute/jwt` are members of the synchronized
 `1.0.0-rc.1` release catalog.

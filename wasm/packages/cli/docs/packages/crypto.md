@@ -3,11 +3,43 @@
 **npm:** [`@pulse-compute/crypto`](https://www.npmjs.com/package/@pulse-compute/crypto)
 
 `@pulse-compute/crypto` provides bounded, provider-neutral cryptographic
-verification and exact-text SHA-256 for Pulse applications and first-party capability packages.
+verification, exact-text digests and signatures, and request-time random handles.
 
 ```bash
 npm install @pulse-compute/crypto@1.0.0-rc.1
 ```
+
+## Request-time handles and signing
+
+The development package exports the following operations on the Crypto
+facade and as named imports. Await each operation directly into a local
+variable in the request handler.
+
+```ts
+const handle = await crypto.randomHandle(ctx)
+if (handle.status !== 'ok') return ctx.text('Unavailable', { status: 503 })
+const signed = await crypto.signMacText(ctx, message, {
+  algorithm: 'HS256', key: { type: 'secret', binding: 'OUTBOUND_KEY' },
+})
+if (signed.status !== 'ok') return ctx.text('Unavailable', { status: 503 })
+```
+
+Each successful handle contains 32 new bytes in `handle.value`, encoded as
+43 unpadded base64url characters. Fastly Native obtains the bytes through
+one WASI `random_get` per call. Node and the explicit JavaScript targets
+use the runtime Web Crypto generator at request time. There is no input
+for a seed, length or caller-supplied randomness. A failed draw returns
+`{ status: 'unavailable' }` with no handle. Keep handles out of logs.
+
+Select `HMAC-SHA256` in `pulse.crypto` for signing. The static descriptor
+selects one named 32–4096 byte key. Fastly needs a secret store binding.
+Signing uses the exact scalar UTF-8 message (at most 65,536 bytes) and the
+existing byte signer. Success returns `{ status: 'ok', tag }` with a
+64-character lowercase hexadecimal MAC. Failures carry only a status
+of `invalid-input`, `too-large`, `invalid-key`, `unavailable` or
+`realization-failure`. Verification still requires `HS256`. Use separate
+keys for distinct purposes and construct the message from authorized
+inputs before signing.
 
 ## Exact-text digest
 

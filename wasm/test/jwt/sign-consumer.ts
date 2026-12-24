@@ -37,4 +37,11 @@ app.get('/date-overflow', async ctx => {
   const token = await jwt.sign(ctx, { sub: 'lifetime' }, { algorithm: 'HS256', key: { type: 'secret', binding: 'WORKER_KEY' }, expiresInSeconds: 8638200000001 })
   return ctx.text(token)
 })
+app.get('/deadline', async ctx => {
+  const deadline = ctx.req.header('x-fixture') === 'expired' ? 1800000000 :
+    ctx.req.header('x-fixture') === 'fractional' ? 1800000001.5 :
+    ctx.req.header('x-fixture') === 'later' ? 1800000600 : 1800000015
+  const token = await jwt.sign(ctx, { sub: 'lifetime' }, { algorithm: 'HS256', key: { type: 'secret', binding: 'WORKER_KEY' }, expiresInSeconds: 45 }, deadline)
+  return ctx.text(token)
+})
 export default app

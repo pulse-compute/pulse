@@ -4,6 +4,11 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Add request-time `crypto.randomHandle(ctx)` and exact-text
+  `crypto.signMacText` with a named secret. An optional absolute deadline
+  on `jwt.sign` caps issuance at the earlier of the session deadline and
+  the configured lifetime.
+
 - Allow `jwt.verify(ctx, reply.value.id_token, ...)` after a schema-bound
   `jsonWithStatus` fetch. Handlers can reject unsuccessful token responses
   before verification. Fastly Native also applies registered schemas to

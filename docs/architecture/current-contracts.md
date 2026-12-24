@@ -2683,6 +2683,16 @@ an imported facade named `crypto` only for an exactly recognized package call;
 ambient crypto calls and authority in its arguments remain rejected. HMAC/JWT
 limits, fallback policy, and S3/Catalog capacity are separate contracts.
 
+The Crypto package owns two more direct-await operations in development.
+`crypto.randomHandle` consumes 32 request-time bytes from the selected
+provider. Only Fastly Native programs that request a handle import WASI
+`random_get`. `crypto.signMacText` selects the bounded HMAC-SHA256 byte
+signer with a fixed secret binding. Neither operation accepts an application
+randomness source or raw signing key. JWT issuance may also carry an
+absolute runtime deadline that can only shorten its literal lifetime.
+See [Crypto](../packages/crypto.md#request-time-handles-and-signing) and
+[JWT](../packages/jwt.md#issue-a-short-lived-worker-token).
+
 MAC-01/02 provide the package-owned `crypto.verifyMacText` authoring and trusted
 runtime registration seam with direct-await placement, literal HS256/secret
 options, runtime message/tag inputs, and a closed `mac-text-verification`

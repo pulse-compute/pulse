@@ -4,7 +4,7 @@
 // only live owners, never an event history or a queue of observer deliveries.
 const kinds = new Set(['fetch', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.read', 'kv.list',
   'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.delete', 'time.now', 'package.invoke',
-  'event.emit', 'assets.lookup', 'grip.broadcast', 'jwt.verify', 'crypto.verifyMacText']);
+  'event.emit', 'assets.lookup', 'grip.broadcast', 'jwt.verify', 'crypto.signMacText', 'crypto.randomHandle', 'crypto.verifyMacText']);
 const clock = () => performance.now();
 const counts = () => ({ started: 0, settled: 0, failed: 0, pending: 0, peak: 0, durationMs: 0 });
 

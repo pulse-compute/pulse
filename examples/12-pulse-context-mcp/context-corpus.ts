@@ -12,7 +12,7 @@ export const contextCorpus = freeze({
     "commands": "pulse.cli-command-spec.v5",
     "diagnostics": "pulse.cli-diagnostics.v1"
   },
-  "corpusHash": "f9ee2c23cc73c3f0754bac4ce55d3fdc0c5f9c103a406ed35c8f0e60c470b0da",
+  "corpusHash": "6c63f6ab43d66da2cfc3d4f60690314dcaf036e9c60018047d4cebb1b9971693",
   "limits": {
     "maxContentBytes": 24576,
     "maxRecords": 512,
@@ -454,9 +454,9 @@ export const contextCorpus = freeze({
         "endLine": 240,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:One application contract and one compiler spine",
-        "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
+        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
         "startLine": 111,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
       },
       "status": "candidate",
       "tags": [
@@ -533,9 +533,9 @@ export const contextCorpus = freeze({
         "endLine": 1735,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Retained build metadata",
-        "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
+        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
         "startLine": 1717,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
       },
       "status": "candidate",
       "tags": [
@@ -620,9 +620,9 @@ export const contextCorpus = freeze({
         "endLine": 2477,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Providers, targets, and eligibility",
-        "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
+        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
         "startLine": 2116,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
       },
       "status": "candidate",
       "tags": [
@@ -834,9 +834,9 @@ export const contextCorpus = freeze({
         "endLine": 2567,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Package-owned capabilities",
-        "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
+        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
         "startLine": 2478,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
       },
       "status": "candidate",
       "tags": [
@@ -999,9 +999,9 @@ export const contextCorpus = freeze({
         "endLine": 1881,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Report comparison contract",
-        "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
+        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
         "startLine": 1736,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
       },
       "status": "candidate",
       "tags": [
@@ -10499,8 +10499,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/assets]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10541,8 +10541,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/cli]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10576,15 +10576,15 @@ export const contextCorpus = freeze({
         }
       ],
       "category": "package",
-      "content": "{\n  \"audience\": \"Applications and first-party packages using provider-neutral verification and exact-text SHA-256.\",\n  \"dir\": \"packages/crypto\",\n  \"directInstall\": \"Yes, when an application uses verification or digestText directly; JWT applications receive it transitively.\",\n  \"documentation\": \"docs/packages/crypto.md\",\n  \"entryPoints\": [\n    \"@pulse-compute/crypto\"\n  ],\n  \"name\": \"@pulse-compute/crypto\",\n  \"role\": \"public-extension\",\n  \"stability\": \"The package root supports bounded verification and request-owned exact-text digests; provider, manifest/compiler and Native integration subpaths remain toolchain-only.\",\n  \"tier\": \"supported-extension\",\n  \"version\": \"1.0.0-rc.1\"\n}",
-      "contentSha256": "3a7fcc493c6906a74965095a5e73916594a1e91755e60555eeba11301db930c1",
+      "content": "{\n  \"audience\": \"Applications and first-party packages using verification, exact-text digests and signing, or random handles.\",\n  \"dir\": \"packages/crypto\",\n  \"directInstall\": \"Yes, for direct Crypto use. JWT applications receive it transitively.\",\n  \"documentation\": \"docs/packages/crypto.md\",\n  \"entryPoints\": [\n    \"@pulse-compute/crypto\"\n  ],\n  \"name\": \"@pulse-compute/crypto\",\n  \"role\": \"public-extension\",\n  \"stability\": \"The package root supports bounded verification, request-owned digests, MAC signing and random handles. Provider, manifest/compiler and Native integration subpaths remain toolchain-only.\",\n  \"tier\": \"supported-extension\",\n  \"version\": \"1.0.0-rc.1\"\n}",
+      "contentSha256": "807eeac91d3808be812d3554139bb7479cbbb2f5d2627b2019fc37a5c7847e39",
       "id": "package/crypto",
       "pulseVersion": "1.0.0-rc.1",
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/crypto]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10625,8 +10625,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/entities]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10667,8 +10667,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/grip]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10709,8 +10709,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/jwt]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10735,8 +10735,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/mcp]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10765,8 +10765,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/provider-fastly]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10795,8 +10795,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/provider-node]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10836,8 +10836,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/pulse]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10878,8 +10878,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/runtime]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10920,8 +10920,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "packages[name=@pulse-compute/s3]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10950,8 +10950,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "runtimeTargets[id=fastly]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -10979,8 +10979,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "runtimeTargets[id=node]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -11004,8 +11004,8 @@ export const contextCorpus = freeze({
       "source": {
         "path": "release/pulse-release-manifest.json",
         "selection": "runtimeTargets[id=none]",
-        "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+        "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
       },
       "status": "candidate",
       "tags": [
@@ -11407,8 +11407,8 @@ export const contextCorpus = freeze({
   "sources": [
     {
       "path": "docs/architecture/current-contracts.md",
-      "sha256": "f2709e2192188ee96720045366cc0e82a80ad9d42ec85f9aa1f67e38696150c5",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/f1aa5102a87658284ef1bd5d10cf97bb1c784eff"
+      "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
     },
     {
       "path": "docs/concepts/bodies.md",
@@ -11587,8 +11587,8 @@ export const contextCorpus = freeze({
     },
     {
       "path": "release/pulse-release-manifest.json",
-      "sha256": "b69917060c865b3eed84e0ab6fceddfb2e9e8a7cba9d5b88c4f1a46057252a9a",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/63e6377e8299a37fec6c4753484cd941470f9df8"
+      "sha256": "c2dc682bced3515f86c57d1330cbf3fdcb88dd8083d23fb66cf0fcdd37147247",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/dfacd9d5d6e9acc53670ac60f3c42ea8abe6058e"
     },
     {
       "path": "wasm/packages/cli/src/command-spec.js",

@@ -164,11 +164,13 @@ function normalizeJwtSignEffect(effect) {
     throw new PulseJwtContractError('Pulse JWT provider received an invalid signing operation.', { field: 'identity' });
   }
   const payload = dataProperty(effect, 'payload');
-  if (!ordinaryObject(payload) || Reflect.ownKeys(payload).length !== 2
+  const capped = ordinaryObject(payload) && Object.hasOwn(payload, 'expiresAt');
+  if (!ordinaryObject(payload) || Reflect.ownKeys(payload).length !== (capped ? 3 : 2)
     || !ordinaryObject(dataProperty(payload, 'claims')) || !ordinaryObject(dataProperty(payload, 'options'))) {
     throw new PulseJwtContractError('Pulse JWT signing requires claims and options.', { field: 'payload' });
   }
-  return Object.freeze({ claims: dataProperty(payload, 'claims'), options: dataProperty(payload, 'options') });
+  return Object.freeze({ claims: dataProperty(payload, 'claims'), options: dataProperty(payload, 'options'),
+    ...(capped ? { expiresAt: dataProperty(payload, 'expiresAt') } : {}) });
 }
 
 const JWT_EXECUTION_REQUIREMENTS = Object.freeze({
