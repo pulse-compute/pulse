@@ -12,7 +12,7 @@ export const contextCorpus = freeze({
     "commands": "pulse.cli-command-spec.v5",
     "diagnostics": "pulse.cli-diagnostics.v1"
   },
-  "corpusHash": "6c63f6ab43d66da2cfc3d4f60690314dcaf036e9c60018047d4cebb1b9971693",
+  "corpusHash": "4ea6cae2932cfe54265e6a56f11422d286330940b15a0ca7a0f93a5178e0cf9f",
   "limits": {
     "maxContentBytes": 24576,
     "maxRecords": 512,
@@ -454,9 +454,9 @@ export const contextCorpus = freeze({
         "endLine": 240,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:One application contract and one compiler spine",
-        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+        "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
         "startLine": 111,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
       },
       "status": "candidate",
       "tags": [
@@ -533,9 +533,9 @@ export const contextCorpus = freeze({
         "endLine": 1735,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Retained build metadata",
-        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+        "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
         "startLine": 1717,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
       },
       "status": "candidate",
       "tags": [
@@ -620,9 +620,9 @@ export const contextCorpus = freeze({
         "endLine": 2477,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Providers, targets, and eligibility",
-        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+        "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
         "startLine": 2116,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
       },
       "status": "candidate",
       "tags": [
@@ -834,9 +834,9 @@ export const contextCorpus = freeze({
         "endLine": 2567,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Package-owned capabilities",
-        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+        "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
         "startLine": 2478,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
       },
       "status": "candidate",
       "tags": [
@@ -999,9 +999,9 @@ export const contextCorpus = freeze({
         "endLine": 1881,
         "path": "docs/architecture/current-contracts.md",
         "selection": "heading:Report comparison contract",
-        "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
+        "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
         "startLine": 1736,
-        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+        "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
       },
       "status": "candidate",
       "tags": [
@@ -11407,8 +11407,8 @@ export const contextCorpus = freeze({
   "sources": [
     {
       "path": "docs/architecture/current-contracts.md",
-      "sha256": "7f00eb37a043d9c74a09b2345ab5d205de9d4c76a81db964d7749068a37dedd0",
-      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/a53ca76ee16f6c0501648fc8490ca1df75453e1a"
+      "sha256": "029ab2d2c9deea2ee35d8a96082443a46d1f47bf84e4a2ea5d647ed1485a57bb",
+      "url": "https://api.github.com/repos/pulse-compute/pulse/git/blobs/de95b8aad1e67f452b3fbe9f58db3600670db235"
     },
     {
       "path": "docs/concepts/bodies.md",

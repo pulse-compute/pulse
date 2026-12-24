@@ -82,6 +82,12 @@ A complete 200 acknowledgement with an empty bounded body returns `stored`,
 sent byte length, SHA-256 and optional opaque ETag. The digest identifies sent
 bytes; it is not an origin durability receipt.
 
+Add the literal `ifNoneMatch: '*'` to `putText` to sign and send a create-only
+PUT to an origin that enforces the condition. A complete 412 returns
+`not-stored` with reason `rejected`. After a collision or lost acknowledgement,
+read back and verify the intended bytes before accepting a replay. The option
+is unavailable on `putBody`.
+
 Before dispatch, validation, credential, signing and deadline failures return
 `not-stored`. A complete explicit 4xx rejection, except 408, also returns
 `not-stored`. After entering send, transport loss, timeout, unavailable origin

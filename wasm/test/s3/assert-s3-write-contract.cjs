@@ -7,12 +7,14 @@ const { buildS3LoweringPlan } = require('../../../packages/s3/pulsewasm.compiler
 const { bindJavascriptDigestMac } = require('../../../packages/crypto/src/provider.cjs');
 const lower = (call) => buildS3LoweringPlan({ sourceText: `import { s3 } from '@pulse-compute/s3'; app.post('/', async (ctx) => { ${call} });`, sourcePath: 'consumer.ts', typescript: ts });
 async function main() {
-  for (const suffix of ['', ', {}', ", { contentType: 'application/json' }"]) {
+  for (const suffix of ['', ', {}', ", { contentType: 'application/json' }", ", { ifNoneMatch: '*' }", ", { 'ifNoneMatch': '*', contentType: 'application/json' }"]) {
     const plan = lower(`const r = await s3.putText(ctx, 'objects', key, text${suffix})`);
     assert.equal(plan.hasErrors, false);
     const effect = plan.canonicalEffects[0];
     assert.deepEqual(effect.runtimeInputs.map(({ name, argumentIndex }) => [name, argumentIndex]), [['key', 2], ['text', 3]]);
-    assert.deepEqual(Object.keys(effect.payload).sort(), ['binding', 'contentType']);
+    const conditional = suffix.includes('ifNoneMatch');
+    assert.deepEqual(Object.keys(effect.payload).sort(), conditional ? ['binding', 'contentType', 'ifNoneMatch'] : ['binding', 'contentType']);
+    assert.equal(effect.payload.ifNoneMatch, conditional ? '*' : undefined);
     assert.equal(effect.payload.contentType, suffix.includes('application/json') ? 'application/json' : 'text/plain; charset=utf-8');
     assert.deepEqual(effect.redaction, ['key', 'text', 'sha256', 'etag', 'contentType']);
   }
@@ -20,6 +22,17 @@ async function main() {
     assert.equal(lower(`const r = await s3.putText(ctx, 'objects', key, text${suffix})`).hasErrors, true, suffix);
   }
   for (const call of ["return await s3.putText(ctx, 'objects', key, text)", "const r = await s3.putText(other, 'objects', key, text)", "const r = await s3.putText(ctx, name, key, text)"]) assert.equal(lower(call).hasErrors, true);
+  for (const fields of ["ifNoneMatch: tag", "ifNoneMatch: undefined", "ifNoneMatch: 'etag'", "ifNoneMatch: '*', ifNoneMatch: '*'",
+    "['ifNoneMatch']: '*'", "ifMatch: '*'", "ifNoneMatch: '*', ...more"]) {
+    const plan = lower(`const r = await s3.putText(ctx, 'objects', key, text, { ${fields} })`);
+    assert.equal(plan.diagnostics[0].code, 'PULSEWASM_S3_OPTIONS_UNSUPPORTED', fields);
+    assert.equal(plan.canonicalEffects.length, 0);
+  }
+  assert.equal(lower("const r = await s3.putBody(ctx, 'objects', key, ctx.req.body(), { ifNoneMatch: '*' })").diagnostics[0].code, 'PULSEWASM_S3_OPTIONS_UNSUPPORTED');
+  for (const ifNoneMatch of [undefined, null, false, 1, '', ' *', '"etag"', ['*']]) {
+    assert.throws(() => protocol.normalizePutTextOptions({ ifNoneMatch }), TypeError);
+  }
+  assert.throws(() => protocol.normalizePutOptions({ ifNoneMatch: '*' }), TypeError);
   for (const result of [
     { status: 'stored', byteLength: 2097153, sha256: '0'.repeat(64) },
     { status: 'stored', byteLength: 0, sha256: '0'.repeat(64), text: '' },
@@ -66,6 +79,9 @@ async function main() {
     fetchImplementation() { sends++; throw new Error('Lost after entering send'); } };
   assert.deepEqual(await readS3(effect, options, () => new Promise(() => {})), { status: 'not-stored', reason: 'timeout' });
   assert.equal(sends, 0, 'Credential deadline includes asynchronous lookup before send');
+  const malformed = { ...effect, payload: { ...effect.payload, ifNoneMatch: 'bad' } };
+  assert.deepEqual(await readS3(malformed, options, () => 'credential'), { status: 'not-stored', reason: 'configuration' });
+  assert.equal(sends, 0, 'Invalid conditions cannot degrade to an unconditional write');
   assert.deepEqual(await readS3(effect, { ...options, s3: { objects: { ...binding, maxTextBytes: 3 } } }, () => 'credential'), { status: 'not-stored', reason: 'too-large' });
   assert.equal(sends, 0);
   const cancellation = new AbortController();

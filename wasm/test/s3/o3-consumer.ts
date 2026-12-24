@@ -7,6 +7,11 @@ app.post('/put', async (ctx) => {
   const result = await s3.putText(ctx, 'objects', input.key, input.text)
   return ctx.json(result)
 })
+app.post('/create', async (ctx) => {
+  const input = await ctx.req.json<{ key: string; text: string }>()
+  const result = await s3.putText(ctx, 'objects', input.key, input.text, { contentType: 'application/json', ifNoneMatch: '*' })
+  return ctx.json(result)
+})
 app.post('/flow', async (ctx) => {
   const input = await ctx.req.json<{ key: string; text: string }>()
   const written = await s3.putText(ctx, 'objects', input.key, input.text, { contentType: 'application/json;  charset=utf-8' })

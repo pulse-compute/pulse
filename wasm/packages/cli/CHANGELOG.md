@@ -4,6 +4,10 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Support signed create-only `s3.putText` with literal `ifNoneMatch: '*'` on
+  Node Native, Node JavaScript and Fastly Native. Preserve the existing
+  rejection and uncertain-write outcomes without automatic retries.
+
 - Add request-time `crypto.randomHandle(ctx)` and exact-text
   `crypto.signMacText` with a named secret. An optional absolute deadline
   on `jwt.sign` caps issuance at the earlier of the session deadline and

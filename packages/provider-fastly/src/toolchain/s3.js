@@ -1,5 +1,5 @@
 'use strict';
-const { normalizeBinding, namePattern } = require('@pulse-compute/s3/provider');
+const { normalizeBinding, namePattern, normalizeBodyOptions, normalizePutTextOptions, normalizePutOptions } = require('@pulse-compute/s3/provider');
 // Opt in per logical binding. Keep the existing timeout as the signed GET
 // allocation. No default reserve can stand in for measured application costs.
 function normalizeReadBudget(value, timeoutMs) {
@@ -37,7 +37,12 @@ function resolveFastlyS3(effects, input) {
     if (configured[name].readBudget && effect.kind !== 's3.getText')
       throw new TypeError('Fastly S3 readBudget requires a dedicated getText binding.');
     if (effect.kind === 's3.putBody' && !configured[name].maxUploadBytes) throw new TypeError('S3 putBody requires maxUploadBytes on its binding.');
-    return [Object.freeze({ index, ...configured[name], ...(effect.operation === 'getBody' ? require('@pulse-compute/s3/provider').normalizeBodyOptions(Object.fromEntries(['method', 'range', 'ifNoneMatch'].filter(key => effect.payload?.[key] !== undefined).map(key => [key, effect.payload[key]]))) : {}), contentType: ['putBody', 'putText'].includes(effect.operation) ? require('@pulse-compute/s3/provider').normalizePutOptions({ contentType: effect.payload && effect.payload.contentType }).contentType : '' })];
+    const project = keys => Object.fromEntries(keys.filter(key => effect.payload?.[key] !== undefined).map(key => [key, effect.payload[key]]));
+    let options = {};
+    if (effect.operation === 'getBody') options = normalizeBodyOptions(project(['method', 'range', 'ifNoneMatch']));
+    if (effect.operation === 'putText') options = normalizePutTextOptions(project(['contentType', 'ifNoneMatch']));
+    if (effect.operation === 'putBody') options = normalizePutOptions(project(['contentType', 'ifNoneMatch']), 'application/octet-stream');
+    return [Object.freeze({ index, ...configured[name], contentType: '', ...options })];
   }));
 }
 module.exports = { normalizeFastlyS3, resolveFastlyS3 };

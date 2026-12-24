@@ -3,7 +3,7 @@ const { normalizeDiagnostic, sourceLoc } = require('@pulse-compute/wasm-contract
 const { CANONICAL_PACKAGE_EFFECT_VERSION } = require('@pulse-compute/wasm-contracts/handler/canonical-runtime');
 const { PACKAGE_CRYPTO_REQUIREMENT_VERSION } = require('@pulse-compute/wasm-contracts/package/package-contract');
 const { S3_PACKAGE, S3_CONTRACT_ID, S3_OPERATIONS, S3_LOWERING_PLAN_VERSION, S3_CRYPTO_ALGORITHMS } = require('@pulse-compute/wasm-contracts/s3/contracts');
-const { normalizePutOptions, normalizeBodyOptions } = require('./src/provider.js');
+const { normalizePutOptions, normalizePutTextOptions, normalizeBodyOptions } = require('./src/provider.js');
 
 function buildS3LoweringPlan(input = {}) {
   const ts = input.typescript || require('typescript');
@@ -66,15 +66,18 @@ function buildS3LoweringPlan(input = {}) {
         const nodeOptions = node.arguments[4];
         try {
           if (nodeOptions) {
-            if (!ts.isObjectLiteralExpression(nodeOptions) || nodeOptions.properties.length > 1) throw new TypeError();
+            if (!ts.isObjectLiteralExpression(nodeOptions) || nodeOptions.properties.length > (upload ? 1 : 2)) throw new TypeError();
             for (const property of nodeOptions.properties) {
               if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name) && !ts.isStringLiteralLike(property.name)
-                || property.name.text !== 'contentType' || !ts.isStringLiteralLike(property.initializer)) throw new TypeError();
-              options.contentType = property.initializer.text;
+                || !['contentType', 'ifNoneMatch'].includes(property.name.text) || Object.hasOwn(options, property.name.text)
+                || !ts.isStringLiteralLike(property.initializer)) throw new TypeError();
+              options[property.name.text] = property.initializer.text;
             }
           }
-          options = normalizePutOptions(options, upload ? 'application/octet-stream' : undefined);
-        } catch { error(nodeOptions || node, 'OPTIONS_UNSUPPORTED', 'PUT options must be a literal object containing only a valid literal contentType.'); return; }
+          options = upload ? normalizePutOptions(options, 'application/octet-stream') : normalizePutTextOptions(options);
+        } catch { error(nodeOptions || node, 'OPTIONS_UNSUPPORTED', upload
+          ? 'putBody options allow only a literal contentType.'
+          : "putText options allow literal contentType and/or ifNoneMatch: '*'."); return; }
       }
       if (body) {
         const nodeOptions = node.arguments[3];
