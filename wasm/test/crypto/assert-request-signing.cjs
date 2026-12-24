@@ -24,7 +24,8 @@ app.post('/',async ctx=>{
   const message=await ctx.req.text()
   const proof=await crypto.signMacText(ctx,message,{algorithm:'HS256',key:{type:'secret',binding:'PROOF_KEY'}})
   if(proof.status!=='ok') return ctx.text(proof.status,{status:422})
-  return ctx.json({first:first.value,second:second.value,tag:proof.tag})
+  return ctx.json({first:first.value,second:second.value,tag:proof.tag},
+    {headers:[['set-cookie','__Host-test='+first.value+'; Path=/; Secure; HttpOnly']]})
 })
 export default app`);
     const config = { pulse: { entry: 'index.ts', strict: false, crypto: ['HMAC-SHA256'] } };
@@ -66,6 +67,10 @@ export default app`);
           continue;
         }
         const {first,second,tag} = JSON.parse(response.body);
+        if (mode === 'fastly-native') {
+          assert.ok(response.headers.some(([name,value])=>name==='set-cookie' && value.includes(first)));
+          assert.ok(result.trace.some(e=>e.header?.[0]==='set-cookie' && e.header[1]==='[REDACTED]'));
+        }
         assert.equal(tag, createHmac('sha256',key).update(body).digest('hex'));
         assert.ok(!log.includes(tag));
         for (const value of [first,second]) {

@@ -771,7 +771,7 @@ function executeFastlyNativePlatformCapabilities(input, options = {}) {
         const name = readUtf8(namePointer, nameLength);
         const value = readUtf8(valuePointer, valueLength);
         response.headers.push([name, value]);
-        trace.push({ module: 'fastly_http_resp', name: 'header_append', handle: Number(handle), header: [name, value] });
+        trace.push({ module: 'fastly_http_resp', name: 'header_append', handle: Number(handle), header: redactRuntimeHeaders([[name, value]])[0] });
         return FASTLY_STATUS_OK;
       },
       header_values_get(handle, pointer, length, buffer, size, cursor, end, written) {
