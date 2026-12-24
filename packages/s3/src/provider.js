@@ -171,6 +171,7 @@ function normalizeResult(operation, result) {
   }
   if (operation === 'signUpload' || operation === 'readPrefix') {
     const signing = operation === 'signUpload';
+    record(result, ['status', 'reason', 'httpStatus', ...(signing ? ['authorization', 'amzDate'] : ['byteLength', 'hex'])]);
     if (result.status === 'failed' && result.reason === 'invalid-options') {
       record(result, ['status', 'reason']);
     } else if (signing && result.status === 'signed') {
@@ -201,13 +202,13 @@ function normalizeResult(operation, result) {
   }
   if (!['head', 'getText', 'putText', 'putBody', 'list'].includes(operation)) throw new TypeError('Unknown S3 result operation.');
   const allowed = ['status', 'reason', 'httpStatus', 'byteLength', 'etag', 'contentType', 'text', 'sha256'];
-  if (operation === 'head' && result.metadata !== undefined) {
-    allowed.push('metadata');
+  if (operation === 'head') allowed.push('metadata');
+  record(result, allowed);
+  if (operation === 'head' && Object.hasOwn(result, 'metadata')) {
     record(result.metadata, ['sha256']);
     if (typeof result.metadata.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(result.metadata.sha256)) throw new TypeError('Invalid S3 digest metadata.');
     result = { ...result, metadata: Object.freeze({ ...result.metadata }) };
   }
-  record(result, allowed);
   if (operation === 'putText' || operation === 'putBody') {
     const upload = operation === 'putBody';
     const reasons = result.status === 'not-stored' ? ['invalid-key', upload ? 'invalid-length' : 'invalid-text', 'too-large', 'configuration', 'credentials', 'not-authorized', 'rejected', 'throttled', 'transport', 'timeout'] : result.status === 'unknown' ? ['transport', 'timeout', 'unavailable', 'protocol'] : [];
