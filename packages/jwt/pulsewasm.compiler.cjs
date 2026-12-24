@@ -1090,13 +1090,17 @@ function bearerIntrinsic(sourceFile, call) {
   });
 }
 
-function jsonFetchCall(ts, initializer, contextName) {
+function jsonFetchCall(ts, initializer, contextName, withStatus = false) {
   const init = unwrapExpression(ts, initializer);
   if (!init || !ts.isAwaitExpression(init)) return;
   const json = unwrapExpression(ts, init.expression);
-  if (!ts.isCallExpression(json) || json.arguments.length || json.questionDotToken
-    || !ts.isPropertyAccessExpression(json.expression) || json.expression.questionDotToken
-    || json.expression.name.text !== 'json') return;
+  if (!ts.isCallExpression(json) || json.questionDotToken
+    || !ts.isPropertyAccessExpression(json.expression) || json.expression.questionDotToken) return;
+  if (withStatus) {
+    if (json.expression.name.text !== 'jsonWithStatus' || json.arguments.length !== 1
+      || !literalString(ts, json.arguments[0])) return;
+  } else if (json.expression.name.text !== 'json' || json.arguments.length > 1
+    || (json.arguments.length === 1 && !literalString(ts, json.arguments[0]))) return;
   const fetch = unwrapExpression(ts, json.expression.expression);
   if (ts.isCallExpression(fetch) && !fetch.questionDotToken
     && ts.isPropertyAccessExpression(fetch.expression) && !fetch.expression.questionDotToken
@@ -1108,7 +1112,10 @@ function jsonFetchCall(ts, initializer, contextName) {
 // fetch, JSON decoding, and the value carried across the await boundary.
 function isFetchJsonField(ts, field, contextName) {
   if (!field || !ts.isPropertyAccessExpression(field) || field.questionDotToken) return false;
-  const receiver = unwrapExpression(ts, field.expression);
+  const parent = unwrapExpression(ts, field.expression);
+  // Only the status-bearing projection introduces the additional .value.
+  const withStatus = ts.isPropertyAccessExpression(parent) && !parent.questionDotToken && parent.name.text === 'value';
+  const receiver = withStatus ? unwrapExpression(ts, parent.expression) : parent;
   if (!ts.isIdentifier(receiver)) return false;
   let statement = field;
   while (statement.parent && !ts.isBlock(statement.parent)) {
@@ -1121,7 +1128,7 @@ function isFetchJsonField(ts, field, contextName) {
     if (!ts.isVariableStatement(prior) || !(prior.declarationList.flags & ts.NodeFlags.Const)) continue;
     for (const declaration of prior.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || declaration.name.text !== receiver.text) continue;
-      return Boolean(jsonFetchCall(ts, declaration.initializer, contextName));
+      return Boolean(jsonFetchCall(ts, declaration.initializer, contextName, withStatus));
     }
   }
   return false;
@@ -1137,7 +1144,7 @@ function validateTokenSource(ts, sourceFile, node, contextName, bindings, diagno
       current || node,
       jwtContracts.JWT_DIAGNOSTIC_CODES.TOKEN_SOURCE_UNSUPPORTED,
       'JWT verification requires a request Bearer token or a direct field of a fetched JSON response.',
-      'Pass jwt.bearer(ctx.req) or a field of a preceding const initialized with await ctx.fetch(...).json().'
+      'Use jwt.bearer(ctx.req), a direct field of a .json() result or a field of .jsonWithStatus(schemaId).value.'
     ));
     return {};
   }

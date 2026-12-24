@@ -234,6 +234,7 @@ const SHARD_DEFINITIONS = Object.freeze([
       'crypto-rs256',
       'jwt-rs256',
       'jwt-explicit-token',
+      'jwt-status-token',
       'jwt-fetched-jwks',
       'jwt02-native-composition',
       'jwt02-runtime-boundaries',

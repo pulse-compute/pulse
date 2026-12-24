@@ -8,7 +8,9 @@ const path = require('node:path');
 const { createRequire } = require('node:module');
 const { acceptanceToolchain } = require('../s3/acceptance-toolchain.cjs');
 
-const packed = process.argv[2] && path.resolve(process.argv[2]);
+const withStatus = process.argv[2] === '--status';
+const install = process.argv[withStatus ? 3 : 2];
+const packed = install && path.resolve(install);
 const issuer = 'https://issuer.example';
 const endpoint = issuer + '/token';
 const bindings = { backends: { [issuer]: 'issuer' }, dynamicBackends: false };
@@ -35,6 +37,10 @@ function writeProject(cwd) {
     for (const name of ['pulse', 'jwt']) fs.symlinkSync(path.resolve(__dirname, '../../../packages', name),
       path.join(cwd, 'node_modules/@pulse-compute', name), 'junction');
   }
+  if (withStatus) fs.writeFileSync(path.join(cwd, 'schemas.ts'), `import { defineSchemaRegistry, schema } from '@pulse-compute/pulse/schema'
+export interface Reply { id_token: string, access_token: string }
+export default defineSchemaRegistry({ schemas: { 'app.Reply': schema<Reply>() } })
+`);
   const policy = JSON.stringify({ algorithms: ['RS256'], key: { type: 'jwks', keys: [jwk] },
     issuer, audience: 'client', requiredClaims: ['sub', 'exp', 'iat'] });
   // The application owns the expected nonce. The constant stands in for a
@@ -42,19 +48,25 @@ function writeProject(cwd) {
   fs.writeFileSync(path.join(cwd, 'app.ts'), `import { Pulse } from '@pulse-compute/pulse'
 import { jwt } from '@pulse-compute/jwt'
 const app = new Pulse({auto:true})
-app.get('/callback', async ctx => {
+${withStatus ? `app.get('/exchange', async ctx => {
+  const reply = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).jsonWithStatus<{id_token:string}>('app.Reply')
+  if (reply.status !== 200 || !reply.value) return ctx.text('denied', {status:403})
+  const verified = await jwt.verify(ctx, reply.value.id_token, ${policy})
+  return ctx.text(verified.claims.sub as string)
+})
+` : `app.get('/callback', async ctx => {
   const exchange = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).json<{id_token?: string}>()
   const verified = await jwt.verify(ctx, exchange.id_token, ${policy})
   if (verified.claims.nonce !== '${nonce}') return ctx.text('denied', {status:403})
   return ctx.text(verified.claims.sub as string)
 })
-app.get('/bearer', async ctx => {
+`}app.get('/bearer', async ctx => {
   const identity = await jwt.verify(ctx, jwt.bearer(ctx.req), ${policy})
   return ctx.text(identity.claims.sub as string)
 })
 export default app
 `);
-  const config = { pulse: { entry: 'app.ts', defaultProfile: 'node-native', strict: true, crypto: ['RS256'] } };
+  const config = { pulse: { entry: 'app.ts', ...(withStatus ? { schema: 'schemas.ts' } : {}), defaultProfile: 'node-native', strict: true, crypto: ['RS256'] } };
   for (const host of ['node', 'fastly']) for (const target of ['native', 'javascript']) {
     config[host + '-' + target] = { host, target, ...(host === 'fastly' ? { fastly: { bindings } } : {}) };
   }
@@ -67,6 +79,11 @@ async function exercise(cwd) {
   const resolve = profile => tc.resolveProject({ cwd, profile });
   const node = resolve('node-native');
   const native = tc.compileNativeProjectInMemory(node).native;
+  const codecs = packed
+    ? createRequire(path.join(packed, 'package.json'))('@pulse-compute/wasm-schema-json/compiler/canonical-schema-codecs')
+    : require('../../packages/schema-json/src/compiler/canonical-schema-codecs');
+  const schemaCodecs = withStatus
+    ? codecs.createCanonicalSchemaCodecs(tc.compileProject(node).schema.bundle.registry) : undefined;
   const built = tc.buildProject(resolve('fastly-native'));
   const fastly = { wasm: fs.readFileSync(path.join(built.outDir, 'bin/main.wasm')) };
   const js = tc.prepareJavascriptApplication(resolve('node-javascript')).loaded.application;
@@ -77,7 +94,13 @@ async function exercise(cwd) {
   const valid = token();
   const alternate = token({ sub: 'header' });
   const authorization = 'Bearer ' + alternate;
-  const rows = [
+  const rows = withStatus ? [
+    { name: 'status projection', upstream: 200, value: valid, authorization },
+    { name: 'bad compact', upstream: 200, value: 'invalid-compact-input', authorization, error: 'MALFORMED' },
+    { name: 'unexpected success status', upstream: 201, value: valid, denied: true },
+    { name: 'declined exchange', upstream: 400, value: valid, authorization, denied: true },
+    { name: 'unavailable exchange', upstream: 503, value: valid, denied: true },
+  ] : [
     { name: 'direct', value: valid },
     { name: 'independent', value: valid, authorization },
     { name: 'missing', authorization, error: 'TOKEN_REQUIRED' },
@@ -103,16 +126,16 @@ async function exercise(cwd) {
   const modes = ['fastly-native', 'node-native', 'node-javascript', 'fastly-javascript'];
   for (const mode of modes) for (const row of rows) {
     const label = mode + ' / ' + row.name;
-    const route = row.bearer ? '/bearer' : '/callback';
+    const route = row.bearer ? '/bearer' : row.upstream ? '/exchange' : '/callback';
     const request = { method: 'GET', path: route, url: 'https://app.example' + route,
       headers: row.authorization ? [['authorization', row.authorization]] : [] };
     const body = JSON.stringify({ id_token: row.value, access_token: 'unused-access-value' });
     const observed = [], sent = [];
     const options = {
-      strict: true, bindings, onEffectObservation: event => observed.push(event), log: event => observed.push(event),
+      strict: true, bindings, schemaCodecs, onEffectObservation: event => observed.push(event), log: event => observed.push(event),
       fetchImplementation: async (url, init) => {
         sent.push({ url: String(url), method: init.method, headers: init.headers });
-        return new Response(body, { headers: { 'content-type': 'application/json' } });
+        return new Response(body, { status: row.upstream || 200, headers: { 'content-type': 'application/json' } });
       }
     };
     const clock = () => ({ trusted: true, unixEpochSeconds: now });
@@ -120,7 +143,7 @@ async function exercise(cwd) {
     try {
       if (mode === 'fastly-native') {
         const result = tc.executeFastlyNativePlatformCapabilities(fastly, { request, clockUnixSeconds: now,
-          fixtures: { [endpoint]: { status: 200, headers: [['content-type', 'application/json']], body } },
+          fixtures: { [endpoint]: { status: row.upstream || 200, headers: [['content-type', 'application/json']], body } },
           onOutboundRequest: req => sent.push(req), allowHandledJwtError: true });
         status = result.response.status;
         text = result.response.body;
@@ -171,7 +194,59 @@ async function exercise(cwd) {
       assert.equal(text, row.denied ? 'denied' : row.bearer ? 'header' : 'callback', label);
     }
   }
-  console.log('ok -', rows.length * modes.length, 'explicit JWT and Bearer cases across four targets');
+  console.log('ok -', rows.length * modes.length, withStatus ? 'status-aware JWT cases across four targets' : 'explicit JWT and Bearer cases across four targets');
+}
+
+// Schema projection may drop unrecognized properties. The provider must
+// validate the original document before projecting the application value.
+function strictKeys(cwd) {
+  const tc = acceptanceToolchain(packed);
+  fs.writeFileSync(path.join(cwd, 'schemas.ts'), `import { defineSchemaRegistry, schema } from '@pulse-compute/pulse/schema'
+export interface Reply { id_token: string }
+export interface KeySet { keys: { kty: string, n: string, e: string, kid: string, use: string }[] }
+export default defineSchemaRegistry({ schemas: { 'app.Reply': schema<Reply>(), 'app.Keys': schema<KeySet>() } })
+`);
+  const keys = issuer + '/jwks';
+  fs.writeFileSync(path.join(cwd, 'app.ts'), `import { Pulse } from '@pulse-compute/pulse'
+import { jwt } from '@pulse-compute/jwt'
+const app = new Pulse({auto:true})
+app.get('/direct', async ctx => {
+  const reply = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).jsonWithStatus<{id_token:string}>('app.Reply')
+  if (reply.status !== 200 || !reply.value) return ctx.text('denied', {status:403})
+  const doc = await ctx.fetch('${keys}').json('app.Keys')
+  const result = await jwt.verify(ctx, reply.value.id_token, {
+    issuer:'${issuer}', audience:'client', algorithms:['RS256'], key:{type:'jwks',keys:doc.keys}
+  })
+  return ctx.text(result.claims.sub as string)
+})
+app.get('/grouped', async ctx => {
+  const reply = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).json('app.Reply')
+  const doc = await ctx.fetch('${keys}').json('app.Keys')
+  const result = await jwt.verify(ctx, reply.id_token, {
+    issuer:'${issuer}', audience:'client', algorithms:['RS256'], key:{type:'jwks',keys:doc.keys}
+  })
+  return ctx.text(result.claims.sub as string)
+})
+export default app
+`);
+  const built = tc.buildProject(tc.resolveProject({cwd, profile:'fastly-native'}));
+  const wasm = fs.readFileSync(path.join(built.outDir, 'bin/main.wasm'));
+  const valid = { ...jwk, use:'sig' };
+  for (const route of ['/direct', '/grouped']) {
+    const run = key => tc.executeFastlyNativePlatformCapabilities({wasm}, {
+      clockUnixSeconds: now, allowHandledJwtError: true,
+      request: { method:'GET', path:route, url:'https://app.example' + route },
+      fixtures: {
+        [endpoint]: { status:200, json:{ id_token:token() } },
+        [keys]: { status:200, json:{ keys:[key] } }
+      }
+    });
+    assert.equal(run(valid).response.body, 'callback', route);
+    assert.equal(run({ ...valid, d:'private' }).instance.exports.pulse_fastly_jwt_error(), 6, route);
+    // Missing use is valid for RS256 but rejected by this application's schema.
+    assert.throws(() => run(jwk), e => e.detail?.lastError === 1005, route);
+  }
+  console.log('ok - direct and grouped fetched keys enforce both raw JWKS and registered schemas');
 }
 
 async function main() {
@@ -179,6 +254,7 @@ async function main() {
   try {
     writeProject(cwd);
     await exercise(cwd);
+    if (withStatus) strictKeys(cwd);
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
