@@ -11,7 +11,7 @@ const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const stored = (text) => ({ status: 'stored', byteLength: Buffer.byteLength(text), sha256: hash(Buffer.from(text)), etag: '"opaque"' });
 const failure = (status, reason, httpStatus) => ({ status, reason, ...(httpStatus === undefined ? {} : { httpStatus }) });
 
-function verify(request) {
+function verify(request, conditional) {
   const headers = Object.fromEntries(request.headers instanceof Headers ? request.headers : request.headers);
   const body = request.body || Buffer.alloc(0);
   assert.equal(headers['x-amz-content-sha256'], hash(body));
@@ -20,6 +20,8 @@ function verify(request) {
   assert.ok(match); assert.equal(match[1], secrets.S3_ACCESS_KEY_ID);
   const names = match[3].split(';'); assert.deepEqual(names, [...names].sort());
   assert.equal(names.includes('content-type'), request.method === 'PUT');
+  assert.equal(names.includes('if-none-match'), conditional);
+  assert.equal(headers['if-none-match'], conditional ? '*' : undefined);
   const url = new URL(request.url); assert.equal(url.search, ''); assert.equal(headers.host, url.host);
   const canonical = [request.method, url.pathname, '', names.map((name) => `${name}:${headers[name].replace(/ +/g, ' ')}\n`).join(''), names.join(';'), headers['x-amz-content-sha256']].join('\n');
   const signing = ['AWS4-HMAC-SHA256', headers['x-amz-date'], match[2], hash(canonical)].join('\n');
@@ -33,6 +35,11 @@ function cases() {
   rows.push({ id: 'parallel', route: '/parallel', text: 'first', key: 'parallel-first' });
   for (const [status, result, reason] of [[404, 'not-stored', 'rejected'], [400, 'not-stored', 'rejected'], [401, 'not-stored', 'not-authorized'], [403, 'not-stored', 'not-authorized'], [429, 'not-stored', 'throttled'], [408, 'unknown', 'timeout'], [500, 'unknown', 'unavailable'], [503, 'unknown', 'unavailable'], [302, 'unknown', 'protocol'], [201, 'unknown', 'protocol'], [204, 'unknown', 'protocol']]) rows.push({ id: `http-${status}`, status, expected: failure(result, reason, status) });
   rows.push(
+    { id: 'create', route: '/create', text: '{"value":"é"}' },
+    { id: 'create-collision', route: '/create', status: 412, expected: failure('not-stored', 'rejected', 412) },
+    { id: 'create-conflict', route: '/create', status: 409, expected: failure('not-stored', 'rejected', 409) },
+    { id: 'create-lost-ack', route: '/create', transportStatus: 1, expected: failure('unknown', 'transport') },
+    { id: 'create-truncated-rejection', route: '/create', status: 412, bodyReadStatus: 1, expected: failure('unknown', 'protocol', 412) },
     { id: 'cancel-before', cancel: 'before', dispatch: false },
     { id: 'cancel-after-send', cancel: 'after' },
     { id: 'large-cancel-after-send', text: 'a'.repeat(2097152), cancel: 'after' },
@@ -106,11 +113,11 @@ async function main(options = {}) {
       fixtures[`PUT ${objectUrl(row.key)}`] = initial;
       fixtures[`PUT ${objectUrl('parallel-other')}`] = initial;
       const accept = (request) => {
-        verify(request); attempts.push(request);
+        verify(request, row.route === '/create'); attempts.push(request);
         if (request.method === 'PUT') {
           assert.deepEqual(Buffer.from(request.body), Buffer.from(request.url === objectUrl('parallel-other') ? 'second' : row.text), `${row.id}/${mode}: exact encoded body`);
           const headers = Object.fromEntries(request.headers);
-          assert.equal(headers['content-type'], row.route === '/flow' ? 'application/json;  charset=utf-8' : 'text/plain; charset=utf-8');
+          assert.equal(headers['content-type'], row.route === '/create' ? 'application/json' : row.route === '/flow' ? 'application/json;  charset=utf-8' : 'text/plain; charset=utf-8');
           if (row.status >= 400 && row.status <= 499 && row.status !== 408) return;
           // The origin accepts before a deliberately lost acknowledgement.
           origin.set(request.url, Buffer.from(request.body));

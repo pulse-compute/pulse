@@ -50,6 +50,13 @@ function normalizePutOptions(options = {}, defaultType = 'text/plain; charset=ut
   if (typeof contentType !== 'string' || !/^[\x20-\x7e]{1,128}$/.test(contentType) || contentType.trim() !== contentType) throw new TypeError('S3 content type is outside the bounded literal subset.');
   return Object.freeze({ contentType });
 }
+function normalizePutTextOptions(options = {}) {
+  record(options, ['contentType', 'ifNoneMatch']);
+  const type = normalizePutOptions({ contentType: options.contentType });
+  if (!Object.hasOwn(options, 'ifNoneMatch')) return type;
+  if (options.ifNoneMatch !== '*') throw new TypeError('S3 putText only supports If-None-Match: *.');
+  return Object.freeze({ ...type, ifNoneMatch: '*' });
+}
 async function signRequest(input, crypto) {
   const { binding, method, encodedKey, accessId, secret, token, now } = input;
   const upload = input.uploadLength !== undefined;
@@ -63,6 +70,10 @@ async function signRequest(input, crypto) {
   const host = new URL(binding.endpoint).host;
   const headers = { ...(contentType === undefined ? {} : { 'content-type': contentType }), host, 'x-amz-content-sha256': digest, 'x-amz-date': date, ...(token === undefined ? {} : { 'x-amz-security-token': token }) };
   if (upload) headers['content-length'] = String(input.uploadLength);
+  if (Object.hasOwn(input, 'ifNoneMatch')) {
+    if (method !== 'PUT' || upload || input.ifNoneMatch !== '*' || input.readOptions) throw new TypeError('Invalid S3 create condition.');
+    headers['if-none-match'] = '*';
+  }
   if (input.readOptions) Object.assign(headers, require('./body.js').bodyRequestHeaders(input.readOptions));
   const uri = `/${binding.bucket}/${encodedKey}`;
   const query = input.listOptions ? require('./list.js').listQuery(input.listOptions) : '';
@@ -150,4 +161,4 @@ function normalizeResult(operation, result) {
   if (bytes(JSON.stringify(result)).length > S3_LIMITS.envelopeBytes) throw new TypeError('S3 result envelope exceeds its bound.');
   return Object.freeze({ ...result });
 }
-module.exports = Object.freeze({ ...require('./body.js'), ...require('./list.js'), deleteFailure, deleteStatusResult, normalizeBinding, namePattern, encodeKey, credentialsValid, normalizePutOptions, signRequest, signRead: signRequest, failure, putFailure, putStatusResult, statusResult, metadataFromHeaders, normalizeResult, hex, bytes });
+module.exports = Object.freeze({ ...require('./body.js'), ...require('./list.js'), deleteFailure, deleteStatusResult, normalizeBinding, namePattern, encodeKey, credentialsValid, normalizePutOptions, normalizePutTextOptions, signRequest, signRead: signRequest, failure, putFailure, putStatusResult, statusResult, metadataFromHeaders, normalizeResult, hex, bytes });

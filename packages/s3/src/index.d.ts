@@ -48,6 +48,8 @@ export type S3PutBodyResult =
 
 export interface S3PutTextOptions {
   readonly contentType?: string;
+  /** Ask the origin to create only if the key is absent. */
+  readonly ifNoneMatch?: '*';
 }
 
 export interface S3ListOptions {
@@ -86,7 +88,7 @@ export declare const s3: {
   head(ctx: PulseContext, binding: string, key: string): PulseParallelEffect<S3HeadResult>;
   getText(ctx: PulseContext, binding: string, key: string): PulseParallelEffect<S3GetTextResult>;
   putBody(ctx: PulseContext, binding: string, key: string, body: PulseIncomingBody,
-    options?: S3PutTextOptions): PulseEffect<S3PutBodyResult>;
+    options?: { readonly contentType?: string; readonly ifNoneMatch?: never }): PulseEffect<S3PutBodyResult>;
   putText(ctx: PulseContext, binding: string, key: string, text: string,
     options?: S3PutTextOptions): PulseParallelEffect<S3PutTextResult>;
 };

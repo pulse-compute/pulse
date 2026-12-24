@@ -90,15 +90,15 @@ async function readS3(effect, options, lookup) {
       try { readOptions = protocol.normalizeBodyOptions({ method: payload.method, ...(payload.range === undefined ? {} : { range: payload.range }), ...(payload.ifNoneMatch === undefined ? {} : { ifNoneMatch: payload.ifNoneMatch }) }); }
       catch { return failure('configuration'); }
     }
-    let body, contentType;
+    let body, putOptions;
     let input, uploadLength;
     if (upload) {
-      if (!binding.maxUploadBytes || !options.incomingBody) return failure('configuration');
+      if (Object.hasOwn(payload, 'ifNoneMatch') || !binding.maxUploadBytes || !options.incomingBody) return failure('configuration');
       input = options.incomingBody.takeUpload();
       const declared = require('./s3-upload.js').lengthFromHeaders(input.headers, binding.maxUploadBytes);
       if (declared.reason) return failure(declared.reason);
       uploadLength = declared.length;
-      contentType = protocol.normalizePutOptions({contentType: payload.contentType}, 'application/octet-stream').contentType;
+      putOptions = protocol.normalizePutOptions({ contentType: payload.contentType }, 'application/octet-stream');
       if (options.liveFetch === false || (options.fetchImplementation && options.liveFetch !== true)) return failure('configuration');
     } else if (put) {
       if (typeof payload.text !== 'string') return failure('invalid-text');
@@ -106,7 +106,10 @@ async function readS3(effect, options, lookup) {
       if (!payload.text.isWellFormed()) return failure('invalid-text');
       body = protocol.bytes(payload.text);
       if (body.length > binding.maxTextBytes) return failure('too-large');
-      try { contentType = protocol.normalizePutOptions({ contentType: payload.contentType }).contentType; }
+      try {
+        putOptions = protocol.normalizePutTextOptions({ contentType: payload.contentType,
+          ...(Object.hasOwn(payload, 'ifNoneMatch') ? { ifNoneMatch: payload.ifNoneMatch } : {}) });
+      }
       catch { return failure('configuration'); }
     }
     let accessId, secret, token;
@@ -123,7 +126,7 @@ async function readS3(effect, options, lookup) {
     if (!crypto || !Array.isArray(algorithms) || ['SHA-256', 'HMAC-SHA256'].some((algorithm) => !algorithms.some((entry) => entry.algorithm === algorithm && entry.available && entry.realization === realization))) return failure('configuration');
     let request;
     try {
-      request = await wait(protocol.signRequest({ binding, method: bodyRead ? readOptions.method : del ? 'DELETE' : put ? 'PUT' : operation === 'head' ? 'HEAD' : 'GET', encodedKey: key, accessId, secret, token, now: Date.now(), body, uploadLength, contentType, readOptions, listOptions }, crypto));
+      request = await wait(protocol.signRequest({ binding, method: bodyRead ? readOptions.method : del ? 'DELETE' : put ? 'PUT' : operation === 'head' ? 'HEAD' : 'GET', encodedKey: key, accessId, secret, token, now: Date.now(), body, uploadLength, ...putOptions, readOptions, listOptions }, crypto));
     } catch (error) { check(); return failure('configuration'); }
     check();
     // The send primitive may have side effects even if it throws synchronously.

@@ -2734,7 +2734,10 @@ Reads and writes bypass cache, disable decompression and redirects, preserve
 exact bytes and do not retry. PUT distinguishes pre-dispatch failure and
 complete rejection (`not-stored`) from unconfirmed dispatched writes (`unknown`).
 Only a complete 200 acknowledgement with a bounded empty body yields `stored`;
-`putText` includes the sent-byte digest. Current-source `putBody` exclusively
+`putText` includes the sent-byte digest. Its literal `ifNoneMatch: '*'` signs
+and sends the create condition on the single PUT. The origin owns atomic
+enforcement. A complete 412 is a rejection, and a lost acknowledgement
+requires application reconciliation. Current-source `putBody` exclusively
 claims the inline incoming body, requires binding opt-in via `maxUploadBytes`,
 and signs one length-framed PUT with `UNSIGNED-PAYLOAD`. Success carries the
 measured length and optional opaque ETag. Installed and hosted upload
