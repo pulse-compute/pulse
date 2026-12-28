@@ -9,10 +9,12 @@ function hasScalarRecords(plan) {
 // Both Fastly Native realizations validate handles before json-as sees them.
 function scalarRecordProjectionLines(node) {
   const limits = node.limits;
+  const { scalarRecordKeyOrderLines } = require('@pulse-compute/wasm-runtime-core-as/compiler/canonical-native');
   return [
     '  if (input.kind != PULSE_VALUE_OBJECT || (checkDuplicates && input.duplicateJsonKeys)) { __pulse_fastly_fail(PULSE_ERROR_SCHEMA, 56, -1); return 0 }',
     `  if (input.keys.length > ${limits.maxKeys}) { __pulse_fastly_fail(PULSE_ERROR_SCHEMA, 56, -1); return 0 }`,
-    '  const keys = input.keys.slice().sort()',
+    '  const keys = input.keys.slice()',
+    ...scalarRecordKeyOrderLines(),
     '  const output = host_value_object()',
     '  let bytes = 2',
     '  for (let i = 0; i < keys.length; i++) {',

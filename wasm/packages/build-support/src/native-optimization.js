@@ -81,8 +81,14 @@ function appendJsonCacheArenaArgs(args, value, schemaCodecsActive) {
   if (value === true && schemaCodecsActive) args.push('--transform', path.join(__dirname, 'schema-cache-arena-transform.cjs'));
 }
 
+// Required, not optional: the final audit rejects indirect calls in a linked primary.
+function appendLinkedSchemaArgs(args, guestLinked, schemaCodecsActive) {
+  if (guestLinked && schemaCodecsActive) args.push('--transform', path.join(__dirname, 'linked-schema-calls-transform.cjs'));
+}
+
 module.exports = Object.freeze({
   appendJsonCacheArenaArgs,
+  appendLinkedSchemaArgs,
   NATIVE_BOUNDED_SIZE_MODE,
   NATIVE_SHRINK0_MODE,
   selectNativeOptimizationMode,

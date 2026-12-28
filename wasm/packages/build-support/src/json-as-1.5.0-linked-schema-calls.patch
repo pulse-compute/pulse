@@ -1,0 +1,22 @@
+--- a/assembly/index.ts
++++ b/assembly/index.ts
+@@ -1198,7 +1198,7 @@
+         default: {
+           const fn = JSON.Value.METHODS.get(this.type - JSON.Types.Struct);
+           const value = this.get<usize>();
+-          call_indirect<void>(fn, 0, value);
++          unreachable();
+           return bs.out<string>();
+         }
+       }
+--- a/assembly/serialize/index/arbitrary.ts
++++ b/assembly/serialize/index/arbitrary.ts
+@@ -134,7 +134,7 @@
+     default: {
+       const fn = JSON.Value.METHODS.get(src.type - JSON.Types.Struct);
+       const ptr = src.get<usize>();
+-      call_indirect<void>(fn, 0, ptr);
++      unreachable();
+       break;
+     }
+   }

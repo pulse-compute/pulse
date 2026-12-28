@@ -304,6 +304,10 @@ const tasks = Object.freeze({
     timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
     description: 'Fetched compact JWT and request Bearer separation on Node and Fastly'
   }),
+  'jwt-linked-schemas': nodeTask('test/jwt/assert-jwt-linked-schemas.cjs', {
+    timeoutMs: 180000, evidence: 'conformance', scheduling: { compiler: true },
+    description: 'Optional, ScalarRecord and JsonValue schemas beside a linked ES256 verifier on both Native hosts'
+  }),
   'jwt-rs256': nodeTask('test/jwt/assert-jwt-rs256.cjs', {
     timeoutMs: 600000, evidence: 'conformance',
     description: 'RS256 issuance and verification through all four targets and normal CLI builds'
@@ -1744,6 +1748,7 @@ const profiles = Object.freeze({
     'jwt-explicit-token',
     'jwt-status-token',
     'jwt-fetched-jwks',
+    'jwt-linked-schemas',
     'jwt02-native-composition',
     'jwt02-runtime-boundaries',
     's3-write-conformance',
