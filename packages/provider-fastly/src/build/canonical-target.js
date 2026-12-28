@@ -90,7 +90,6 @@ function assertExactProviderNative(native, bindings, plan = native?.plan) {
       }
     );
   }
-  if (plan) assertExecutionImports(plan, WebAssembly.Module.imports(new WebAssembly.Module(native.wasm)));
   if (native.manifest.effectKinds?.['host.extension'] && !native.manifest.hostExtensions)
     throw providerBuildError('PULSE_HOST_EXTENSION_IMPORT', 'Missing host extension evidence.', { automaticFallback: false });
   if (native.manifest.hostExtensions) {
@@ -127,6 +126,8 @@ function assertExactProviderNative(native, bindings, plan = native?.plan) {
       );
     }
   }
+  // Parse only bytes the checks above authorized, so tampering keeps its diagnostic.
+  if (plan) assertExecutionImports(plan, WebAssembly.Module.imports(new WebAssembly.Module(native.wasm)));
   return native;
 }
 

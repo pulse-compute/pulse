@@ -228,6 +228,7 @@ function main() {
         optimization: Object.freeze({ posture: 'native-size' }),
         wasm: first.finalArtifact,
         wat: Object.freeze({ bytes: Buffer.byteLength(first.wat), sha256: sha256(first.wat) }),
+        bindings: Object.freeze({ timeoutDiagnostics: false }),
         importModules: Object.freeze([]),
         imports: Object.freeze(WebAssembly.Module.imports(finalModule)),
         exports: Object.freeze(WebAssembly.Module.exports(finalModule)),
