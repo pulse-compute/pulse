@@ -1,0 +1,547 @@
+{
+  "status": "complete",
+  "packSha256": "47219a96b62de67e02befccf54cd8e0526d1e1b813d8f84faf9a10cb6cc6d92d",
+  "node": "v24.24.0",
+  "platform": "linux-x64",
+  "sources": {
+    "app.ts": "71a5c7f413f965649e7391659d0e4d1ec17e4bd759d4bb919eb5f6c9d8f40806",
+    "schemas.ts": "27163561861f25a20703dd0bdd3f21a67089f20fcdf5eea30acfae0ad972a379",
+    "profiles.mjs": "ba7b3dae4dbc4d4980849efc8259cffd651ad4d4d03d9476ea779cd2a349d013",
+    "hosts.mjs": "c75b063db4551de2601e905a01b55f09fe5e3405b4e7e02c0ea528e5e59461f2",
+    "exercise.mjs": "c142031f7c8cb2e7441b25c84fa43b2ce78726ab8a7055b3888542844fb7f454",
+    "run.mjs": "9697f22efda038ffd75a3cdd0f4b365bccd949f04605546608f0251219765e3c"
+  },
+  "artifacts": {
+    "js/application/app.js": "687d7109a5aa953ca5485b7ffe33b24551e724306287318b7b7315f110552625",
+    "js/schema-json-codecs.cjs": "2ad89b227ab04c10f8220a0464738487c0ecb6f06b17afe92341f7c57d4d3841",
+    "native/canonical-native.wasm": "01aca58b4ed5ad069cfff77f589118102f66f2ff30bee5facb14eb7ee97e9f5f",
+    "edge/bin/main.wasm": "456c301fb636a865238177ffb13960d48177884b245b7bbc2f00bded74b09ad2"
+  },
+  "excluded": [
+    "fastly-conditional-kv-incomplete",
+    "fastly-javascript-s3-raw-headers-unavailable"
+  ],
+  "results": [
+    {
+      "target": "js",
+      "editions": [
+        {
+          "id": "compact",
+          "rows": 5000,
+          "width": 300,
+          "bytes": 1505232,
+          "manifestSha256": "b41106f31f920211a0a10ae7eac6a554a3085861279e1d690e7ab33af6750309",
+          "puts": 1,
+          "gets": 3
+        },
+        {
+          "id": "limit",
+          "rows": 5000,
+          "width": 418,
+          "bytes": 2097152,
+          "manifestSha256": "d26d292cb01d5067f599e39eee83b874d9341a4d77dffefabfba3cc516bc8347",
+          "puts": 1,
+          "gets": 3
+        },
+        {
+          "id": "dense",
+          "rows": 5000,
+          "width": 2000,
+          "bytes": 10006392,
+          "manifestSha256": "ae247bd6c5d6eb5ac89c48f3e45a34f5e197f2cc61eda03df835be624b16f29f",
+          "puts": 6,
+          "gets": 18
+        }
+      ],
+      "replay": {
+        "writes": [
+          "insert",
+          "insert",
+          "cas",
+          "cas",
+          "cas",
+          "cas",
+          "cas"
+        ],
+        "lostPut": [
+          "absent",
+          "exact"
+        ],
+        "lostCas": [
+          "unchanged",
+          "committed"
+        ]
+      },
+      "capacity": {
+        "overflowPut": "too-large",
+        "stops": [
+          {
+            "path": "/text",
+            "bytes": 2097153,
+            "outcome": 500,
+            "coldRead": 503,
+            "cause": "request.body.text/PULSE_BODY_TOO_LARGE"
+          },
+          {
+            "path": "/stage",
+            "bytes": 2100232,
+            "outcome": 500,
+            "coldRead": 503,
+            "cause": "request.body.text/PULSE_BODY_TOO_LARGE"
+          },
+          {
+            "path": "/stage",
+            "bytes": 10005232,
+            "outcome": 500,
+            "coldRead": 503,
+            "cause": "request.body.text/PULSE_BODY_TOO_LARGE"
+          }
+        ]
+      },
+      "bytes": [
+        {
+          "count": 15,
+          "status": 200
+        },
+        {
+          "count": 16,
+          "status": 200
+        }
+      ],
+      "values": [
+        {
+          "count": 34,
+          "status": 200
+        },
+        {
+          "count": 35,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "target": "native",
+      "editions": [
+        {
+          "id": "compact",
+          "rows": 5000,
+          "width": 300,
+          "bytes": 1505232,
+          "manifestSha256": "b41106f31f920211a0a10ae7eac6a554a3085861279e1d690e7ab33af6750309",
+          "puts": 1,
+          "gets": 3,
+          "stages": [
+            {
+              "bytes": 12733550,
+              "values": 45377,
+              "linear": 35127296
+            }
+          ],
+          "publish": {
+            "bytes": 3025934,
+            "values": 405,
+            "linear": 1245184
+          },
+          "reads": [
+            {
+              "bytes": 12732028,
+              "values": 45333,
+              "linear": 35127296
+            }
+          ]
+        },
+        {
+          "id": "limit",
+          "rows": 5000,
+          "width": 418,
+          "bytes": 2097152,
+          "manifestSha256": "d26d292cb01d5067f599e39eee83b874d9341a4d77dffefabfba3cc516bc8347",
+          "puts": 1,
+          "gets": 3,
+          "stages": [
+            {
+              "bytes": 17468898,
+              "values": 45377,
+              "linear": 46137344
+            }
+          ],
+          "publish": {
+            "bytes": 4209734,
+            "values": 405,
+            "linear": 1245184
+          },
+          "reads": [
+            {
+              "bytes": 17467372,
+              "values": 45333,
+              "linear": 46137344
+            }
+          ]
+        },
+        {
+          "id": "dense",
+          "rows": 5000,
+          "width": 2000,
+          "bytes": 10006392,
+          "manifestSha256": "ae247bd6c5d6eb5ac89c48f3e45a34f5e197f2cc61eda03df835be624b16f29f",
+          "puts": 6,
+          "gets": 18,
+          "stages": [
+            {
+              "bytes": 14543338,
+              "values": 8477,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14543384,
+              "values": 8477,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14543390,
+              "values": 8477,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14543390,
+              "values": 8477,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14543390,
+              "values": 8477,
+              "linear": 39845888
+            },
+            {
+              "bytes": 8086590,
+              "values": 4877,
+              "linear": 26738688
+            }
+          ],
+          "publish": {
+            "bytes": 20050808,
+            "values": 913,
+            "linear": 2490368
+          },
+          "reads": [
+            {
+              "bytes": 14541830,
+              "values": 8433,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14541846,
+              "values": 8433,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14541854,
+              "values": 8433,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14541854,
+              "values": 8433,
+              "linear": 39845888
+            },
+            {
+              "bytes": 14541854,
+              "values": 8433,
+              "linear": 39845888
+            },
+            {
+              "bytes": 8085054,
+              "values": 4833,
+              "linear": 26738688
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "writes": [
+          "insert",
+          "insert",
+          "cas",
+          "cas",
+          "cas",
+          "cas",
+          "cas"
+        ],
+        "lostPut": [
+          "absent",
+          "exact"
+        ],
+        "lostCas": [
+          "unchanged",
+          "committed"
+        ]
+      },
+      "capacity": {
+        "overflowPut": "too-large",
+        "stops": [
+          {
+            "path": "/text",
+            "bytes": 2097153,
+            "outcome": "PULSE_BODY_TOO_LARGE",
+            "coldRead": 503
+          },
+          {
+            "path": "/stage",
+            "bytes": 2100232,
+            "outcome": "PULSE_BODY_TOO_LARGE",
+            "coldRead": 503
+          },
+          {
+            "path": "/stage",
+            "bytes": 10005232,
+            "outcome": "PULSE_BODY_TOO_LARGE",
+            "coldRead": 503
+          }
+        ]
+      },
+      "bytes": [
+        {
+          "count": 15,
+          "status": 200,
+          "bytes": 62970650,
+          "values": 1515,
+          "linear": 2490368
+        },
+        {
+          "count": 16,
+          "code": "PULSE_RUNTIME_MEMORY_LIMIT_EXCEEDED",
+          "bytes": 62972078,
+          "values": 1551
+        }
+      ],
+      "values": [
+        {
+          "count": 34,
+          "status": 200,
+          "bytes": 20548938,
+          "values": 1024852,
+          "linear": 4980736
+        },
+        {
+          "count": 35,
+          "code": "PULSE_RUNTIME_MEMORY_LIMIT_EXCEEDED",
+          "bytes": 20997522,
+          "values": 1048576
+        }
+      ]
+    },
+    {
+      "target": "edge",
+      "editions": [
+        {
+          "id": "compact",
+          "rows": 5000,
+          "width": 300,
+          "bytes": 1505232,
+          "manifestSha256": "b41106f31f920211a0a10ae7eac6a554a3085861279e1d690e7ab33af6750309",
+          "puts": 1,
+          "gets": 3,
+          "stages": [
+            {
+              "bytes": 24487424,
+              "values": 320160,
+              "linear": 83886080
+            }
+          ],
+          "publish": {
+            "bytes": 3017070,
+            "values": 197,
+            "linear": 10485760
+          },
+          "reads": [
+            {
+              "bytes": 24487640,
+              "values": 320156,
+              "linear": 83886080
+            }
+          ]
+        },
+        {
+          "id": "limit",
+          "rows": 5000,
+          "width": 418,
+          "bytes": 2097152,
+          "manifestSha256": "d26d292cb01d5067f599e39eee83b874d9341a4d77dffefabfba3cc516bc8347",
+          "puts": 1,
+          "gets": 3,
+          "stages": [
+            {
+              "bytes": 31590464,
+              "values": 320160,
+              "linear": 167772160
+            }
+          ],
+          "publish": {
+            "bytes": 4200870,
+            "values": 197,
+            "linear": 10485760
+          },
+          "reads": [
+            {
+              "bytes": 31590668,
+              "values": 320156,
+              "linear": 83886080
+            }
+          ]
+        },
+        {
+          "id": "dense",
+          "rows": 5000,
+          "width": 2000,
+          "bytes": 10006392,
+          "manifestSha256": "ae247bd6c5d6eb5ac89c48f3e45a34f5e197f2cc61eda03df835be624b16f29f",
+          "puts": 6,
+          "gets": 18,
+          "stages": [
+            {
+              "bytes": 22773824,
+              "values": 57760,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22773824,
+              "values": 57760,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22773824,
+              "values": 57760,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22773824,
+              "values": 57760,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22773824,
+              "values": 57760,
+              "linear": 83886080
+            },
+            {
+              "bytes": 12655424,
+              "values": 32160,
+              "linear": 41943040
+            }
+          ],
+          "publish": {
+            "bytes": 20033398,
+            "values": 596,
+            "linear": 41943040
+          },
+          "reads": [
+            {
+              "bytes": 22774028,
+              "values": 57756,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22774040,
+              "values": 57756,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22774046,
+              "values": 57756,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22774046,
+              "values": 57756,
+              "linear": 83886080
+            },
+            {
+              "bytes": 22774046,
+              "values": 57756,
+              "linear": 83886080
+            },
+            {
+              "bytes": 12655646,
+              "values": 32156,
+              "linear": 41943040
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "writes": [
+          "insert",
+          "insert",
+          "cas",
+          "cas",
+          "cas",
+          "cas",
+          "cas"
+        ],
+        "lostPut": [
+          "absent",
+          "exact"
+        ],
+        "lostCas": [
+          "unchanged",
+          "committed"
+        ]
+      },
+      "capacity": {
+        "overflowPut": "too-large",
+        "stops": [
+          {
+            "path": "/text",
+            "bytes": 2097153,
+            "outcome": 413,
+            "coldRead": 503
+          },
+          {
+            "path": "/stage",
+            "bytes": 2100232,
+            "outcome": 413,
+            "coldRead": 503
+          },
+          {
+            "path": "/stage",
+            "bytes": 10005232,
+            "outcome": 413,
+            "coldRead": 503
+          }
+        ]
+      },
+      "bytes": [
+        {
+          "count": 15,
+          "status": 200,
+          "bytes": 62931210,
+          "values": 578,
+          "linear": 167772160
+        },
+        {
+          "count": 16,
+          "code": "PULSE_RUNTIME_MEMORY_LIMIT_EXCEEDED",
+          "bytes": 62931462,
+          "values": 596,
+          "errorStage": 172
+        }
+      ],
+      "values": [
+        {
+          "count": 34,
+          "status": 200,
+          "bytes": 9569442,
+          "values": 1021759,
+          "linear": 41943040
+        },
+        {
+          "count": 35,
+          "code": "PULSE_RUNTIME_MEMORY_LIMIT_EXCEEDED",
+          "bytes": 9824734,
+          "values": 1048576,
+          "errorStage": 173
+        }
+      ]
+    }
+  ]
+}
