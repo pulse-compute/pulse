@@ -25,23 +25,27 @@ function listQuery(options) {
 }
 // Restricted, bounded S3 XML parser: no DTD, external entities, CDATA or processing
 // instructions. Parse the entire document before accepting any page contents.
+const xmlEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 function decodeXml(value) {
+  let i = value.indexOf('&');
+  if (i < 0) return value;
   let output = '';
-  for (let i = 0; i < value.length; i++) {
-    const c = value[i];
-    if (c !== '&') { output += c; continue; }
+  let start = 0;
+  while (i >= 0) {
+    output += value.slice(start, i);
     const end = value.indexOf(';', i + 1); if (end < 0 || end - i > 12) throw Error('protocol');
-    const name = value.slice(i + 1, end), known = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-    if (Object.hasOwn(known, name)) output += known[name];
+    const name = value.slice(i + 1, end);
+    if (Object.hasOwn(xmlEntities, name)) output += xmlEntities[name];
     else {
       if (!/^#(?:[0-9]+|x[0-9a-fA-F]+)$/.test(name)) throw Error('protocol');
       const code = name[1] === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
       if (!(code === 9 || code === 10 || code === 13 || code >= 32 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) && code !== 0xfffe && code !== 0xffff)) throw Error('protocol');
       output += String.fromCodePoint(code);
     }
-    i = end;
+    start = end + 1;
+    i = value.indexOf('&', start);
   }
-  return output;
+  return output + value.slice(start);
 }
 // XML S excludes other Unicode whitespace. Outside the root the raw bytes
 // must already be whitespace, even if a reference would decode to a space.
@@ -87,15 +91,21 @@ function field(node, name, required = true) {
   return found.length ? found[0].text : undefined;
 }
 function decimal(text) { if (typeof text !== 'string' || !/^(0|[1-9][0-9]*)$/.test(text) || !Number.isSafeInteger(Number(text))) throw Error('protocol'); return Number(text); }
+function errorField(child) { return child.name === 'Error' || child.name === 'Code'; }
 function parseList(text, options, bucket) {
   try {
     const root = xmlTree(text);
     if (field(root, 'Name') !== bucket || field(root, 'EncodingType') !== 'url' || decodeURIComponent(field(root, 'Prefix')) !== options.prefix
-      || decimal(field(root, 'MaxKeys')) !== options.maxKeys || root.children.some(c => c.name === 'CommonPrefixes')) return null;
+      || decimal(field(root, 'MaxKeys')) !== options.maxKeys
+      || root.children.some(c => c.name === 'CommonPrefixes' || c.name === 'Delimiter' || errorField(c))) return null;
+    // An echoed cursor is opaque. Compare after XML decoding only, even
+    // when the requested token itself contains a percent escape.
+    const echo = field(root, 'ContinuationToken', false);
+    if (echo !== undefined && (!echo || echo !== options.continuationToken)) return null;
     const truncated = field(root, 'IsTruncated'), token = field(root, 'NextContinuationToken', false);
     if (!['true', 'false'].includes(truncated) || (truncated === 'true' ? !scalar(token, S3_LIMITS.tokenBytes) || !token.length || token === options.continuationToken : token !== undefined)) return null;
     const entries = root.children.filter(c => c.name === 'Contents').map(node => {
-      if (!xmlWhitespace.test(node.text)) throw Error('protocol');
+      if (!xmlWhitespace.test(node.text) || node.children.some(errorField)) throw Error('protocol');
       const key = decodeURIComponent(field(node, 'Key')), byteLength = decimal(field(node, 'Size')), etag = field(node, 'ETag', false);
       if (!scalar(key, S3_LIMITS.keyBytes) || !key.length || !key.startsWith(options.prefix) || etag !== undefined && (!scalar(etag, S3_LIMITS.metadataBytes) || !etag.length)) throw Error('protocol');
       return Object.freeze({ key, byteLength, ...(etag === undefined ? {} : { etag }) });
@@ -120,7 +130,7 @@ function normalizeListResult(value) {
 function copyAcknowledged(text) {
   try {
     const root = xmlTree(text, 'CopyObjectResult');
-    return root.children.every(child => !child.children.length && child.name !== 'Error' && child.name !== 'Code')
+    return root.children.every(child => !child.children.length && !errorField(child))
       && !!field(root, 'ETag')?.trim();
   } catch { return false; }
 }

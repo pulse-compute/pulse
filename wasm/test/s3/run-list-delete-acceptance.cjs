@@ -13,18 +13,73 @@ function page({ entries = [], prefix = '', maxKeys = 100, token, bucket = 'o1-fi
  return `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>${bucket}</Name><Prefix>${enc(prefix)}</Prefix><EncodingType>url</EncodingType><MaxKeys>${maxKeys}</MaxKeys><KeyCount>${entries.length}</KeyCount><IsTruncated>${token === undefined ? 'false' : 'true'}</IsTruncated>${token === undefined ? '' : '<NextContinuationToken>'+xml(token)+'</NextContinuationToken>'}${entries.map(e=>`<Contents><Key>${enc(e.key)}</Key><Size>${e.byteLength}</Size>${e.etag===undefined?'':'<ETag>'+xml(e.etag)+'</ETag>'}<LastModified>2026-11-05T00:00:00Z</LastModified><StorageClass>STANDARD</StorageClass></Contents>`).join('')}</ListBucketResult>`;
 }
 const fail = (status, reason, httpStatus) => ({status,reason,...(httpStatus===undefined?{}:{httpStatus})});
+function xmlPageCases() {
+ const entries = [{key:'x',byteLength:1}];
+ const listed = {status:'listed', entries, isTruncated:false};
+ const invalid = fail('failed','protocol',200);
+ const input = {continuationToken:'sent'};
+ const body = page({entries});
+ const append = child => body.replace('</ListBucketResult>', child + '</ListBucketResult>');
+ const echo = value => '<ContinuationToken>' + value + '</ContinuationToken>';
+ // Every malformed page already contains a valid entry. Never return a partial inventory.
+ const rows = [
+  {id:'single-bom', body:Buffer.from('\ufeff'+body), expected:listed},
+  {id:'double-bom', body:Buffer.from('\ufeff\ufeff'+body), expected:invalid},
+  {id:'echo-omitted', input, body, expected:listed},
+  {id:'echo-match', input, body:append(echo('sent')), expected:listed},
+  {id:'echo-opaque', input:{continuationToken:'%2F&雪😀'}, body:append(echo('%2F<!--split-->&#38;雪&#x1f600;')), expected:listed},
+  {id:'echo-not-url-decoded', input:{continuationToken:'/'}, body:append(echo('%2F')), expected:invalid},
+  {id:'echo-unrequested', body:append(echo('sent')), expected:invalid},
+  {id:'echo-unrequested-empty', body:append(echo('')), expected:invalid},
+  {id:'echo-wrong', input, body:append(echo('other')), expected:invalid},
+  {id:'echo-duplicate', input, body:append(echo('sent').repeat(2)), expected:invalid},
+  {id:'echo-nested', input, body:append(echo('se<Extra/>nt')), expected:invalid},
+  {id:'extra-metadata', body:append('<RequestCharged>requester</RequestCharged>'), expected:listed},
+  {id:'delimiter', body:append('<Delimiter>/</Delimiter>'), expected:invalid},
+  {id:'page-error', body:append('<Error><Code>SlowDown</Code></Error>'), expected:invalid},
+  {id:'page-code', body:append('<Code>SlowDown</Code>'), expected:invalid},
+  {id:'item-error', body:body.replace('</Contents>', '<Error/></Contents>'), expected:invalid}
+ ];
+ // Long text runs and comment-split values both exercise bounded assembly.
+ const padding = (' '.repeat(24) + '<!-- -->').repeat(4096);
+ rows.push(
+  {id:'long-padding', body:append(' '.repeat(16384)), expected:listed},
+  {id:'long-invalid-cursor', body:page({token:'x'.repeat(16384)}), expected:invalid},
+  {id:'fragmented-padding', body:append(padding), expected:listed},
+  {id:'fragmented-invalid-tail', body:append(padding + 'x'), expected:invalid},
+  {id:'fragmented-cursor', body:page({token:'cursor'}).replace('cursor', '&#120;<!--split-->'.repeat(4096)),
+   expected:{status:'listed',entries:[],isTruncated:true,nextContinuationToken:'x'.repeat(4096)}}
+ );
+ return rows;
+}
+function inventoryCases() {
+ // Match both the passing and trapping shapes from the PUL-01A re-review.
+ // The URL-encoded Unicode keys cost nine XML bytes per three-byte scalar.
+ const sizes = [[100,128],[100,1024],[100,892,'雪'],[25,892,'雪'],[50,892,'雪'],[300,1024],[1000,128],[1000,512]];
+ return sizes.map(([count,bytes,char='x']) => {
+  const stem = char.repeat((bytes - 4) / Buffer.byteLength(char));
+  const entries = Array.from({length:count}, (_,i) => ({key:stem + String(i).padStart(4,'0'),byteLength:i}));
+  assert.equal(Buffer.byteLength(entries[0].key), bytes);
+  return {id:'inventory-'+count+'-by-'+bytes, input:{maxKeys:count}, body:page({entries,maxKeys:count}),
+   expected:{status:'listed',entries,isTruncated:false}};
+ });
+}
 function cases() {
  const entries=[{key:'demo/é +%2F&雪',byteLength:7,etag:'"opaque&"'}];
  const listed={status:'listed',entries,isTruncated:false};
+ const maxEntries=Array.from({length:1000},(_,i)=>({key:'item-'+i,byteLength:i}));
+ const maximum={input:{maxKeys:1000},body:page({entries:maxEntries,maxKeys:1000}),expected:{...listed,entries:maxEntries}};
  const rows=[
   {id:'empty-default',route:'/default',body:page(),expected:{status:'listed',entries:[],isTruncated:false}},
   {id:'unicode-prefix',input:{prefix:'demo/',maxKeys:2},body:page({entries,prefix:'demo/',maxKeys:2}),expected:listed},
   {id:'first-page',input:{prefix:'demo/',maxKeys:2},body:page({entries,prefix:'demo/',maxKeys:2,token:'opaque +/%2F&雪'}),expected:{...listed,isTruncated:true,nextContinuationToken:'opaque +/%2F&雪'}},
   {id:'next-page',input:{prefix:'demo/',maxKeys:2,continuationToken:'opaque +/%2F&雪'},body:page({prefix:'demo/',maxKeys:2}),expected:{status:'listed',entries:[],isTruncated:false}},
-  {id:'maximum-page',body:page({entries:Array.from({length:1000},(_,i)=>({key:'item-'+i,byteLength:i})),maxKeys:1000}),input:{maxKeys:1000},expected:{status:'listed',entries:Array.from({length:1000},(_,i)=>({key:'item-'+i,byteLength:i})),isTruncated:false}},
+  {id:'maximum-page',...maximum},
+  {id:'indented-maximum-page',...maximum,body:maximum.body.replaceAll('<Contents>',' '.repeat(320)+'<Contents>')},
   {id:'xml-comments-and-entities',body:page({token:'opaque&'}).replace('<Prefix></Prefix>','<Prefix/><!-- comment -->').replace('opaque&amp;', 'opaque&#38;'),expected:{status:'listed',entries:[],isTruncated:true,nextContinuationToken:'opaque&'}},
   {id:'parallel',route:'/parallel',body:page(),expected:{page:{status:'listed',entries:[],isTruncated:false},removed:{status:'deleted'}}},
  ];
+ rows.push(...xmlPageCases(), ...inventoryCases());
  for(const [id,body] of [
   ['trailing-reference',page()+'&#32;'],['leading-reference',page().replace('<ListBucketResult','&#x20;<ListBucketResult')],
   ['bad-declaration-space',page().replace('xml ', 'xml\u00a0')],['bad-namespace-space',page().replace(' xmlns', '\u00a0xmlns')],
@@ -80,7 +135,8 @@ async function main(options={}) {
   const node=api.compileNativeProjectInMemory(projects['node-native']),fastly=api.compileFastly(projects['fastly-native']),js=api.prepareJavascriptApplication(projects['node-javascript']);
   assert.equal(api.inspectProject(projects['fastly-javascript']).provider.targetSupport.project.status,'blocked');
   let executions=0;
-  for(const row of cases())for(const mode of ['node-native','node-javascript','fastly-native']){
+  const rows=cases();
+  for(const row of rows)for(const mode of ['node-native','node-javascript','fastly-native']){
    const origin=bindings.node.bindings.s3.objects.endpoint+'/'+bindings.node.bindings.s3.objects.bucket+'/';
    const query=(row.input.continuationToken?'continuation-token='+enc(row.input.continuationToken)+'&':'')+'encoding-type=url&list-type=2&max-keys='+row.input.maxKeys+'&prefix='+enc(row.input.prefix||'');
    const url=row.route==='/delete'?origin+row.input.key.split('/').map(enc).join('/'):origin+'?'+query;
@@ -105,7 +161,7 @@ async function main(options={}) {
    for(const secret of Object.values(secrets))assert(!JSON.stringify(result).includes(secret),'secret redaction');
    executions++;
   }
-  const evidence={status:'passed',cases:cases().length,executions,targets:['node-native','node-javascript','fastly-native'],providerReality:false};if(!options.quiet)console.log(JSON.stringify(evidence));return evidence;
+  const evidence={status:'passed',cases:rows.length,executions,targets:['node-native','node-javascript','fastly-native'],providerReality:false};if(!options.quiet)console.log(JSON.stringify(evidence));return evidence;
  }finally{if(!options.cwd)fs.rmSync(cwd,{recursive:true,force:true});}
 }
 module.exports={main,page,cases};if(require.main===module)main().catch(e=>{console.error(e.stack||e);console.error(JSON.stringify(e.detail||e.diagnostics||{}));process.exitCode=1;});

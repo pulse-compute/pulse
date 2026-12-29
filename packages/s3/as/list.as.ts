@@ -3,12 +3,13 @@ class __PulseS3ListOptions { prefix: string = ''; continuationToken: string = ''
 class __PulseS3ListEntry { key: string = ''; byteLength: f64 = 0; etag: string | null = null }
 class __PulseS3ListPage { entries: Array<__PulseS3ListEntry> = []; isTruncated: bool = false; nextContinuationToken: string | null = null }
 function __pulse_s3_query_encode(text: string): string {
-  const data = __pulse_s3_bytes(text), alphabet = '0123456789ABCDEF'; let out = '';
+  const data = __pulse_s3_bytes(text), alphabet = '0123456789ABCDEF';
+  const out = new Uint8Array(data.length * 3); let n = 0;
   for (let i = 0; i < data.length; i++) { const b = data[i];
-    if (b >= 65 && b <= 90 || b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 45 || b == 46 || b == 95 || b == 126) out += String.fromCharCode(b);
-    else out += '%' + alphabet.charAt(b >> 4) + alphabet.charAt(b & 15);
+    if (b >= 65 && b <= 90 || b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 45 || b == 46 || b == 95 || b == 126) out[n++] = b;
+    else { out[n++] = 37; out[n++] = u8(alphabet.charCodeAt(b >> 4)); out[n++] = u8(alphabet.charCodeAt(b & 15)); }
   }
-  return out;
+  return String.UTF8.decodeUnsafe(out.dataStart, n, false);
 }
 function __pulse_s3_list_scalar(text: string, max: i32): bool { return text.length <= max && __pulse_s3_scalar(text, true) && __pulse_s3_bytes(text).length <= max }
 function __pulse_s3_list_query(options: __PulseS3ListOptions): string {
@@ -28,34 +29,47 @@ function __pulse_s3_url_decode(text: string): string | null {
   return __pulse_s3_utf8_valid(bytes) ? String.UTF8.decodeUnsafe(bytes.dataStart, bytes.length, false) : null;
 }
 function __pulse_s3_xml_char(c: i32): bool { return c == 9 || c == 10 || c == 13 || c >= 32 && c <= 0x10ffff && !(c >= 0xd800 && c <= 0xdfff) && c != 0xfffe && c != 0xffff }
-function __pulse_s3_xml_text(text: string): string | null {
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (c != '&') { out += c; continue; }
-    const end = text.indexOf(';', i + 1); if (end < 0 || end - i > 12) return null;
-    const entity = text.slice(i + 1, end);
-    if (entity == 'amp') out += '&'; else if (entity == 'lt') out += '<'; else if (entity == 'gt') out += '>'; else if (entity == 'quot') out += '"'; else if (entity == 'apos') out += "'";
-    else {
-      if (entity.charAt(0) != '#') return null;
-      const hex = entity.charAt(1) == 'x', start = hex ? 2 : 1; let code = 0;
-      if (entity.length <= start) return null;
-      for (let j = start; j < entity.length; j++) {
-        const digit = hex ? __pulse_s3_hex_digit(entity.charCodeAt(j)) : entity.charCodeAt(j) - 48;
-        if (digit < 0 || digit >= (hex ? 16 : 10)) return null; code = code * (hex ? 16 : 10) + digit;
-        if (code > 0x10ffff) return null;
-      }
-      if (!__pulse_s3_xml_char(code)) return null;
-      if (code < 0x10000) out += String.fromCharCode(code);
-      else { code -= 0x10000; out += String.fromCharCode(0xd800 + (code >> 10), 0xdc00 + (code & 1023)); }
+// Decode a single raw text range. Every entity consumes more UTF-16 units
+// than it emits. References must terminate before the next markup boundary.
+function __pulse_s3_xml_text(text: string, start: i32, end: i32, out: Uint16Array, n: i32): i32 {
+  for (let i = start; i < end; i++) {
+    const c = text.charCodeAt(i);
+    if (c == 93 && text.startsWith(']]>', i)) return -1;
+    if (c != 38) { out[n++] = u16(c); continue; }
+    if (text.startsWith('&amp;', i)) { out[n++] = 38; i += 4; continue; }
+    if (text.startsWith('&lt;', i)) { out[n++] = 60; i += 3; continue; }
+    if (text.startsWith('&gt;', i)) { out[n++] = 62; i += 3; continue; }
+    if (text.startsWith('&quot;', i)) { out[n++] = 34; i += 5; continue; }
+    if (text.startsWith('&apos;', i)) { out[n++] = 39; i += 5; continue; }
+    if (text.charCodeAt(i + 1) != 35) return -1;
+    const semi = text.indexOf(';', i + 2);
+    if (semi < 0 || semi >= end || semi - i > 12) return -1;
+    const hex = text.charCodeAt(i + 2) == 120, digits = i + (hex ? 3 : 2);
+    if (digits >= semi) return -1;
+    let code = 0;
+    for (let j = digits; j < semi; j++) {
+      const digit = hex ? __pulse_s3_hex_digit(text.charCodeAt(j)) : text.charCodeAt(j) - 48;
+      if (digit < 0 || digit >= (hex ? 16 : 10)) return -1;
+      code = code * (hex ? 16 : 10) + digit;
+      if (code > 0x10ffff) return -1;
     }
-    i = end;
+    if (!__pulse_s3_xml_char(code)) return -1;
+    if (code < 0x10000) out[n++] = u16(code);
+    else { code -= 0x10000; out[n++] = u16(0xd800 + (code >> 10)); out[n++] = u16(0xdc00 + (code & 1023)); }
+    i = semi;
   }
-  return out;
+  return n;
 }
 class __PulseS3XmlNode {
   name: string; text: string = ''; children: Array<__PulseS3XmlNode> = []; valid: bool = true;
   constructor(name: string) { this.name = name }
+  hasError(): bool {
+    for (let i = 0; i < this.children.length; i++) {
+      const name = this.children[i].name;
+      if (name == 'Error' || name == 'Code') return true;
+    }
+    return false;
+  }
   field(name: string, required: bool = true): string | null {
     let result: string | null = null;
     for (let i = 0; i < this.children.length; i++) if (this.children[i].name == name) {
@@ -104,18 +118,30 @@ function __pulse_s3_xml_tree(input: string, expected: string = 'ListBucketResult
     const end = text.indexOf('?>', i); if (end < 0 || !__pulse_s3_xml_declaration(text.slice(i, end + 2))) return null; i = end + 2;
   }
   const stack = new Array<__PulseS3XmlNode>(); let root: __PulseS3XmlNode | null = null, count = 0;
+  // Comments can split a scalar many times without consuming the node limit.
+  // Reuse one document-sized buffer and emit a run only at an element tag.
+  const units = new Uint16Array(text.length); let used = 0;
   while (i < text.length) {
-    if (text.charAt(i) != '<') {
-      const next = text.indexOf('<', i), end = next < 0 ? text.length : next, raw = text.slice(i, end);
-      if (raw.indexOf(']]>') >= 0) return null;
+    if (text.charCodeAt(i) != 60) {
+      const next = text.indexOf('<', i), end = next < 0 ? text.length : next;
       if (stack.length) {
-        const value = __pulse_s3_xml_text(raw); if (value === null) return null;
-        stack[stack.length - 1].text += value;
-      } else if (!__pulse_s3_xml_spaces(raw)) return null;
+        used = __pulse_s3_xml_text(text, i, end, units, used);
+        if (used < 0) return null;
+      } else {
+        for (let j = i; j < end; j++) if (!__pulse_s3_xml_space(text.charCodeAt(j))) return null;
+      }
       i = end; continue;
     }
-    if (text.slice(i, i + 4) == '<!--') {
-      const end = text.indexOf('-->', i + 4); if (end < 0 || (text.slice(i + 4, end).indexOf('--') >= 0 || text.slice(i + 4, end).endsWith('-'))) return null; i = end + 3; continue;
+    if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('--', i + 4); if (end < 0 || text.charCodeAt(end + 2) != 62) return null;
+      i = end + 3; continue;
+    }
+    if (used > 0) {
+      // Scalar fields have exactly one run. For parents, retain any evidence
+      // of non-whitespace mixed text without concatenating runs across children.
+      const parent = stack[stack.length - 1], run = String.UTF16.decodeUnsafe(units.dataStart, used * 2);
+      if (!parent.children.length || !__pulse_s3_xml_spaces(run)) parent.text = run;
+      used = 0;
     }
     const end = text.indexOf('>', i + 1); if (end < 0) return null;
     const tag = text.slice(i + 1, end); i = end + 1;
@@ -143,12 +169,14 @@ function __pulse_s3_parse_list(text: string, options: __PulseS3ListOptions, buck
   const root = __pulse_s3_xml_tree(text); if (root === null) return null;
   const name = root.field('Name'), encoding = root.field('EncodingType'), prefix = root.field('Prefix'), max = root.field('MaxKeys');
   if (name !== bucket || encoding !== 'url' || prefix === null || __pulse_s3_url_decode(prefix) !== options.prefix || max === null || __pulse_s3_decimal(max) != f64(options.maxKeys)) return null;
+  const echo = root.field('ContinuationToken', false);
+  if (!root.valid || root.hasError() || echo !== null && (!echo.length || echo != options.continuationToken)) return null;
   const trunc = root.field('IsTruncated'), token = root.field('NextContinuationToken', false), count = root.field('KeyCount');
   if (trunc != 'true' && trunc != 'false' || trunc == 'true' && (token === null || !token.length || !__pulse_s3_list_scalar(token, 4096) || token == options.continuationToken) || trunc == 'false' && token !== null) return null;
   const page = new __PulseS3ListPage(), seen = new Set<string>(); page.isTruncated = trunc == 'true'; page.nextContinuationToken = token;
   for (let i = 0; i < root.children.length; i++) {
-    const node = root.children[i]; if (node.name == 'CommonPrefixes') return null; if (node.name != 'Contents') continue;
-    if (!__pulse_s3_xml_spaces(node.text)) return null;
+    const node = root.children[i]; if (node.name == 'CommonPrefixes' || node.name == 'Delimiter') return null; if (node.name != 'Contents') continue;
+    if (node.hasError() || !__pulse_s3_xml_spaces(node.text)) return null;
     const keyText = node.field('Key'), size = node.field('Size'), etag = node.field('ETag', false);
     if (!node.valid || keyText === null || size === null) return null;
     const key = __pulse_s3_url_decode(keyText), length = __pulse_s3_decimal(size);

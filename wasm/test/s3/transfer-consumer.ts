@@ -28,6 +28,11 @@ app.post('/delete',async ctx=>{
   const result=await s3.delete(ctx,'objects','objects/new')
   return ctx.json(result)
 })
+app.post('/delete-pair',async ctx=>{
+  const first=await s3.delete(ctx,'objects','first')
+  const second=await s3.delete(ctx,'objects','second')
+  return ctx.json({first,second})
+})
 app.post('/get',async ctx=>{
   const result=await s3.getText(ctx,'objects','objects/new')
   return ctx.json(result)

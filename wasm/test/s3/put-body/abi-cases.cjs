@@ -1,5 +1,39 @@
 'use strict';
 const assert = require('node:assert/strict');
+// Framing is the last hostcall before the streaming send. Expiry there is
+// still pre-dispatch and must not transfer either input or writer ownership.
+function framingCases(tc, wasm, secrets, fastly, record) {
+  const { endpoint, bucket, timeoutMs } = fastly.bindings.s3.objects;
+  const { maxDurationMs } = fastly;
+  assert(timeoutMs < maxDurationMs);
+  for (const delayMs of [timeoutMs - 1, timeoutMs, timeoutMs + 1, maxDurationMs, maxDurationMs + 1]) {
+    let framed = 0, dispatches = 0;
+    const result = tc.executeFastlyNativePlatformCapabilities({ wasm }, {
+      request: { method: 'POST', path: '/', body: 'abc', headers: [['content-length', '3'], ['x-object-key', 'proof']] },
+      secrets, secretStore: fastly.bindings.secretStore,
+      fixtures: { [endpoint + '/' + bucket + '/proof']: { status: 200, headers: { 'content-length': '0' }, body: '' } },
+      hostcallDelayMs: { 'fastly_http_req.framing_headers_mode_set': delayMs },
+      afterHostcall({ name }) {
+        if (name === 'framing_headers_mode_set') framed++;
+        if (name === 'send_async_streaming') dispatches++;
+      }
+    });
+    assert.equal(framed, 1);
+    assert.equal(result.monotonicMs, delayMs);
+    assert.equal(dispatches, Number(delayMs < timeoutMs), 'framing delay ' + delayMs);
+    assert.deepEqual(result.transportResources, { pendingRequests: 0, outboundRequests: 0 });
+    assert.deepEqual(result.forwardingResources, { bodies: 0, responses: 0 });
+    const inputCalls = result.trace.filter(x => x.module === 'fastly_http_body' && x.handle === 2);
+    assert.equal(inputCalls.filter(x => x.name === 'close').length, 1);
+    if (!dispatches) assert(!inputCalls.some(x => x.name === 'read'));
+    const status = result.response.status;
+    assert.equal(status, delayMs >= maxDurationMs ? 504 : 200);
+    if (status === 200) assert.deepEqual(JSON.parse(result.response.body),
+      dispatches ? { status: 'stored', byteLength: 3 } : { status: 'not-stored', reason: 'timeout' });
+    record?.({ profile: 'fastly-native-abi', mode: 'framing-' + delayMs, status, dispatches });
+  }
+}
+
 function abiCases(tc, wasm, secrets, cap, record) {
   const bytes = Buffer.alloc(16385, 0xfe);
   const key = 'a %/b';
@@ -127,4 +161,4 @@ function abiCases(tc, wasm, secrets, cap, record) {
     record({ profile: 'fastly-native-abi', mode: 'disconnect-' + phase, recovered: true });
   }
 }
-module.exports = { abiCases };
+module.exports = { abiCases, framingCases };

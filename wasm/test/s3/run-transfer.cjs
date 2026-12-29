@@ -37,6 +37,7 @@ function cases() {
     copy.body.replace('<ETag>', '<ETag\u00a0>'),copy.body.replace('</ETag>', '</ETag\u00a0>'),
     '','<Error/>','<CopyObjectResult><ETag>a</ETag><Error/></CopyObjectResult>',
     '<CopyObjectResult><ETag>x</ETag>','<CopyObjectResult/>','x'.repeat(16385)]) rows.push({...copy,body,expected:unknown});
+  rows.push(...require('./copy-xml-cases.cjs')(copy, unknown));
   for(const extra of [{limit:0},{limit:1048577},{byteLength:0},{byteLength:1.5}])
     rows.push({route:'/prefix',input:{...prefix.input,...extra},expected:failure('invalid-options')});
   for(const headers of [[],[prefix.headers[0]],[prefix.headers[1]],[...prefix.headers,prefix.headers[1]],
@@ -59,6 +60,56 @@ function verify(url,method,h,extra,payload) {
   const signature=crypto.createHmac('sha256',key).update(['AWS4-HMAC-SHA256',date,scope,hash(canonical)].join('\n')).digest('hex');
   assert(h.authorization==='AWS4-HMAC-SHA256 Credential='+secrets.S3_ACCESS_KEY_ID+'/'+scope+', SignedHeaders='+names.join(';')+', Signature='+signature);
 }
+// A soft operation timeout may resume the handler. A failed or regressing
+// request clock must not resume it, even if the very next sample is valid.
+function verifyDeleteClock(api, fastly, bindings) {
+  const {endpoint, bucket} = bindings.s3.objects;
+  const origin = endpoint + '/' + bucket + '/';
+  const ack = {status:204, body:'', headers:[['content-length','0']]};
+  const deleted = {status:'deleted'};
+  let executions = 0;
+  for (const [phase, fault, delayMs = 10] of [
+    ['normal', null], ['normal', null, 80],
+    ['before', 'error'], ['before', 'regress'], ['after', 'error'], ['after', 'regress']
+  ]) {
+    const sends = [];
+    let selected = false, samples = 0, injectedAt;
+    const {response, monotonicMs, instance} = api.executeFastlyNativePlatformCapabilities(fastly, {
+      request:{method:'POST', path:'/delete-pair'}, secrets, secretStore:bindings.secretStore,
+      clockUnixSeconds:1369353600, secretDelayMs:25,
+      fixtures:{['DELETE '+origin+'first']:{...ack, delayMs}, ['DELETE '+origin+'second']:ack},
+      onOutboundRequest: req => sends.push(req.url),
+      asyncSelectFault() { if (sends.length) selected = true; },
+      monotonicClock(now) {
+        // The resolver checks admission before the S3 waiter samples time.
+        const before = phase === 'before';
+        if (fault && sends.length && (before ? !selected : selected) && ++samples === (before ? 2 : 1)) {
+          injectedAt = now;
+          return fault === 'error' ? {status:1} : {nanoseconds:0n};
+        }
+        return {nanoseconds:BigInt(now)*1000000n};
+      }
+    });
+    const label = [phase, fault, delayMs].join('/');
+    if (fault) {
+      assert.equal(injectedAt, phase === 'before' ? 50 : 60, label);
+      assert.deepEqual(sends, [origin+'first'], label);
+      assert.equal(response.status, 504, label);
+      assert.equal(instance.exports.pulse_fastly_request_expired(), 1, label);
+      assert.equal(monotonicMs, injectedAt, label);
+    } else {
+      assert.deepEqual(sends, [origin+'first', origin+'second'], label);
+      assert.equal(response.status, 200, label);
+      assert.deepEqual(JSON.parse(response.body), {
+        first:delayMs === 10 ? deleted : {status:'unknown', reason:'timeout'}, second:deleted
+      }, label);
+      assert.equal(monotonicMs, delayMs === 10 ? 110 : 150, label);
+    }
+    executions++;
+  }
+  return executions;
+}
+
 // Observe the first wait on the dispatched origin handle, excluding request-body
 // reads. The final result alone cannot detect a generic wait consuming the budget.
 function verifyDeadlines(api, project) {
@@ -97,7 +148,7 @@ function verifyDeadlines(api, project) {
       executions++;
     }
   }
-  return executions;
+  return {executions, clockExecutions:timeoutMs < maxDurationMs ? verifyDeleteClock(api, fastly, bindings) : 0};
 }
 
 async function main(options={}) {
@@ -118,8 +169,11 @@ async function main(options={}) {
   }
   fs.writeFileSync(path.join(cwd,'.pulse/config.ts'),`import {defineConfig} from '@pulse-compute/pulse'\nexport default defineConfig((_scope)=>(${JSON.stringify(config)}))`);
   const projects=Object.fromEntries(Object.keys(config).filter(k=>k!=='pulse').map(profile=>[profile,api.resolveProject({cwd,profile})]));
-  const deadlineExecutions = deadlines.reduce((n, name) => n + verifyDeadlines(api, projects[name]), 0);
+  const probes = deadlines.map(name => verifyDeadlines(api, projects[name]));
+  const deadlineExecutions = probes.reduce((sum, row) => sum + row.executions, 0);
+  const clockExecutions = probes.reduce((sum, row) => sum + row.clockExecutions, 0);
   assert.equal(deadlineExecutions, 84);
+  assert.equal(clockExecutions, 6);
   const node=api.compileNativeProjectInMemory(projects['node-native']),fastly=api.compileFastly(projects['fastly-native']),js=api.prepareJavascriptApplication(projects['node-javascript']);
   assert.equal(api.inspectProject(projects['fastly-javascript']).provider.targetSupport.project.status,'blocked');
   let executions=0;
@@ -167,7 +221,7 @@ async function main(options={}) {
    assert(!JSON.stringify(result).includes(secrets.S3_SECRET_ACCESS_KEY));
    executions++;
   }
-  const evidence={status:'passed',cases:cases().length,executions,deadlineExecutions,targets:['node-native','node-javascript','fastly-native']};
+  const evidence={status:'passed',cases:cases().length,executions,deadlineExecutions,clockExecutions,targets:['node-native','node-javascript','fastly-native']};
   if(!options.quiet) console.log(JSON.stringify(evidence));
   return evidence;
  } finally { if(!options.cwd) fs.rmSync(cwd,{recursive:true,force:true}); }
