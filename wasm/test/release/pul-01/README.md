@@ -1,0 +1,173 @@
+# PUL-01 · RC.2 architecture freeze proposal
+
+**29 December 2026 · Awaiting independent review and release-owner acceptance.**
+
+Recommend holding the current API, target matrix and package boundaries fixed.
+The standalone reproduction resolves the open PUL-00 response question at
+the supported HTTP boundary. No implementation change is proposed. Release
+qualification is still open.
+
+| Decision input | Identity |
+| --- | --- |
+| Published RC.1 comparison | `d8fbeb2bbcc66494b7ccbbe0a13cd6bd5cec4c26` |
+| Reviewed Pulse source through #713 | `af847aab6d83bbfeb052c6f7acb5799ddfbcf86a` |
+| QUAL-00 working pack used for both clean consumer runs | `f0e4c355f43562961def84fe5eb34fb6fe6edc1f` |
+| Independent [fastly-cache source](https://github.com/pulse-compute/fastly-cache/tree/56b9fe4f50998758ca7d517078ee3f3c6cf73606) | `56b9fe4f50998758ca7d517078ee3f3c6cf73606` |
+
+The working pack still carries RC.1 version strings and predates #710–713.
+[The receipt](baseline.json) binds the pack manifest, source catalog and built
+artifacts. The later focused checks below cover changed behavior separately.
+Only a new clean installation of the sealed candidate can establish RC.2 identity.
+
+## Proposed scope
+
+- Keep the [release catalog](../../../../release/pulse-release-manifest.json)
+  authoritative. Compared with RC.1 the package set, tiers, listed entry
+  points and target matrix are unchanged. Retain the updated crypto and S3
+  support descriptions. The three application packages are runtime, Pulse
+  and CLI. Eight supported extensions and nine implementation packages
+  complete the set. The Node provider's listed `/server` export remains
+  supported within an implementation package. Other internal imports gain
+  no support by resolving successfully.
+- Keep one authoring contract and explicit targets. Node and Fastly each
+  accept Native and JavaScript subject to capability checks. Compile-only
+  has no executable host. Native must prove lowering, with no fallback.
+  JavaScript inspection cannot attest to dependency behavior. Host authority
+  stays in explicit bindings and effects. Lowerers remain trusted build
+  dependencies selected through the existing versioned contract.
+- Preserve the [current contracts](../../../../docs/architecture/current-contracts.md)
+  and [unreleased changes](../../../../CHANGELOG.md). The following decisions
+  bound the additions and fixes under review.
+
+| Area | Included behavior and limits |
+| --- | --- |
+| Fetch and identity (#650, #682, #702–705) | Schema-bound `jsonWithStatus` exposes status and a null value on unsuccessful responses. Verify explicitly selected tokens. Fastly Native refreshes issuer-bound JWKS per verification and fails closed. Keep named-secret MAC, request-owned handles and the absolute session cap. Update structural fetch mocks. |
+| Provider lifecycle (#681, #687–691, #696) | Preserve the original deadline across dispatch, waits and cleanup. Settle returning operations before sending. Keep diagnostics redacted. A lost acknowledgement after dispatch cannot establish rollback. |
+| Fastly metadata (#692–695, #697) | POP, region, trace, location and device hints are optional. Device flags may overlap. No hint establishes access rights. |
+| KV (#699–701, #709) | Atomic expiring insert and overwrite on both Node targets and Fastly Native. Update structural mocks. TTL bounds visibility. A missing read cannot establish that ADD can reuse a key. #701 still saw conflicts around +192 s and a listing at +564 s. Keep physical reuse open. Node reference storage is process-local. |
+| S3 (#706–707) | Same three targets. Literal `ifNoneMatch: '*'` supports create-only text. On conflict verify the existing bytes before reuse. Reconcile uncertain writes without automatic retry. Keep explicit upload caps and signing prefix, digest metadata, ETag-bound same-bucket copy and bounded binary prefixes. Hosted limits require separate evidence. |
+
+### Body admission and retained values
+
+[Structured bodies](../../../../docs/concepts/bodies.md) specify HTTP 413
+for transport overflow. The [Node launcher](../../../../docs/guides/deploying-node.md)
+defaults to 65,536 bytes. The fixture sets the launcher and schema ceilings
+explicitly to 2,097,152 bytes. Both Node targets echo the exact UTF-8 bytes
+at the ceiling, return 413 one byte over and accept a subsequent small
+request. Both fixed-length and chunked sequences pass and drain cleanly.
+
+Direct JavaScript execution bypasses that transport. The same program
+rejects `request.body.text` with `PULSE_BODY_TOO_LARGE` and exhausts its
+unhandled error path with 500. The probe checks that specific rejection.
+Keep this as a characterization of the direct host. Do not promise a common
+HTTP status for direct execution, or change the guest to mask a host error.
+
+[The PUL-00 replay](../pul-00/README.md) reproduces the independent limits
+on Node JavaScript, Node Native and injected Fastly Native. A 10,005,232-byte
+single request is refused. Six bounded parts carry the same 5,000 dense rows
+through readback, publication and recovery. S3 text overflow stops before
+PUT. Fastly JavaScript rejects the requested binding combination at build time.
+
+Under the Native fixture policy, cumulative charges cap at 64 MiB and
+1,048,576 value/edge units per execution. Repeated 2 MiB reads stop on
+read 16 and batches of 10,000 numbers stop on batch 35. These are workload
+observations. They measure neither heap size nor RSS. Keep requests and work per
+invocation bounded. The earlier downstream retention failure remains useful
+diagnostic evidence. Its exact application trace and hosted performance are
+outside this proof.
+
+### Cache ownership and invalidation
+
+Pulse owns admission, readiness, deadlines and cleanup for the experimental
+Fastly Native returning path. The private external package owns its API,
+lowering, claims and cache operations. Keep it outside the 20-package set.
+No automatic origin fetch, purge capability or new grant is implied.
+
+- The package bounds values to 4,096 UTF-8 bytes and TTL to 1–300 seconds.
+  Key by audience, representation and revision. On change, select a new key
+  and cancel obsolete claims. Refresh requires explicit opt-in and unchanged
+  content proof. Expiry alone cannot revoke access.
+- The handler checks authority before lookup and rechecks authority and
+  revision after waiting or fetching, before delivery or fill. Withhold on
+  invalid data, changed authority or uncertain settlement. Never reuse a
+  claim or repair a bad hit by retrying.
+- Optional and required waits cap at 150 and 1,000 ms with 250 ms reserved.
+  Omit optional data or fail closed for a required value. A separately
+  admitted required reader may bypass a timeout or skip with one bounded
+  non-owning origin read under the original deadline. Keep the 4 s protected
+  reader recommendation. The 2 s trial exposed expiry and refill risk.
+
+Offline replay retains **87/92** in the first series. One owner barrier was
+unconfirmed and four expected hits refilled. Three intervals exceeded TTL.
+The shorter miss remains unexplained. The grouped 4 s series passed **92/92**
+across IAD and LHR with 516 response checks, including revocation and
+cancellation. Keep both histories. These receipts establish neither a fresh
+deployment nor universal hit rate, purge timing or full host ABI coverage.
+
+## Focused evidence
+
+From the Pulse checkout, use Node 24.24.0, npm 11.21.3, Linux x64 and
+registry access or a populated npm cache. Unpack `QUAL-00-Pulse-f0e4c355.zip`
+(SHA-256 `4b0cf5d52c7e5bca6846efcbc70c35b0b46898a2b98c46da390f0e358b4c820e`).
+Keep the original `consumer/package*.json` beside the sibling `pack` directory.
+
+```sh
+input=/absolute/path/to/QUAL-00
+out=$(mktemp -d)
+node --no-global-search-paths wasm/test/release/pul-00/run.mjs "$input/pack" > "$out/edition.json"
+cmp "$out/edition.json" wasm/test/release/pul-00/baseline.json
+node --no-global-search-paths wasm/test/release/pul-01/check.mjs "$input" > "$out/transport.json"
+cmp "$out/transport.json" wasm/test/release/pul-01/baseline.json
+```
+
+The opt-in probe verifies the catalog, manifest, consumer files and tarballs
+before `npm ci --ignore-scripts` in a temporary directory. It checks installed
+integrities, tiers and all 33 named module specifiers against their owning
+packages and builds both profiles. Only the driver uses direct host internals.
+Two fresh runs matched byte for byte. A changed consumer lock stopped before
+install and emitted no receipt. The edition replay matched its original receipt.
+
+Other checks used a reconstructed development workspace and installed
+working packages with the later source changes applied where relevant.
+These are focused regressions, separate from clean-pack evidence.
+
+| Finding | Disposition |
+| --- | --- |
+| #654, #686 | #681 restored Fastly JavaScript dispatch. #690 fixed the zero-effect deadline audit. The Fastly request-budget suite passed, including the error route, late dispatch fence and uncertain remote acceptance. |
+| #708 | #711–712 fixed linked schema composition and narrowed negative assertions. Passed 28 linked ES256 cases and 28 status-aware JWT cases, including registered and raw key-set checks. Keep the memory audit intact. |
+| KV and expiry | Runtime and conditional conformance passed, including 129 K2 target scenarios, list, delete and expiry. No deployed ordering claim. |
+| #710 and #516 | The earlier 142/251 release-profile result remains partial. The recovery runner passed in 70.98 s under its 90 s limit. CLI workflow and both workspace and installed retained-report checks passed. Keep report identity diagnostics and reopen on a reproducible clean-source mismatch. |
+| External package | Passed 11 contract checks against the working contracts, eight required-read checks and four FC-ABI-06 verifier tests. Recomputed the offline matrix with `node test/qualification/fc-abi-06/verify.mjs` in the independent checkout. Exact release peer installation remains separate. |
+
+### Remaining work and decision
+
+Retain the delivered list/delete (#599), tag-byte preservation (#594),
+per-call SHA scratch (#655) and explicit HS256 `verifyMacText` for independent
+proofs (#601). The chooser now points to release support and both fetch guides
+refer to the canonical method rules (#602). Defer further SHA optimization,
+MCP root guidance (#653), phase timeouts (#577), rate limiting (#566),
+the open forwarder experiment
+(#656) and observability expansion. Older trackers #508 and #572 convey no
+release approvals. Application policy, purge timing and rollout stay with
+their owners. No downstream sign-off is required.
+
+1. **Independent review pending.** Review the change from RC.1 through the
+   pinned source, including the delta after the working pack. Challenge the
+   HTTP boundary, host limits, cache failure cases and open release gates.
+   Reduce any supported-contract failure to a Pulse fixture, fix or explicitly
+   bound it, then repeat affected checks. Reopen scope if a contract changes.
+2. **Release-owner decision pending.** Record accept or hold on the PR with
+   owner, date, reviewed source and evidence commit, review link and any
+   conditions. Merging the evidence alone does not accept the freeze.
+3. **PUL-02 remains gated.** After acceptance and owner direction, prepare
+   from main against reviewed latest. Bind the PR head, base, candidate tree
+   and sealed pack. Use reviewed candidate pins for fresh consumer replays.
+   Complete the full release profile, installed feature and hosted upload
+   checks, Fastly reality, local K4 and deployed Pulse cross-location K4.
+   Report seal and feature results separately. Preserve failed attempts.
+   The [release instructions](../../../../release/AGENTS.md) cover only the
+   specified local Viceroy 0.21.0/0.21.1 missing-key discrepancy. Retain its
+   raw failure and explicit disposition. Do not extend it to multi-winner
+   results, later versions or deployed K4. The beta.6 exception expired.
+4. **PUL-03 remains owner-controlled.** Review terminal results and freshness
+   before merge, provenance binding, tag, publication and registry verification.
