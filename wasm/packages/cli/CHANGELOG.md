@@ -4,6 +4,10 @@ Pulse follows semantic versioning for public releases. The repository begins its
 
 ## Unreleased
 
+- Fix Native builds that verify ES256 or RS256 tokens in an application whose
+  registered schemas use optional, `ScalarRecord` or `JsonValue` fields. They
+  failed with `PULSE_GUEST_UNIT_MEMORY_MISMATCH` on Node and Fastly.
+
 - Add digest-bound S3 upload signing, SHA-256 metadata on HEAD, same-bucket
   copy with a required source ETag and exact binary prefix reads on Node
   Native, Node JavaScript and Fastly Native. Delegation requires an explicit

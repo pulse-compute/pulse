@@ -2632,6 +2632,7 @@ function compileFastlyNativePlatformCapabilitiesPlan(plan, options = {}) {
       );
     }
     require('@pulse-compute/wasm-build-support/native-optimization').appendJsonCacheArenaArgs(args, elideJsonCacheArena, schemaCodecsActive);
+    require('@pulse-compute/wasm-build-support/native-optimization').appendLinkedSchemaArgs(args, guestLinked, schemaCodecsActive);
     const readReportCapture = options.reportCapture === false ? () => null : prepareReportCapture(args, stagingDir, generated.manifest,
       require(path.join(asc.packageRoot, 'package.json')).version, 'fastly-native-platform-capabilities.as/');
     const startedAt = process.hrtime.bigint();

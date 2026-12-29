@@ -234,6 +234,7 @@ function realizeCanonicalNativePlan(plan, options = {}, providerRequirements) {
       );
     }
     require('@pulse-compute/wasm-build-support/native-optimization').appendJsonCacheArenaArgs(args, elideJsonCacheArena, schemaCodecsActive);
+    require('@pulse-compute/wasm-build-support/native-optimization').appendLinkedSchemaArgs(args, guestUnits.length > 0, schemaCodecsActive);
     const readReportCapture = options.reportCapture === false ? () => null : prepareReportCapture(args, stagingDir, generated.manifest,
       require(path.join(asc.packageRoot, 'package.json')).version, 'canonical-native.as/');
     const startedAt = process.hrtime.bigint();

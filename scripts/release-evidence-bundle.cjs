@@ -237,6 +237,7 @@ const SHARD_DEFINITIONS = Object.freeze([
       'jwt-explicit-token',
       'jwt-status-token',
       'jwt-fetched-jwks',
+      'jwt-linked-schemas',
       'jwt02-native-composition',
       'jwt02-runtime-boundaries',
       'assets-lowering-plan',

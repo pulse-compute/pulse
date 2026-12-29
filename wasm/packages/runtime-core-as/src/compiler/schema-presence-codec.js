@@ -1,5 +1,19 @@
 'use strict';
 
+// Order at most ScalarRecord maxKeys names by code unit, after the count check.
+// Array#sort passes its comparator through the function table, which a
+// guest-linked primary cannot contain. String > matches that comparator.
+function scalarRecordKeyOrderLines() {
+  return [
+    '  for (let i = 1; i < keys.length; i++) {',
+    '    const key = keys[i]',
+    '    let at = i - 1',
+    '    for (; at >= 0 && keys[at] > key; at--) keys[at + 1] = keys[at]',
+    '    keys[at + 1] = key',
+    '  }'
+  ];
+}
+
 // Generate one projection from schema IR. json-as owns parsing and
 // serialization; Pulse owns requiredness, presence, validation and field order.
 // JSON.Obj.get distinguishes a missing key (null reference) from JSON null
@@ -33,8 +47,9 @@ function generateSchemaPresenceCodec(root, schemaIndex) {
     } else if (node.kind === 'scalar-record') {
       const limits = node.limits;
       check('value.type == JSON.Types.Object');
-      lines.push('  const input = value.get<JSON.Obj>()', '  const keys = input.keys().sort()', '  const output = new JSON.Obj()');
+      lines.push('  const input = value.get<JSON.Obj>()', '  const keys = input.keys()', '  const output = new JSON.Obj()');
       check(`keys.length <= ${limits.maxKeys}`);
+      lines.push(...scalarRecordKeyOrderLines());
       lines.push('  let bytes = 2', '  for (let i = 0; i < keys.length; i++) {', '    const key = keys[i]', '    const item = input.get(key)!');
       check(`key.length <= ${limits.maxKeyLength}`);
       lines.push('    let size = 0');
@@ -85,4 +100,4 @@ function generateSchemaPresenceCodec(root, schemaIndex) {
   return {declarations, apply};
 }
 
-module.exports = {generateSchemaPresenceCodec};
+module.exports = {generateSchemaPresenceCodec, scalarRecordKeyOrderLines};
