@@ -75,7 +75,8 @@ Put mappings under `<profile>.node.bindings.s3` or
 The profile declares `crypto: ['SHA-256', 'HMAC-SHA256']`. A read looks like
 `const object = await s3.getText(ctx, 'objects', key)` inside a handler.
 
-GET accepts at most 32,768 raw bytes and strictly decodes UTF-8, preserving a BOM.
+Text GET enforces the binding's `maxTextBytes` limit on raw bytes (32,768 by
+default, up to 2,097,152) and strictly decodes UTF-8, preserving a BOM.
 It returns the raw-byte SHA-256 digest and byte length with optional opaque ETag
 and content type. HEAD requires a safe integer Content-Length but does not read a
 body. A 404 returns `not-found`; other failures return a bounded reason and an

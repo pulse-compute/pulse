@@ -217,6 +217,14 @@ const FASTLY_NATIVE_PLATFORM_EFFECT_KIND = Object.freeze({
   'host.extension': 24
 });
 
+// Use the same selection for resolution and generic request-wait exclusion.
+// Only admitted platform kinds reach this stage.
+function operationWaiter(kind) {
+  if (conditionalKv.KV_CONDITIONAL_KINDS.includes(kind)) return '__pulse_fastly_kv_conditional_wait';
+  if (kind.startsWith('s3.')) return '__pulse_fastly_s3_wait';
+  return null;
+}
+
 const FASTLY_NATIVE_PLATFORM_CAPABILITIES_ALLOWED_IMPORTS = new Set([
   'fastly_http_req:register_dynamic_backend',
   ...FASTLY_NATIVE_PLATFORM_CAPABILITIES_IMPORTS.map(([moduleName, name]) => `${moduleName}:${name}`)
@@ -1376,7 +1384,7 @@ function effectResultSource(plan, bindings) {
     }
     const result = effect.result || {};
     const decoder = result.decoder;
-    const waiter = conditionalKv.KV_CONDITIONAL_KINDS.includes(effect.kind) ? '__pulse_fastly_kv_conditional_wait' : ['s3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload'].includes(effect.kind) ? '__pulse_fastly_s3_wait' : effect.kind === 'fetch'
+    const waiter = operationWaiter(effect.kind) || (effect.kind === 'fetch'
       ? '__pulse_fastly_wait_fetch'
       : effect.kind === 'grip.publish'
         ? '__pulse_fastly_wait_grip_publish'
@@ -1388,7 +1396,7 @@ function effectResultSource(plan, bindings) {
         ? '__pulse_fastly_wait_kv_get'
         : effect.kind === 'kv.put'
           ? '__pulse_fastly_wait_kv_put'
-          : '__pulse_fastly_wait_ready';
+          : '__pulse_fastly_wait_ready');
     lines.push(`    case ${index}: {`);
     lines.push(`      const response = ${waiter}(effectIndex)`);
     lines.push('      if (response <= 0) return 0');
@@ -2353,10 +2361,12 @@ function generateFastlyNativePlatformCapabilitiesAssemblyScript(plan, options = 
   source = require('./native-request-body.js').instrument(source, applicationErrors.enabled(plan), lifecycle);
   if (packageApplication.enabled(plan)) source = packageApplication.instrument(source);
   source = effectInvocations.instrument(source);
+  const operationWaitKinds = [...new Set(plan.effects.map(effect => effect.kind))]
+    .filter(operationWaiter).map(kind => FASTLY_NATIVE_PLATFORM_EFFECT_KIND[kind]);
   source = require('./request-budget.js').instrumentRequestBudget(source, bindings.maxDurationMs, plan, lifecycle, fetchAccounting, {
     boundedWait: selectedExtensions.some(site => site.artifact.data.definition?.wait),
     timeoutDiagnostics: bindings.timeoutDiagnostics,
-  });
+  }, operationWaitKinds);
   source = packageApplication.terminalFailure(source, plan);
   source = nativeValueBudget.instrument(source, plan);
   source = require('./native-body-forwarding.js').instrument(source, plan, bindings);

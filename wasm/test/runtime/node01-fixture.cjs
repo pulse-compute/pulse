@@ -12,10 +12,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const report = { status: 'running', targets: {}, publicImport: '@pulse-compute/provider-node/server' };
 const launchers = new Set();
 const make = options => { const launcher = createNodeLauncher(options); launchers.add(launcher); return launcher; };
-function request(port, route = '/hello', { method = 'GET', body, unfinished = false, agent = false } = {}) {
+function request(port, route = '/hello', { method = 'GET', body, unfinished = false, agent = false, headers } = {}) {
   let req;
   const result = new Promise((resolve, reject) => {
-    req = http.request({ host: '127.0.0.1', port, path: route, method, agent }, res => {
+    req = http.request({ host: '127.0.0.1', port, path: route, method, agent, headers }, res => {
       const chunks = []; res.on('data', bytes => chunks.push(bytes)); res.on('error', reject);
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString(), bytes: Buffer.concat(chunks) }));
     });
@@ -34,8 +34,47 @@ async function build(target) {
   const result = await promisify(execFile)(process.execPath, [cli, 'build', '--profile', target, '--json'], { timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
   assert.equal(JSON.parse(result.stdout).status, 'built');
 }
+// Exercise the public production fallback separately from the app.error handler below.
+async function unhandledInput() {
+  fs.writeFileSync('.pulse/config.ts', `import {defineConfig} from '@pulse-compute/pulse'
+    export default defineConfig(_scope=>({
+      pulse:{entry:'src/index.ts',strict:true},
+      native:{host:'node',target:'native',outDir:'bare-native',schemas:{maxBytes:2097152}},
+      javascript:{host:'node',target:'javascript',outDir:'bare-javascript',schemas:{maxBytes:2097152}}
+    }))`);
+  fs.writeFileSync('src/index.ts', `import {Pulse} from '@pulse-compute/pulse'
+    const app = new Pulse({auto:true})
+    app.post('/echo', async ctx=>{const body=await ctx.req.text();return ctx.text(body)})
+    export default app`);
+  for (const target of ['native','javascript']) {
+    await build(target);
+    for (const limit of [65536, 2097152]) {
+      const server = make({target, buildDir:path.resolve('bare-'+target), port:0, maxRequestBodyBytes:limit});
+      const {address} = await server.start();
+      try {
+        for (const chunked of [false,true]) {
+          const post = body => request(address.port, '/echo', {method:'POST',body,
+            headers:chunked ? {'transfer-encoding':'chunked'} : {'content-length':body.length}}).result;
+          for (const body of [Buffer.from([0xff]), Buffer.from([0xf0,0x9f,0x98])]) {
+            const reply = await post(body);
+            assert.equal(reply.status, target === 'native' ? 400 : 500);
+            assert.equal(reply.body, target === 'native' ? 'Bad Request' : 'Internal Server Error');
+          }
+          assert.equal((await post(Buffer.alloc(limit+1, 0xff))).status, 413);
+          const exact = Buffer.alloc(limit, 97);
+          const recovered = await post(exact);
+          assert.equal(recovered.status, 200);
+          assert.deepEqual(recovered.bytes, exact);
+        }
+      } finally {
+        assert.deepEqual(await server.close(), {forced:false,abortedRequests:0,pendingEffects:0,pendingCleanup:0});
+      }
+    }
+  }
+}
 async function main() {
   fs.mkdirSync('src', { recursive: true }); fs.mkdirSync('.pulse', { recursive: true });
+  await unhandledInput();
   fs.writeFileSync('.pulse/config.ts', `import {defineConfig} from '@pulse-compute/pulse'; export default defineConfig((_scope)=>({pulse:{entry:'src/index.ts',schema:'src/schemas.ts',strict:false},native:{host:'node',target:'native',outDir:'dist-native'},javascript:{host:'node',target:'javascript',outDir:'dist-javascript'}}));`);
   fs.writeFileSync('src/schemas.ts', `import {defineSchemaRegistry,schema} from '@pulse-compute/pulse/schema'; interface Value {n:number}; export default defineSchemaRegistry({schemas:{'app.Value':schema<Value>()}});`);
   fs.writeFileSync('src/index.ts', `import {Pulse} from '@pulse-compute/pulse'; import {assets} from '@pulse-compute/assets'; const app=new Pulse({auto:true});
@@ -269,7 +308,7 @@ async function main() {
         child.kill('SIGTERM');assert.deepEqual(await exited,{code:0,signal:null});
       } finally {clearTimeout(watchdog);child.kill('SIGKILL');}
     }
-    report.targets[target]={status:'passed',readiness:true,requestBudget:true,bodyLimit:true,effectLimit:true,concurrency:true,disconnect:true,gracefulDrain:true,forcedDrain:true,fetchCancellation:true,signalShutdown:true,processRestart:true,schemas:true,assetUtf8:true,assetHead:true,utf8:true,restart:true,portConflict:true,redaction:true};
+    report.targets[target]={status:'passed',readiness:true,requestBudget:true,bodyLimit:true,effectLimit:true,concurrency:true,disconnect:true,gracefulDrain:true,forcedDrain:true,fetchCancellation:true,signalShutdown:true,processRestart:true,schemas:true,assetUtf8:true,assetHead:true,utf8:true,unhandledUtf8:true,restart:true,portConflict:true,redaction:true};
     console.log('ok - NODE-01 ' + target + ' public launcher lifecycle and budgets');
   }
   fs.writeFileSync('public-types.cts', `import {createNodeLauncher, type NodeLauncherOptions} from '@pulse-compute/provider-node/server';

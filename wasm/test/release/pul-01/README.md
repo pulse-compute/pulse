@@ -1,11 +1,11 @@
 # PUL-01 · RC.2 architecture freeze proposal
 
-**29 December 2026 · Awaiting independent review and release-owner acceptance.**
+**29 December 2026 · Independent review held acceptance. PUL-01A requires re-review.**
 
 Recommend holding the current API, target matrix and package boundaries fixed.
-The standalone reproduction resolves the open PUL-00 response question at
-the supported HTTP boundary. No implementation change is proposed. Release
-qualification is still open.
+The original standalone reproduction below covers buffered HTTP overflow.
+The independent review found four implementation defects. PUL-01A repairs
+them within the proposed contracts. Release qualification remains open.
 
 | Decision input | Identity |
 | --- | --- |
@@ -55,6 +55,9 @@ defaults to 65,536 bytes. The fixture sets the launcher and schema ceilings
 explicitly to 2,097,152 bytes. Both Node targets echo the exact UTF-8 bytes
 at the ceiling, return 413 one byte over and accept a subsequent small
 request. Both fixed-length and chunked sequences pass and drain cleanly.
+This result covers finite buffered ingress. An S3 upload grant can select
+a different JavaScript body path even on a text route. Keep that combination
+outside this claim pending separate testing or explicit rejection.
 
 Direct JavaScript execution bypasses that transport. The same program
 rejects `request.body.text` with `PULSE_BODY_TOO_LARGE` and exhausts its
@@ -89,8 +92,10 @@ No automatic origin fetch, purge capability or new grant is implied.
   content proof. Expiry alone cannot revoke access.
 - The handler checks authority before lookup and rechecks authority and
   revision after waiting or fetching, before delivery or fill. Withhold on
-  invalid data, changed authority or uncertain settlement. Never reuse a
-  claim or repair a bad hit by retrying.
+  invalid data or changed authority. Strict readers withhold on uncertain
+  settlement. The opt-in origin reader may serve independently verified
+  origin bytes after an uncertain fill if the final authority check passes.
+  This does not establish a successful fill. Never reuse a claim or retry it.
 - Optional and required waits cap at 150 and 1,000 ms with 250 ms reserved.
   Omit optional data or fail closed for a required value. A separately
   admitted required reader may bypass a timeout or skip with one bounded
@@ -151,11 +156,12 @@ the open forwarder experiment
 release approvals. Application policy, purge timing and rollout stay with
 their owners. No downstream sign-off is required.
 
-1. **Independent review pending.** Review the change from RC.1 through the
-   pinned source, including the delta after the working pack. Challenge the
-   HTTP boundary, host limits, cache failure cases and open release gates.
-   Reduce any supported-contract failure to a Pulse fixture, fix or explicitly
-   bound it, then repeat affected checks. Reopen scope if a contract changes.
+1. **Independent review held acceptance at `6f66cdd9`.** Recheck PUL-01A
+   against a fresh working pack before accepting scope. The transfer tests
+   cover both deadline orders on seven S3 operations. Copy and LIST reject
+   malformed XML. NODE-01 checks unhandled invalid text on the production
+   launchers. The Fastly conditional KV tests check late failure before and
+   after dispatch. These focused checks do not replace the release gates.
 2. **Release-owner decision pending.** Record accept or hold on the PR with
    owner, date, reviewed source and evidence commit, review link and any
    conditions. Merging the evidence alone does not accept the freeze.

@@ -189,6 +189,8 @@ const shortened=run(create('deadline'),authority(),{deadlineNs:5000000n,onCall:s
 assert.deepEqual(shortened.body,{status:'unknown',reason:'timeout'});
 assert.equal(shortened.calls.find(x=>x.stage==='select').data.timeout,5);
 for (const [stage,fault,reason] of [
+  ['lookup',{status:1,delayMs:10000},'timeout'],['lookup_wait_v2',{status:1,delayMs:10000},'timeout'],
+  ['body_read',{status:1,delayMs:10000},'timeout'],
   ['lookup',{readyDelayMs:10001},'timeout'],['lookup_wait_v2',{bodyDelayMs:10001},'timeout'],
   ['lookup_wait_v2',{metadataLength:2001},'protocol'],['lookup_wait_v2',{metadataLength:2000},null],
   ['body_read',{status:1},'transport'],['body_read',{written:-1},'protocol'],['body_read',{delayMs:10000},'timeout']

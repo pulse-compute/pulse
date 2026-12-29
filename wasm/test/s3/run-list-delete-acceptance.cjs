@@ -26,6 +26,9 @@ function cases() {
   {id:'parallel',route:'/parallel',body:page(),expected:{page:{status:'listed',entries:[],isTruncated:false},removed:{status:'deleted'}}},
  ];
  for(const [id,body] of [
+  ['trailing-reference',page()+'&#32;'],['leading-reference',page().replace('<ListBucketResult','&#x20;<ListBucketResult')],
+  ['bad-declaration-space',page().replace('xml ', 'xml\u00a0')],['bad-namespace-space',page().replace(' xmlns', '\u00a0xmlns')],
+  ['bad-prefix-space',page().replace('<Prefix>', '<Prefix\u00a0>')],['bad-close-space',page().replace('</Prefix>', '</Prefix\u00a0>')],
   ['bad-comment',page().replace('<Prefix>', '<!-- invalid---><Prefix>')],['bad-declaration-case',page().replace('version=', 'VERSION=')],['bad-root-quote',page().replace('01/"',"01/'")],['bad-declaration-quote',page().replace('1.0"',"1.0'")],['invalid-xml','<ListBucketResult>'],['truncated',page().slice(0,-5)],['duplicate-truncated',page().replace('</IsTruncated>','</IsTruncated><IsTruncated>false</IsTruncated>')],
   ['missing-cursor',page().replace('false','true')],['unexpected-cursor',page().replace('</ListBucketResult>','<NextContinuationToken>x</NextContinuationToken></ListBucketResult>')],
   ['wrong-count',page().replace('<KeyCount>0','<KeyCount>1')],['wrong-bucket',page({bucket:'wrong'})],['wrong-prefix',page({prefix:'other/'})],['wrong-max',page({maxKeys:1})],

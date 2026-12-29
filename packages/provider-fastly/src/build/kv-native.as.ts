@@ -42,8 +42,9 @@ function __kv_ready(index: i32, handle: i32): i32 {
   const remaining = __kv_remaining(index); if (remaining <= 0) return remaining;
   const handles = new StaticArray<i32>(1), out = new StaticArray<i32>(1);
   handles[0] = handle; out[0] = -1;
-  if (__kv_select(changetype<usize>(handles), 1, remaining, changetype<usize>(out)) != 0) return -1;
+  const status = __kv_select(changetype<usize>(handles), 1, remaining, changetype<usize>(out));
   const after = __kv_remaining(index); if (after <= 0) return after;
+  if (status != 0) return -1;
   return out[0] == 0 ? 1 : out[0] == -1 ? 0 : -2;
 }
 function __kv_ready_failure(index: i32, ready: i32): i32 { return __kv_failure(index, ready == 0 ? 'timeout' : ready == -2 ? 'protocol' : 'transport'); }
@@ -199,8 +200,11 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
   }
   if (__kv_expired(index)) return;
   const name = __pulse_fastly_utf8(__pulse_fastly_kv_store(index)), storeHandle = new StaticArray<i32>(1);
-  if (fastly_kv_store_open(changetype<usize>(name), name.byteLength, changetype<usize>(storeHandle)) != 0) { __kv_fail(index, 'configuration'); return; }
+  // Check the clock after host calls even on failure. Dispatch alone
+  // distinguishes a preparation timeout from an uncertain mutation.
+  const openStatus = fastly_kv_store_open(changetype<usize>(name), name.byteLength, changetype<usize>(storeHandle));
   if (__kv_expired(index)) return;
+  if (openStatus != 0) { __kv_fail(index, 'configuration'); return; }
   const keyBytes = __pulse_fastly_utf8(key.text), pending = new StaticArray<i32>(1); let status: i32;
   if (__KV_HAS_LIST && kind == 23) {
     const options = __pulse_fastly_value(__pulse_fastly_payload_field(payload, 'options'));
@@ -219,12 +223,13 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
     status = fastly_kv_store_lookup(storeHandle[0], changetype<usize>(keyBytes), keyBytes.byteLength, 0, changetype<usize>(config), changetype<usize>(pending));
   } else if (__KV_HAS_WRITE) {
     const body = new StaticArray<i32>(1), written = new StaticArray<i32>(1);
-    if (fastly_http_body_new(changetype<usize>(body)) != 0) { __kv_fail(index, 'transport'); return; }
-    if (__kv_expired(index)) { __kv_close(body[0]); return; }
+    status = fastly_http_body_new(changetype<usize>(body));
+    if (__kv_expired(index)) { if (status == 0) __kv_close(body[0]); return; }
+    if (status != 0) { __kv_fail(index, 'transport'); return; }
     const bytes = __pulse_fastly_utf8(wire);
     status = fastly_http_body_write(body[0], changetype<usize>(bytes), bytes.byteLength, 0, changetype<usize>(written));
-    if (status != 0 || written[0] != bytes.byteLength) { __kv_close(body[0]); __kv_fail(index, status != 0 ? 'transport' : 'protocol'); return; }
     if (__kv_expired(index)) { __kv_close(body[0]); return; }
+    if (status != 0 || written[0] != bytes.byteLength) { __kv_close(body[0]); __kv_fail(index, status != 0 ? 'transport' : 'protocol'); return; }
     const config = new StaticArray<u64>(4); // 32 zeroed bytes, including padding.
     // One KVInsertOptions record. ADD is a mode, independent of the TTL mask.
     if (kind == 16 || kind == 29) store<u32>(changetype<usize>(config), 1);
@@ -237,7 +242,10 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
     // best-effort close cannot turn uncertain acceptance into rejection.
     if (status != 0) __kv_close(body[0]);
   } else { __kv_fail(index, 'protocol'); return; }
-  if (status != 0) { __kv_fail(index, kind == 23 && status == 2 && (listMask & 2) != 0 ? 'invalid-cursor' : 'transport'); return; }
+  if (status != 0) {
+    if (__kv_expired(index)) return;
+    __kv_fail(index, kind == 23 && status == 2 && (listMask & 2) != 0 ? 'invalid-cursor' : 'transport'); return;
+  }
   __pulse_fastly_pending[index] = pending[0]; __pulse_fastly_pending_mode[index] = PULSE_FASTLY_PENDING_ASYNC;
 }
 function __kv_utf8(data: Uint8Array, length: i32): bool {
@@ -274,7 +282,9 @@ function __kv_read(index: i32, body: i32, generation: u64): i32 {
     // still stop at its own first excess byte.
     const capacity = min<i32>(buffer.length, max + 1) - count;
     written[0] = 0;
-    if (fastly_http_body_read(body, buffer.dataStart + count, capacity, changetype<usize>(written)) != 0) return __kv_failure(index, 'transport');
+    const status = fastly_http_body_read(body, buffer.dataStart + count, capacity, changetype<usize>(written));
+    const left = __kv_remaining(index); if (left <= 0) return __kv_failure(index, left == 0 ? 'timeout' : 'unavailable');
+    if (status != 0) return __kv_failure(index, 'transport');
     if (written[0] < 0 || written[0] > capacity) return __kv_failure(index, 'protocol');
     if (!written[0]) break;
     count += written[0]; if (count > max) return __kv_failure(index, 'too-large');
@@ -329,8 +339,8 @@ function __kv_wait(index: i32): i32 {
   const error = new StaticArray<i32>(1), kind = __pulse_fastly_effect_kind(index);
   if ((__KV_HAS_WRITE || __KV_HAS_DELETE) && kind != 15 && kind != 23) {
     const status = __KV_HAS_DELETE && kind == 22 ? fastly_kv_store_delete_wait(pending, changetype<usize>(error)) : __KV_HAS_WRITE ? fastly_kv_store_insert_wait(pending, changetype<usize>(error)) : 1;
-    if (status != 0) return __kv_failure(index, 'transport');
     const remaining = __kv_remaining(index); if (remaining <= 0) return __kv_failure(index, remaining == 0 ? 'timeout' : 'unavailable');
+    if (status != 0) return __kv_failure(index, 'transport');
     if (kind == 22 && (error[0] == 1 || error[0] == 3)) return __kv_result(error[0] == 1 ? 'deleted' : 'not-found');
     if (error[0] == 1) return __kv_result('stored');
     if (((kind == 16 || kind == 29 || kind == 17) && error[0] == 4) || (kind == 17 && error[0] == 3)) return __kv_result('conflict');
@@ -339,9 +349,9 @@ function __kv_wait(index: i32): i32 {
   }
   const body = new StaticArray<i32>(1), metadata = new Uint8Array(2000), written = new StaticArray<i32>(1), generation = new StaticArray<u64>(1);
   const status = __KV_HAS_LIST && kind == 23 ? fastly_kv_store_list_wait(pending, changetype<usize>(body), changetype<usize>(error)) : __KV_HAS_READ ? fastly_kv_store_lookup_wait_v2(pending, changetype<usize>(body), metadata.dataStart, metadata.length, changetype<usize>(written), changetype<usize>(generation), changetype<usize>(error)) : 1;
-  if (status != 0) return __kv_failure(index, 'transport');
-  if (error[0] != 1) {
+  if (status != 0 || error[0] != 1) {
     const remaining = __kv_remaining(index); if (remaining <= 0) return __kv_failure(index, remaining == 0 ? 'timeout' : 'unavailable');
+    if (status != 0) return __kv_failure(index, 'transport');
     if (error[0] == 3 && kind == 15) return __kv_result('not-found');
     if (error[0] == 2 && kind == 23) return __kv_failure(index, 'invalid-cursor');
     return __kv_failure(index, error[0] == 5 ? 'too-large' : error[0] == 6 ? 'unavailable' : error[0] == 7 ? 'throttled' : 'protocol');

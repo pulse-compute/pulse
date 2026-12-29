@@ -20,4 +20,20 @@ app.post('/prefix',async ctx=>{
   const result=await s3.readPrefix(ctx,'objects','objects/new',{byteLength:input.byteLength,limit:input.limit})
   return ctx.json(result)
 })
+app.post('/list',async ctx=>{
+  const result=await s3.list(ctx,'objects',{maxKeys:1})
+  return ctx.json(result)
+})
+app.post('/delete',async ctx=>{
+  const result=await s3.delete(ctx,'objects','objects/new')
+  return ctx.json(result)
+})
+app.post('/get',async ctx=>{
+  const result=await s3.getText(ctx,'objects','objects/new')
+  return ctx.json(result)
+})
+app.post('/put',async ctx=>{
+  const result=await s3.putText(ctx,'objects','objects/new','hello',{ifNoneMatch:'*'})
+  return ctx.json(result)
+})
 export default app

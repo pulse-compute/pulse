@@ -25,15 +25,15 @@ function main() {
   const authority = createConditionalKvAuthority(() => now);
   authority.stores.set('expiry', new Map());
   const stored = { status: 'stored' }, conflict = { status: 'conflict' };
-  function run(command, fault = () => {}) {
+  function run(command, fault = () => {}, expectedStatus = 200) {
     const calls = [];
     const { response } = executeFastlyNativePlatformCapabilities(guest, {
       request: { method: 'POST', body: JSON.stringify({ key: 'claim', value: 'v', ...command }) },
       conditionalKv: { authority, onCall(stage, data) { calls.push({ stage, data }); return fault(stage); } }
     });
-    assert.equal(response.status, 200);
+    assert.equal(response.status, expectedStatus);
     cases++;
-    return { result: JSON.parse(response.body), seen: stage => calls.filter(c => c.stage === stage).map(c => c.data) };
+    return { result: expectedStatus === 200 ? JSON.parse(response.body) : null, seen: stage => calls.filter(c => c.stage === stage).map(c => c.data) };
   }
   for (const [operation, method] of [['claim', 'insertIfAbsent'], ['revoke', 'putExpiring']]) {
     for (const ttl of seconds) {
@@ -70,6 +70,30 @@ function main() {
       if (status === 'unknown' && reason !== 'protocol') {
         assert.equal(authority.get('expiry', key).expiresAtMs, now + 60000);
       }
+    }
+    // A failed completion can arrive before the timer is observed. Measure
+    // dispatch independently of the result, including committed lost replies.
+    for (const stage of ['open', 'body_new', 'body_write', 'insert', 'select', 'insert_wait']) {
+      const sent = ['insert', 'select', 'insert_wait'].includes(stage);
+      for (const delayMs of [9999, 10000, 10001, 20000]) {
+        const key = 'late-' + cases, label = [operation, stage, delayMs].join('/');
+        const { result, seen } = run({ operation, key, ttl: 60 },
+          s => s === stage ? { delayMs, status: 1, commit: true } : undefined, delayMs === 20000 ? 504 : 200);
+        assert.equal(seen(stage).length, 1, label);
+        assert.equal(seen('insert').length, sent ? 1 : 0, label);
+        assert.equal(Boolean(authority.get('expiry', key)), sent, label);
+        if (delayMs < 20000) assert.deepEqual(result, {
+          status: sent ? 'unknown' : 'not-stored',
+          reason: delayMs >= 10000 ? 'timeout' : stage === 'open' ? 'configuration' : 'transport'
+        }, label);
+      }
+    }
+    for (const delayMs of [9999, 10000, 10001]) {
+      const key = 'success-' + cases;
+      const { result, seen } = run({ operation, key, ttl: 60 }, s => s === 'insert_wait' ? { delayMs } : undefined);
+      assert.deepEqual(result, delayMs < 10000 ? stored : { status: 'unknown', reason: 'timeout' });
+      assert.equal(seen('insert').length, 1);
+      assert.ok(authority.get('expiry', key));
     }
     assert.deepEqual(run({ operation, ttl: 60 }, s => s === 'insert' ? { kvError: 4 } : undefined).result,
       operation === 'claim' ? conflict : { status: 'unknown', reason: 'protocol' });

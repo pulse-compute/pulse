@@ -32,7 +32,10 @@ function cases() {
     rows.push({route:'/sign',input:{...ticket,...extra},expected:failure('invalid-options')});
   for(const extra of [{source:'objects/new'},{source:'a/../b'},{tag:'*'},{tag:'W/"v1"'},{tag:'"a","b"'},{tag:'"bad\n"'}])
     rows.push({route:'/copy',input:{...input,...extra},expected:{status:'not-copied',reason:'invalid-options'}});
-  for(const body of ['','<Error/>','<CopyObjectResult><ETag>a</ETag><Error/></CopyObjectResult>',
+  rows.push({...copy,body:' \t'+copy.body.replace('<ETag>', '<ETag\n>').replace('new','n&#101;w')+'\r\n',expected:{status:'copied'}});
+  for(const body of [copy.body+'&#32;', '&#x20;'+copy.body, copy.body+'\u00a0',
+    copy.body.replace('<ETag>', '<ETag\u00a0>'),copy.body.replace('</ETag>', '</ETag\u00a0>'),
+    '','<Error/>','<CopyObjectResult><ETag>a</ETag><Error/></CopyObjectResult>',
     '<CopyObjectResult><ETag>x</ETag>','<CopyObjectResult/>','x'.repeat(16385)]) rows.push({...copy,body,expected:unknown});
   for(const extra of [{limit:0},{limit:1048577},{byteLength:0},{byteLength:1.5}])
     rows.push({route:'/prefix',input:{...prefix.input,...extra},expected:failure('invalid-options')});
@@ -56,6 +59,47 @@ function verify(url,method,h,extra,payload) {
   const signature=crypto.createHmac('sha256',key).update(['AWS4-HMAC-SHA256',date,scope,hash(canonical)].join('\n')).digest('hex');
   assert(h.authorization==='AWS4-HMAC-SHA256 Credential='+secrets.S3_ACCESS_KEY_ID+'/'+scope+', SignedHeaders='+names.join(';')+', Signature='+signature);
 }
+// Observe the first wait on the dispatched origin handle, excluding request-body
+// reads. The final result alone cannot detect a generic wait consuming the budget.
+function verifyDeadlines(api, project) {
+  const { bindings, maxDurationMs } = project.providerConfig;
+  const { endpoint, bucket, timeoutMs } = bindings.s3.objects;
+  const budget = Math.min(timeoutMs, maxDurationMs);
+  const fastly = api.compileFastly(project);
+  const list = {route:'/list',method:'GET',status:200,body:
+    '<ListBucketResult><Name>o1-fixture</Name><EncodingType>url</EncodingType><Prefix/>'+
+    '<MaxKeys>1</MaxKeys><IsTruncated>false</IsTruncated><KeyCount>0</KeyCount></ListBucketResult>'};
+  let executions = 0;
+  for (const [row, success] of [[copy,'copied'],[prefix,'found'],[list,'listed'],[head,'found'],
+    [{route:'/delete',method:'DELETE',status:204,body:''},'deleted'],
+    [{route:'/get',method:'GET',status:200,body:'hello'},'found'],
+    [{route:'/put',method:'PUT',status:200,body:''},'stored']]) {
+    const key = row === head ? 'stage/one' : row === list ? '?encoding-type=url&list-type=2&max-keys=1&prefix=' : 'objects/new';
+    const request = {method:'POST',path:row.route,body:JSON.stringify(row.input || {})};
+    for (const delayMs of [0, 50, 100, 101, 250, 1500]) {
+      const label = [row.route, timeoutMs, maxDurationMs, delayMs].join('/');
+      const fixtures = { [row.method+' '+endpoint+'/'+bucket+'/'+key]: {
+        delayMs, status:row.status, body:row.body, headers:row.headers || [['content-length',String(Buffer.byteLength(row.body))]]
+      }};
+      const { trace, response, monotonicMs } = api.executeFastlyNativePlatformCapabilities(fastly,
+        {request, fixtures, secrets, secretStore:bindings.secretStore, clockUnixSeconds:1369353600});
+      const sends = trace.filter(t => t.name === 'send_async');
+      assert.equal(sends.length, 1, label);
+      const waits = trace.filter(t => t.name === 'select' && t.handles.includes(sends[0].pendingHandle));
+      assert.deepEqual(waits.map(t => t.timeout), [budget], label);
+      assert.equal(monotonicMs, Math.min(delayMs, budget), label);
+      assert.equal(response.status, delayMs >= maxDurationMs && maxDurationMs <= timeoutMs ? 504 : 200, label);
+      if (response.status === 200) {
+        const value = JSON.parse(response.body);
+        if (delayMs < budget) assert.equal(value.status, success, label);
+        else assert.deepEqual(value, {status: ['PUT','DELETE'].includes(row.method) ? 'unknown' : 'failed', reason:'timeout'}, label);
+      }
+      executions++;
+    }
+  }
+  return executions;
+}
+
 async function main(options={}) {
  const api=acceptanceToolchain(options.packedRoot),cwd=options.cwd||fs.mkdtempSync(path.join(__dirname,'.transfer-'));
  try {
@@ -65,8 +109,17 @@ async function main(options={}) {
   const bindings=structuredClone(require('./o1/bindings.json'));for(const provider of ['node','fastly'])Object.assign(bindings[provider].bindings.s3.objects,{timeoutMs:10000,maxTextBytes:1048576,signedUploadPrefix:'stage/'});
   const config={pulse:{entry:'src/index.ts',defaultProfile:'node-native',strict:false,crypto:['SHA-256','HMAC-SHA256']}};
   for(const provider of ['node','fastly'])for(const target of ['native','javascript'])config[`${provider}-${target}`]={host:provider,target,schemas:{maxBytes:12648448},[provider]:bindings[provider]};
+  const deadlines = ['binding-first','request-first'];
+  for (const name of deadlines) {
+    const profile = structuredClone(config['fastly-native']);
+    profile.fastly.maxDurationMs = name === 'binding-first' ? 1000 : 100;
+    profile.fastly.bindings.s3.objects.timeoutMs = name === 'binding-first' ? 100 : 1000;
+    config[name] = profile;
+  }
   fs.writeFileSync(path.join(cwd,'.pulse/config.ts'),`import {defineConfig} from '@pulse-compute/pulse'\nexport default defineConfig((_scope)=>(${JSON.stringify(config)}))`);
   const projects=Object.fromEntries(Object.keys(config).filter(k=>k!=='pulse').map(profile=>[profile,api.resolveProject({cwd,profile})]));
+  const deadlineExecutions = deadlines.reduce((n, name) => n + verifyDeadlines(api, projects[name]), 0);
+  assert.equal(deadlineExecutions, 84);
   const node=api.compileNativeProjectInMemory(projects['node-native']),fastly=api.compileFastly(projects['fastly-native']),js=api.prepareJavascriptApplication(projects['node-javascript']);
   assert.equal(api.inspectProject(projects['fastly-javascript']).provider.targetSupport.project.status,'blocked');
   let executions=0;
@@ -114,7 +167,7 @@ async function main(options={}) {
    assert(!JSON.stringify(result).includes(secrets.S3_SECRET_ACCESS_KEY));
    executions++;
   }
-  const evidence={status:'passed',cases:cases().length,executions,targets:['node-native','node-javascript','fastly-native']};
+  const evidence={status:'passed',cases:cases().length,executions,deadlineExecutions,targets:['node-native','node-javascript','fastly-native']};
   if(!options.quiet) console.log(JSON.stringify(evidence));
   return evidence;
  } finally { if(!options.cwd) fs.rmSync(cwd,{recursive:true,force:true}); }
