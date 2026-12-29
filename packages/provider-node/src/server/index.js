@@ -13,10 +13,11 @@ const { loadBuild } = require('./build.js');
 const { createLauncherObservation } = require('./observation.js');
 const { selectAdmissionPartition } = require('./admission.js');
 
-function safeError(response, error) {
+function safeError(response, error, target) {
   if (response.destroyed) return;
   if (response.headersSent) { response.destroy(); return; }
-  const status = statusForError(error);
+  const status = target === 'native' && error?.code === 'PULSE_REQUEST_BODY_INVALID_UTF8'
+    ? 400 : statusForError(error);
   response.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' });
   response.end(status === 504 ? 'Gateway Timeout' : status === 413 ? 'Payload Too Large' : status === 400 ? 'Bad Request' : 'Internal Server Error');
 }
@@ -134,7 +135,7 @@ function createNodeLauncher(input) {
         ? javascript(request, response, controller.signal, scope)
         : native(request, response, controller.signal, scope);
       let failed = false;
-      Promise.resolve(run).catch(error => { failed = true; safeError(response, error); }).finally(() => {
+      Promise.resolve(run).catch(error => { failed = true; safeError(response, error, options.target); }).finally(() => {
         request.removeListener('aborted', disconnect); response.removeListener('close', closed);
         controller.signal.removeEventListener('abort', cancelled);
         active.delete(controller);

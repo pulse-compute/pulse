@@ -43,21 +43,23 @@ function decodeXml(value) {
   }
   return output;
 }
+// XML S excludes other Unicode whitespace. Outside the root the raw bytes
+// must already be whitespace, even if a reference would decode to a space.
+const xmlWhitespace = /^[ \t\r\n]*$/;
 function xmlTree(text, expected = 'ListBucketResult') {
   if (typeof text !== 'string' || !text.isWellFormed() || bytes(text) > S3_LIMITS.listBytes || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u.test(text)) throw Error('protocol');
   text = text.replace(/\r\n?/g, '\n');
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   if (text.slice(i, i + 5) === '<?xml') {
-    const end = text.indexOf('?>', i); if (end < 0 || !/^<\?xml\s+version=(?:"1\.0"|'1\.0')(?:\s+encoding=(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:\s+standalone=(?:"(?:yes|no)"|'(?:yes|no)'))?\s*\?>$/.test(text.slice(i, end + 2))) throw Error('protocol'); i = end + 2;
+    const end = text.indexOf('?>', i); if (end < 0 || !/^<\?xml[ \t\r\n]+version=(?:"1\.0"|'1\.0')(?:[ \t\r\n]+encoding=(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:[ \t\r\n]+standalone=(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*\?>$/.test(text.slice(i, end + 2))) throw Error('protocol'); i = end + 2;
   }
   const stack = []; let root, count = 0;
   while (i < text.length) {
     if (text[i] !== '<') {
       const next = text.indexOf('<', i), end = next < 0 ? text.length : next;
       const raw = text.slice(i, end); if (raw.includes(']]>')) throw Error('protocol');
-      const value = decodeXml(raw);
-      if (stack.length) stack[stack.length - 1].text += value;
-      else if (value.trim()) throw Error('protocol');
+      if (stack.length) stack[stack.length - 1].text += decodeXml(raw);
+      else if (!xmlWhitespace.test(raw)) throw Error('protocol');
       i = end; continue;
     }
     if (text.slice(i, i + 4) === '<!--') {
@@ -65,14 +67,18 @@ function xmlTree(text, expected = 'ListBucketResult') {
     }
     const end = text.indexOf('>', i + 1); if (end < 0) throw Error('protocol');
     const tag = text.slice(i + 1, end); i = end + 1;
-    if (tag[0] === '/') { const name = tag.slice(1).trimEnd(); if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name) || !stack.length || stack.pop().name !== name) throw Error('protocol'); continue; }
-    const m = /^([A-Za-z][A-Za-z0-9]*)(\s+xmlns=(?:"http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/"|'http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/'))?\s*(\/)?$/.exec(tag);
+    if (tag[0] === '/') {
+      const close = /^\/([A-Za-z][A-Za-z0-9]*)[ \t\r\n]*$/.exec(tag);
+      if (!close || !stack.length || stack.pop().name !== close[1]) throw Error('protocol');
+      continue;
+    }
+    const m = /^([A-Za-z][A-Za-z0-9]*)([ \t\r\n]+xmlns=(?:"http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/"|'http:\/\/s3\.amazonaws\.com\/doc\/2006-03-01\/'))?[ \t\r\n]*(\/)?$/.exec(tag);
     if (!m || (m[2] && stack.length) || ++count > 16016 || stack.length >= 8) throw Error('protocol');
     const node = { name: m[1], text: '', children: [] };
     if (stack.length) stack[stack.length - 1].children.push(node); else { if (root) throw Error('protocol'); root = node; }
     if (!m[3]) stack.push(node);
   }
-  if (stack.length || !root || root.name !== expected || root.text.trim()) throw Error('protocol');
+  if (stack.length || !root || root.name !== expected || !xmlWhitespace.test(root.text)) throw Error('protocol');
   return root;
 }
 function field(node, name, required = true) {
@@ -89,7 +95,7 @@ function parseList(text, options, bucket) {
     const truncated = field(root, 'IsTruncated'), token = field(root, 'NextContinuationToken', false);
     if (!['true', 'false'].includes(truncated) || (truncated === 'true' ? !scalar(token, S3_LIMITS.tokenBytes) || !token.length || token === options.continuationToken : token !== undefined)) return null;
     const entries = root.children.filter(c => c.name === 'Contents').map(node => {
-      if (node.text.trim()) throw Error('protocol');
+      if (!xmlWhitespace.test(node.text)) throw Error('protocol');
       const key = decodeURIComponent(field(node, 'Key')), byteLength = decimal(field(node, 'Size')), etag = field(node, 'ETag', false);
       if (!scalar(key, S3_LIMITS.keyBytes) || !key.length || !key.startsWith(options.prefix) || etag !== undefined && (!scalar(etag, S3_LIMITS.metadataBytes) || !etag.length)) throw Error('protocol');
       return Object.freeze({ key, byteLength, ...(etag === undefined ? {} : { etag }) });

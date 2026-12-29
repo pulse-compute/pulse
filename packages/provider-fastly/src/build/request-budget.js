@@ -1,8 +1,7 @@
 'use strict';
-const { KV_CONDITIONAL_KINDS } = require('./kv-native.js');
 const {normalizeRequestDuration} = require('@pulse-compute/runtime/host');
 
-function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounting, options) {
+function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounting, options, operationWaitKinds) {
   const { boundedWait, timeoutDiagnostics } = require('./request-budget-source.js').budgetOptions(options);
   const ms = normalizeRequestDuration(duration);
   if (ms === undefined) return input;
@@ -28,10 +27,13 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
   replace('function host_effect_begin(effectIndex: i32, payload: i32): void {', `function host_effect_begin(effectIndex: i32, payload: i32): void {\n  if (!__request_check(effectIndex${timeoutDiagnostics ? ', 1' : ''})) return;`);
   replace('function __pulse_invocation_settle(index: i32, ticket: i32, result: i32): i32 {', `function __pulse_invocation_settle(index: i32, ticket: i32, result: i32): i32 {\n  if (!__request_check(index${timeoutDiagnostics ? ', 3' : ''})) return 0;`);
   replace('  let runStatus = pulse_start()', '  if (!__request_check()) { __request_send_timeout(); return; }\n  let runStatus = pulse_start()');
+  // S3 and conditional KV wait on the earlier operation/request deadline.
+  // A generic select first would consume the handler's recovery time.
+  const genericWait = operationWaitKinds.map(kind => 'kind != ' + kind).join(' && ') || 'true';
   replace('function __pulse_fastly_resolve_effect(effectIndex: i32): i32 {', `function __pulse_fastly_resolve_effect(effectIndex: i32): i32 {
   if (!__request_check(effectIndex)) return 0;
   const kind = __pulse_fastly_effect_kind(effectIndex);
-  if (unchecked(__pulse_fastly_pending_mode[effectIndex]) == PULSE_FASTLY_PENDING_ASYNC && !(kind == 1 && __pulse_fetch_has_deadlines()) && kind != 12 && kind != 13 && kind != 14 && kind != 28 && kind != 21 && ${plan.effects.filter(e=>KV_CONDITIONAL_KINDS.includes(e.kind)).map(e=>'effectIndex != '+plan.effects.indexOf(e)).join(' && ')||'true'}) {
+  if (unchecked(__pulse_fastly_pending_mode[effectIndex]) == PULSE_FASTLY_PENDING_ASYNC && !(kind == 1 && __pulse_fetch_has_deadlines()) && ${genericWait}) {
     if (!__request_wait(unchecked(__pulse_fastly_pending[effectIndex]), effectIndex)) return 0;
   }`);
   replace('function __pulse_fastly_body_read_ready(handle: i32, effectIndex: i32): bool { return true }', 'function __pulse_fastly_body_read_ready(handle: i32, effectIndex: i32): bool { return __request_wait(handle, effectIndex) }');
