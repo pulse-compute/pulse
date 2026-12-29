@@ -15,10 +15,10 @@ require('./assert-fastly-safe-structured-logging.cjs').main();
 require('./assert-fastly-kv-list-delete.cjs').main();
 require('./assert-fastly-kv-expiry.cjs').main();
 const filename = path.join(__dirname, '../kv/k2/consumer.ts');
-function compile(source, fileName = filename) {
+function compile(source, fileName = filename, maxDurationMs) {
   const compiled = compileCanonicalSource(source, { fileName, strict: false, schemaBundle: buildCanonicalSchemaBundle([], {maxBytes:262144}) });
   const plan = buildCanonicalNativePlan(compiled);
-  return platform.compileFastlyNativePlatformCapabilitiesPlan(plan, {cwd:root,bindings:{kv:{catalog:'catalog'}}});
+  return platform.compileFastlyNativePlatformCapabilitiesPlan(plan, {cwd:root,bindings:{kv:{catalog:'catalog'}},maxDurationMs});
 }
 const native = compile(fs.readFileSync(filename, 'utf8'));
 assert.ok(native.inspection.imports.some(x => x.module === 'fastly_async_io' && x.name === 'select'));
@@ -27,7 +27,7 @@ assert.equal(native.manifest.policy.javascriptRuntime, false);
 assert.equal(native.inspection.imports.some(x => /pulse_host|js_compute|env/.test(x.module)), false);
 function authority() { const a = createConditionalKvAuthority(); a.stores.set('catalog', new Map()); return a; }
 let cases = 0;
-function run(command, a = authority(), options = {}, compiled = native) {
+function run(command, a = authority(), options = {}, compiled = native, expectedStatus = 200) {
   const calls = [];
   let result;
   try { result = mock.executeFastlyNativePlatformCapabilities(compiled, {
@@ -35,10 +35,10 @@ function run(command, a = authority(), options = {}, compiled = native) {
     conditionalKv:{...options, authority:a, onCall(stage, data) { calls.push({stage,data}); return options.onCall?.(stage,data); }},
     signal:options.signal, handleStarts:options.handleStarts
   }); } catch (error) { error.message += ` (case ${cases}: ${command.operation} ${String(command.key).slice(0,40)})`; throw error; }
-  assert.equal(result.response.status, 200);
+  assert.equal(result.response.status, expectedStatus);
   assert.equal(result.kvEvidence.bodyFixtures.size, 0, 'acquired read bodies must be closed on every outcome');
   cases++;
-  return { body:JSON.parse(result.response.body), calls, result };
+  return { body:expectedStatus === 200 ? JSON.parse(result.response.body) : null, calls, result };
 }
 const create = (key, value = null) => ({operation:'create',key,value});
 const get = key => ({operation:'get',key});
@@ -198,6 +198,35 @@ for (const [stage,fault,reason] of [
   const store=authority();store.seed('catalog','read',codec.encodeConditionalKvValue(null),1n);
   const r=run(get('read'),store,{onCall:s=>s===stage?fault:undefined});
   if(reason) assert.deepEqual(r.body,{status:'failed',reason}); else assert.equal(r.body.status,'found');
+}
+// A successful lookup transfers a body even when its metadata is unusable.
+// The operation deadline wins at 10 s. The request deadline wins at 20 s.
+const budgetedRead = compile(fs.readFileSync(filename, 'utf8'), filename, 20000);
+for (const metadataLength of [2000, 2001, 0xffffffff]) {
+  for (const delayMs of [9999, 10000, 10001, 20000]) {
+    const store = authority();
+    store.seed('catalog', 'read', codec.encodeConditionalKvValue('value'), 1n);
+    const label = 'metadata=' + metadataLength + ' delayMs=' + delayMs;
+    const status = delayMs === 20000 ? 504 : 200;
+    const {body, calls, result} = run(get('read'), store, {
+      onCall: stage => stage === 'lookup_wait_v2' ? {delayMs, metadataLength} : undefined
+    }, budgetedRead, status);
+    const count = stage => calls.filter(call => call.stage === stage).length;
+    assert.equal(count('lookup'), 1, label);
+    assert.equal(count('lookup_wait_v2'), 1, label);
+    assert.equal(count('body_close'), 1, label);
+    assert.equal(result.kvEvidence.pending.size, 0, label);
+    assert.equal(result.monotonicMs, delayMs, label);
+    if (delayMs < 10000 && metadataLength === 2000) {
+      assert.equal(body.status, 'found', label);
+      assert.equal(body.value, 'value', label);
+      assert.ok(count('body_read') > 0, label);
+    } else {
+      assert.equal(count('body_read'), 0, label);
+      if (status === 504) assert.equal(result.instance.exports.pulse_fastly_request_expired(), 1, label);
+      else assert.deepEqual(body, {status:'failed', reason:delayMs < 10000 ? 'protocol' : 'timeout'}, label);
+    }
+  }
 }
 for(const stage of ['open','insert','insert_wait']) {
   const controller=new AbortController(), store=authority();

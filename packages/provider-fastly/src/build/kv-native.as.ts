@@ -349,8 +349,15 @@ function __kv_wait(index: i32): i32 {
   }
   const body = new StaticArray<i32>(1), metadata = new Uint8Array(2000), written = new StaticArray<i32>(1), generation = new StaticArray<u64>(1);
   const status = __KV_HAS_LIST && kind == 23 ? fastly_kv_store_list_wait(pending, changetype<usize>(body), changetype<usize>(error)) : __KV_HAS_READ ? fastly_kv_store_lookup_wait_v2(pending, changetype<usize>(body), metadata.dataStart, metadata.length, changetype<usize>(written), changetype<usize>(generation), changetype<usize>(error)) : 1;
-  if (status != 0 || error[0] != 1) {
-    const remaining = __kv_remaining(index); if (remaining <= 0) return __kv_failure(index, remaining == 0 ? 'timeout' : 'unavailable');
+  // The wait can consume the remaining budget. Only a successful wait
+  // transfers a body, which we must release even if its metadata is unusable.
+  const acquired = status == 0 && error[0] == 1;
+  const left = __kv_remaining(index);
+  if (left <= 0) {
+    if (acquired) __kv_close(body[0]);
+    return __kv_failure(index, left == 0 ? 'timeout' : 'unavailable');
+  }
+  if (!acquired) {
     if (status != 0) return __kv_failure(index, 'transport');
     if (error[0] == 3 && kind == 15) return __kv_result('not-found');
     if (error[0] == 2 && kind == 23) return __kv_failure(index, 'invalid-cursor');
