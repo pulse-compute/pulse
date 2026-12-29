@@ -3,7 +3,9 @@
 // Capture depends only on the shared admission/audit contract. Replay needs no
 // provider, package source, configuration values, or executable package code.
 const { copyData, canonicalJson: json, sha256, fail } = require('./data');
-const contract = require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions;
+// Resolve it only once host evidence exists: replaying any other capsule must not
+// load the provider toolchain contract.
+const hostContract = () => require('@pulse-compute/wasm-contracts/provider/toolchain').hostExtensions;
 const reader = { returningWait: 'bounded-wait.v1' };
 const collections = ['hostContributions', 'hostUseSites', 'hostAudits'];
 const complete = count => ({ status: 'complete', observed: count, expected: count, reason: null });
@@ -14,6 +16,7 @@ const definition = row => Object.hasOwn(row, 'definition') ? { definition: row.d
 const descriptor = row => ({ id: row.contributionId, package: row.package, contractId: row.contractId,
   version: row.protocol, operation: row.operation, target: row.target, service: row.service, entry: row.entry, sha256: row.sourceSha256, ...definition(row) });
 function capture(input, artifacts, artifact, bytes) {
+  const contract = hostContract();
   const data = copyData(input);
   if (data.finalWasmSha256 !== artifact.sha256 || sha256(bytes) !== artifact.sha256) fail('REPORT_HOST_IDENTITY');
   const audited = contract.auditWasm(bytes, data.importPolicy, reader);
@@ -44,6 +47,7 @@ function addInventory(capsule, prepared, evidenceIds, source) {
   const data = prepared.hostEvidence, artifactId = capsule.context.primaryArtifactId;
   for (const name of collections) { capsule[name] = []; capsule.coverage[name] = data || Array.isArray(effects) && !used.length ? complete(0) : unknown(); }
   if (!data) return;
+  const contract = hostContract();
   const packageVersion = name => {
     const versions = [...new Set((prepared.reportPackageVersions || []).filter(p => p.name === name).map(p => p.version))];
     return versions.length === 1 ? versions[0] : null;
@@ -103,6 +107,7 @@ function check(c, maps, { ensure, coverage, same, stableReportId: id }) {
     ensure((row.source === null) === (row.sourceBasis === 'not-recorded'), 'REPORT_HOST_IDENTITY');
   }
   for (const audit of c.hostAudits) {
+    const contract = hostContract();
     ensure(audit.artifactId === c.context.primaryArtifactId && audit.id === id('host-audit', audit.artifactId)
       && audit.evidenceIds.length > 0, 'REPORT_HOST_IDENTITY');
     coverage(audit.importCoverage, audit.observedImports.length);

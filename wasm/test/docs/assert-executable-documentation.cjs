@@ -59,7 +59,7 @@ const examples = Object.freeze([
     id: '05-fastly-capabilities',
     provider: 'fastly',
     guestWasmBytes: 5181,
-    providerWasmBytes: 46756,
+    providerWasmBytes: 46826,
     wasiImports: ['clock_time_get', 'fd_write'],
     capabilities: [
       'config.get',
