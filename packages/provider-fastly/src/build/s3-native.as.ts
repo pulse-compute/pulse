@@ -312,6 +312,11 @@ function __s3_read_response(index: i32, response: i32, body: i32, status: i32): 
   const sizeValue = new __PulseFastlyValue(); sizeValue.kind = PULSE_VALUE_NUMBER; sizeValue.number = length;
   __s3_set(result, 'byteLength', __pulse_fastly_put(sizeValue)); return result;
 }
+function __s3_wait_transport_failure(index: i32): i32 {
+  // A failed acknowledgement wait also consumes the upload budget.
+  const expired = __s3_upload_enabled && __pulse_fastly_effect_kind(index) == 28 && __s3_remaining(index) == 0;
+  return __s3_failure(index, expired ? 'timeout' : 'transport');
+}
 function __pulse_fastly_s3_wait(index: i32): i32 {
   if (__pulse_fastly_pending_mode[index] == PULSE_FASTLY_PENDING_READY) return __pulse_fastly_wait_ready(index);
   const pending = __pulse_fastly_pending[index], detail = new StaticArray<i32>(__PULSE_SEND_ERROR_DETAIL_WORDS), done = new StaticArray<i32>(1);
@@ -319,10 +324,11 @@ function __pulse_fastly_s3_wait(index: i32): i32 {
   __pulse_fastly_pending_mode[index] = PULSE_FASTLY_PENDING_NONE; __pulse_fastly_pending[index] = 0;
   while (true) {
     const ready = __s3_wait_ready(index, pending);
-    if (ready <= 0) return __s3_failure(index, ready == 0 ? 'timeout' : 'transport');
+    if (ready == 0) return __s3_failure(index, 'timeout');
+    if (ready < 0) return __s3_wait_transport_failure(index);
     done[0] = 0; __pulse_send_error_detail_reset(changetype<usize>(detail));
     const status = __s3_poll(pending, changetype<usize>(detail), changetype<usize>(done), changetype<usize>(response), changetype<usize>(body));
-    if (status != 0) { __pulse_transport_capture(index, status, 'poll', changetype<usize>(detail)); return __s3_failure(index, 'transport'); }
+    if (status != 0) { __pulse_transport_capture(index, status, 'poll', changetype<usize>(detail)); return __s3_wait_transport_failure(index); }
     if (done[0] != 0) break;
   }
   let result: i32;

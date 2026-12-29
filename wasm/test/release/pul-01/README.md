@@ -157,16 +157,24 @@ release approvals. Application policy, purge timing and rollout stay with
 their owners. No downstream sign-off is required.
 
 1. **Re-review held acceptance at `093cef04` (#715).** Independently
-   recheck PUL-01A through PUL-01D on one fresh working pack. On Fastly
-   Native, a failed or regressing request clock must end the invocation
-   before another mutation.
-   Framing an upload must leave time to dispatch it. Keep both deadline orders
+   recheck PUL-01A through PUL-01F on one fresh working pack. In the Fastly
+   Native fixture, inject one failed or regressing conditional KV clock
+   sample. Verify a 504 and no subsequent mutation even if the clock recovers.
+   With a healthy clock, a shorter operation timeout must leave the handler
+   its remaining request time.
+   Check the upload deadline after framing, readiness and input release.
+   Verify the next read, write or normal finish starts before expiry.
+   A failed acknowledgement wait that consumes the operation budget leaves
+   the outcome unknown with reason `timeout`. Keep both deadline orders
    for all seven S3 operations. Check copy byte order marks, echoed LIST
    cursors, error responses and long keys on both Node targets and Fastly
    Native. Preserve the NODE-01 invalid text and conditional write controls.
    For Fastly KV reads, check oversized metadata at 9,999 ms (protocol),
    10,000 and 10,001 ms (timeout), and the 20,000 ms request deadline (504).
    Each rejected read must close the acquired body once without reading it.
+   Separately compare hosted KV reads, uploads and paginated LIST with
+   independent provider observations. Record startup failures and the
+   readback window. A missing object after a timeout does not prove rollback.
 2. **Release-owner decision pending.** Record accept or hold on the PR with
    owner, date, reviewed source and evidence commit, review link and any
    conditions. Merging the evidence alone does not accept the freeze.

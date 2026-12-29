@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 // Framing is the last hostcall before the streaming send. Expiry there is
 // still pre-dispatch and must not transfer either input or writer ownership.
-function framingCases(tc, wasm, secrets, fastly, record) {
+function deadlineCases(tc, wasm, secrets, fastly, record) {
   const { endpoint, bucket, timeoutMs } = fastly.bindings.s3.objects;
   const { maxDurationMs } = fastly;
   assert(timeoutMs < maxDurationMs);
@@ -31,6 +31,57 @@ function framingCases(tc, wasm, secrets, fastly, record) {
     if (status === 200) assert.deepEqual(JSON.parse(result.response.body),
       dispatches ? { status: 'stored', byteLength: 3 } : { status: 'not-stored', reason: 'timeout' });
     record?.({ profile: 'fastly-native-abi', mode: 'framing-' + delayMs, status, dispatches });
+  }
+  // A correct timeout response alone cannot rule out late I/O. Delay the
+  // actual readiness, release or failed acknowledgement hostcall and check
+  // which operations the guest then starts on the claimed handles.
+  for (const phase of ['input-ready', 'writer-ready', 'eof', 'input-close', 'ack-select', 'ack-poll']) {
+    const ack = phase.startsWith('ack-');
+    for (const delayMs of [timeoutMs - 1, timeoutMs, maxDurationMs]) {
+      const mode = phase + '-' + delayMs;
+      const expired = delayMs >= timeoutMs;
+      let writer, inputRead = false, delayed = false;
+      const result = tc.executeFastlyNativePlatformCapabilities({ wasm }, {
+        request: { method: 'POST', path: '/', body: 'abc', headers: [['content-length', '3'], ['x-object-key', 'proof']] },
+        secrets, secretStore: fastly.bindings.secretStore, traceBodyIo: true,
+        fixtures: { [endpoint + '/' + bucket + '/proof']: {
+          status: 200, headers: { 'content-length': '0' }, body: '', transportStatus: phase === 'ack-poll' ? 1 : 0
+        } },
+        asyncSelectFault: phase === 'ack-select' ? () => ({ status: 1 }) : undefined,
+        afterHostcall({ module, name, args, result, trace, advance }) {
+          if (name === 'send_async_streaming') writer = args[1];
+          if (delayed) return;
+          const input = module === 'fastly_http_body' && args[0] === 2;
+          if (input && name === 'read') inputRead = true;
+          if ((phase === 'input-ready' && name === 'is_ready' && args[0] === 2) ||
+              (phase === 'writer-ready' && name === 'is_ready' && args[0] === writer && inputRead) ||
+              (phase === 'eof' && input && name === 'read' && trace.at(-1).bytes === 0) ||
+              (phase === 'input-close' && input && name === 'close') ||
+              (phase === 'ack-select' && name === 'select' && result !== 0) ||
+              (phase === 'ack-poll' && name === 'pending_req_poll_v2' && result !== 0)) {
+            advance(delayMs);
+            delayed = true;
+          }
+        }
+      });
+      assert(delayed, mode);
+      assert.equal(result.outboundRequests.length, 1, mode);
+      const io = result.trace.filter(x => x.module === 'fastly_http_body');
+      assert.equal(io.filter(x => x.handle === 2 && x.name === 'close').length, 1, mode);
+      for (const x of io) {
+        if ((x.name === 'read' && x.handle === 2) || (x.name === 'write' && x.handle === writer))
+          assert(x.now < timeoutMs, mode + ' late ' + x.name);
+      }
+      const finish = io.filter(x => x.handle === writer && ['close', 'abandon'].includes(x.name)).map(x => x.name);
+      assert.deepEqual(finish, [expired && !ack ? 'abandon' : 'close'], mode);
+      assert.deepEqual(result.forwardingResources, { bodies: 0, responses: 0 });
+      assert.equal(result.transportResources.outboundRequests, 0);
+      const status = result.response.status;
+      assert.equal(status, delayMs === maxDurationMs ? 504 : 200, mode);
+      if (status === 200) assert.deepEqual(JSON.parse(result.response.body),
+        expired || ack ? { status: 'unknown', reason: expired ? 'timeout' : 'transport' } : { status: 'stored', byteLength: 3 }, mode);
+      record?.({ profile: 'fastly-native-abi', mode, status, finish });
+    }
   }
 }
 
@@ -161,4 +212,4 @@ function abiCases(tc, wasm, secrets, cap, record) {
     record({ profile: 'fastly-native-abi', mode: 'disconnect-' + phase, recovered: true });
   }
 }
-module.exports = { abiCases, framingCases };
+module.exports = { abiCases, deadlineCases };

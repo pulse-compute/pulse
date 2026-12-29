@@ -10,7 +10,8 @@
 let __kv_request_deadline: i64 = -1;
 // Host embedding seam, in monotonic nanoseconds; never exposed through ctx.
 export function pulse_fastly_kv_request_deadline(deadline: i64): void { __kv_request_deadline = deadline; }
-function __kv_clock(): i64 {
+function __kv_clock(): i64 { return __kv_host_clock(); }
+function __kv_host_clock(): i64 {
   const out = new StaticArray<i64>(1);
   return wasi_snapshot_preview1_clock_time_get(1, 1, changetype<usize>(out)) == 0 ? out[0] : -1;
 }
