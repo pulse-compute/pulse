@@ -1,11 +1,11 @@
 # PUL-01 · RC.2 architecture freeze proposal
 
-**29 December 2026 · Independent review held acceptance. PUL-01A requires re-review.**
+**29 December 2026 · Independent re-review held acceptance at PUL-01A.**
 
 Recommend holding the current API, target matrix and package boundaries fixed.
 The original standalone reproduction below covers buffered HTTP overflow.
-The independent review found four implementation defects. PUL-01A repairs
-them within the proposed contracts. Release qualification remains open.
+The four original reproductions passed on PUL-01A. Wider checks exposed
+additional storage failures. Release qualification remains open.
 
 | Decision input | Identity |
 | --- | --- |
@@ -156,12 +156,14 @@ the open forwarder experiment
 release approvals. Application policy, purge timing and rollout stay with
 their owners. No downstream sign-off is required.
 
-1. **Independent review held acceptance at `6f66cdd9`.** Recheck PUL-01A
-   against a fresh working pack before accepting scope. The transfer tests
-   cover both deadline orders on seven S3 operations. Copy and LIST reject
-   malformed XML. NODE-01 checks unhandled invalid text on the production
-   launchers. The Fastly conditional KV tests check late failure before and
-   after dispatch. These focused checks do not replace the release gates.
+1. **Re-review held acceptance at `093cef04` (#715).** Recheck PUL-01B
+   and PUL-01C on one fresh working pack. On Fastly Native, a failed or
+   regressing request clock must end the invocation before another mutation.
+   Framing an upload must leave time to dispatch it. Keep both deadline orders
+   for all seven S3 operations. Check copy byte order marks, echoed LIST
+   cursors, error responses and long keys on both Node targets and Fastly
+   Native. Preserve the NODE-01 invalid text and conditional write controls.
+   PUL-01D still owns timeout precedence for late, malformed KV read metadata.
 2. **Release-owner decision pending.** Record accept or hold on the PR with
    owner, date, reviewed source and evidence commit, review link and any
    conditions. Merging the evidence alone does not accept the freeze.

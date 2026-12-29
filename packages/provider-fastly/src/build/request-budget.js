@@ -63,7 +63,13 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
         '__request_diag_kv_dispatch(index);\n    status = fastly_kv_store_' + call + '(storeHandle[0]');
     }
   }
-  if (source.includes('__s3_deadlines[index] = start +')) replace('__s3_deadlines[index] = start + i64(binding.timeout) * 1000000;', '__s3_deadlines[index] = min<i64>(__request_deadline, start + i64(binding.timeout) * 1000000);');
+  if (source.includes('__s3_deadlines[index] = start +')) {
+    // S3 owns its wait. Share the checked request clock for every monotonic
+    // sample, including reads around select, but keep SigV4 on wall time.
+    const clock = 'function __s3_clock(id: i32): i64 {';
+    replace(clock, clock + '\n  if (id == 1) return __request_remaining() > 0 ? __request_last_clock : -1;');
+    replace('__s3_deadlines[index] = start + i64(binding.timeout) * 1000000;', '__s3_deadlines[index] = min<i64>(__request_deadline, start + i64(binding.timeout) * 1000000);');
+  }
   if (source.includes('function __pulse_fastly_write_binary(')) replace('const written = new StaticArray<i32>(1); let offset = 0;\n  while (offset < data.length) {', 'const written = new StaticArray<i32>(1); let offset = 0;\n  while (offset < data.length) { if (!__request_check()) return 1;');
   replace('function __pulse_fetch_request_check(index: i32): bool { return true }', 'function __pulse_fetch_request_check(index: i32): bool { return __request_check(index) }');
   replace('function __pulse_fetch_request_remaining(): i32 { return 2147483647 }', 'function __pulse_fetch_request_remaining(): i32 { return __request_remaining() }');

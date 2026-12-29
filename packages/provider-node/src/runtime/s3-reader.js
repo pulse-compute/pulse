@@ -178,7 +178,9 @@ async function readS3(effect, options, lookup) {
     if (reading) return protocol.normalizeResult(operation, { status: 'found', byteLength: total, hex: Buffer.concat(chunks, total).toString('hex') });
     if (copying) {
       if (rejected) return rejected;
-      const xml = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, total));
+      // Preserve the bytes' leading U+FEFF. As with LIST, only the XML parser
+      // may consume the optional mark, so two marks cannot both disappear.
+      const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks, total));
       const ok = protocol.copyAcknowledged(xml);
       check();
       return ok ? protocol.normalizeResult(operation, { status: 'copied' }) : failure('protocol');

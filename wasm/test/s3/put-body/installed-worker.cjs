@@ -8,7 +8,7 @@ const cwd = process.cwd();
 const installed = createRequire(path.join(cwd, 'package.json'));
 const { acceptanceToolchain } = require('../acceptance-toolchain.cjs');
 const { wireCases } = require('./wire-cases.cjs');
-const { abiCases } = require('./abi-cases.cjs');
+const { abiCases, framingCases } = require('./abi-cases.cjs');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 async function main() {
   const portable = process.argv[2] === '--abi-and-node';
@@ -145,6 +145,7 @@ async function main() {
         wasmFile = path.join(built.outDir, 'bin/main.wasm');
         const wasm = fs.readFileSync(wasmFile);
         receipt.builds[profile].wasmSha256 = hash(wasm);
+        framingCases(tc, wasm, secrets, config[profile].fastly, record);
         await abiCases(tc, wasm, secrets, cap, record);
         if (portable) continue;
       }

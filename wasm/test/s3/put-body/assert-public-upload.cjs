@@ -67,6 +67,8 @@ async function main() {
       bindings[host].bindings.s3.objects.maxUploadBytes = payload.length;
       for (const kind of ['javascript','native']) config[host+kind] = {host,target:kind,[host]:{...bindings[host],...(host==='fastly' && kind==='javascript' ? {maxDurationMs:undefined} : {})}};
     }
+    config.fastlynative.fastly.maxDurationMs = 1000;
+    config.fastlynative.fastly.bindings.s3.objects.timeoutMs = 100;
     fs.writeFileSync(path.join(cwd,'.pulse/config.ts'), "import { defineConfig } from '@pulse-compute/pulse'; export default defineConfig(_=>("+JSON.stringify(config)+"));");
     const project = profile => tc.resolveProject({cwd,profile});
     assert.equal(tc.inspectProject(project('fastlyjavascript')).provider.targetSupport.project.status,'blocked');
@@ -76,6 +78,7 @@ async function main() {
     const compiled = tc.compileNativeProjectInMemory(project('nodenative'));
     const runNode = tc.driver.prepareNativeExecution({nativeArtifact:compiled.native,applicationPlan:compiled.plan});
     const fastly = tc.compileFastly(project('fastlynative'));
+    require('./abi-cases.cjs').framingCases(tc, fastly.wasm, secrets, config.fastlynative.fastly);
     const fixture = {status:200, headers:{'content-length':'0',etag:'"fixture"'}, body:''};
     for (const mode of ['nodejavascript','nodenative','fastlynative']) {
       for (const length of [payload.length+1, payload.length]) {

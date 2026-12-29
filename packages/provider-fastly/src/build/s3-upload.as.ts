@@ -99,9 +99,13 @@ declare function __s3_upload_framing(request: i32, mode: i32): i32
 function __s3_upload_start(index: i32, request: i32, writer: i32, backend: Uint8Array, length: i32): void {
   __s3_upload_length = length;
   const pending = new StaticArray<i32>(1);
-  if (__s3_remaining(index) == 0 || __s3_upload_framing(request, 1) != 0) {
+  // Framing may consume the last tick while we still own both handles.
+  const active = __s3_remaining(index) > 0;
+  const framed = active && __s3_upload_framing(request, 1) == 0;
+  const expired = !active || __s3_remaining(index) == 0;
+  if (expired || !framed) {
     __s3_close_req(request); __s3_close_body(writer);
-    __s3_fail(index, __s3_remaining(index) == 0 ? 'timeout' : 'configuration');
+    __s3_fail(index, expired ? 'timeout' : 'configuration');
     return;
   }
   __s3_dispatched[index] = true;
