@@ -50,13 +50,19 @@ function __s3_upload_poll(index: i32): bool {
   __s3_close_body(body); __s3_close_resp(response);
   return true;
 }
+// A successful readiness check or input close can consume the last tick.
+// Fence the next read, write or normal writer finish on that same deadline.
+function __s3_upload_active(index: i32): bool {
+  if (__s3_remaining(index) > 0) return true;
+  __s3_upload_problem = 'timeout'; return false;
+}
 function __s3_upload_wait(index: i32, handle: i32): bool {
   while (__s3_remaining(index) > 0) {
     if (__s3_upload_poll(index)) return false;
     store<i32>(__s3_upload_io + 28, -1);
     if (__s3_upload_ready(handle, __s3_upload_io + 28) != 0) { __s3_upload_problem = 'transport'; return false; }
     const ready = load<i32>(__s3_upload_io + 28);
-    if (ready == 1) return true;
+    if (ready == 1) return __s3_upload_active(index);
     if (ready != 0) { __s3_upload_problem = 'protocol'; return false; }
     store<i32>(__s3_upload_io + 64, __pulse_fastly_pending[index]); store<i32>(__s3_upload_io + 68, handle);
     const remaining = __s3_remaining(index); if (remaining == 0) break;
@@ -117,7 +123,7 @@ function __s3_upload_start(index: i32, request: i32, writer: i32, backend: Uint8
   __pulse_fastly_pending_mode[index] = PULSE_FASTLY_PENDING_ASYNC;
   const eof = __s3_upload_pump(index, writer);
   __s3_upload_release_input();
-  if (eof) {
+  if (eof && __s3_upload_active(index)) {
     if (__s3_close_body(writer) == 0) return;
     __s3_upload_problem = 'transport';
   } else __s3_upload_abandon(writer);

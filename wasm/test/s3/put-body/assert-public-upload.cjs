@@ -78,7 +78,7 @@ async function main() {
     const compiled = tc.compileNativeProjectInMemory(project('nodenative'));
     const runNode = tc.driver.prepareNativeExecution({nativeArtifact:compiled.native,applicationPlan:compiled.plan});
     const fastly = tc.compileFastly(project('fastlynative'));
-    require('./abi-cases.cjs').framingCases(tc, fastly.wasm, secrets, config.fastlynative.fastly);
+    require('./abi-cases.cjs').deadlineCases(tc, fastly.wasm, secrets, config.fastlynative.fastly);
     const fixture = {status:200, headers:{'content-length':'0',etag:'"fixture"'}, body:''};
     for (const mode of ['nodejavascript','nodenative','fastlynative']) {
       for (const length of [payload.length+1, payload.length]) {

@@ -54,8 +54,14 @@ function instrumentRequestBudget(input, duration, plan, lifecycle, fetchAccounti
     replace(resume, resume + `\n  if (__pulse_invocation_closed || __request_expired || __request_error_response) return ${CANONICAL_NATIVE_RUN_STATUS.INVALID_RESUME};`);
   }
   replace('  const result = pulse_result_handle()', '  if (!__request_check()) { __request_send_timeout(); return; }\n  const result = pulse_result_handle()');
-  if (source.includes('__kv_deadline[index] = start +')) replace('__kv_deadline[index] = start + i64(__KV_timeoutMs) * 1000000;', '__kv_deadline[index] = min<i64>(__request_deadline, start + i64(__KV_timeoutMs) * 1000000);');
-  if (timeoutDiagnostics && source.includes('function __pulse_fastly_kv_conditional_begin(')) {
+  const conditionalKv = source.includes('function __pulse_fastly_kv_conditional_begin(');
+  if (conditionalKv) {
+    // Latch a failed or regressing KV sample on the owning request. A shorter
+    // operation deadline still leaves the handler its remaining request time.
+    replace('return __kv_host_clock();', 'return __request_remaining() > 0 ? __request_last_clock : -1;');
+    replace('__kv_deadline[index] = start + i64(__KV_timeoutMs) * 1000000;', '__kv_deadline[index] = min<i64>(__request_deadline, start + i64(__KV_timeoutMs) * 1000000);');
+  }
+  if (timeoutDiagnostics && conditionalKv) {
     replace('function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyValue): void {',
       'function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyValue): void {\n  __request_diag_kv_reset(index);');
     for (const call of ['list', 'delete', 'lookup', 'insert']) {

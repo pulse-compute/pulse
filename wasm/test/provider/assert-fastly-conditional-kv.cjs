@@ -33,7 +33,7 @@ function run(command, a = authority(), options = {}, compiled = native, expected
   try { result = mock.executeFastlyNativePlatformCapabilities(compiled, {
     request:{method:'POST',body:JSON.stringify(command)},
     conditionalKv:{...options, authority:a, onCall(stage, data) { calls.push({stage,data}); return options.onCall?.(stage,data); }},
-    signal:options.signal, handleStarts:options.handleStarts
+    signal:options.signal, handleStarts:options.handleStarts, monotonicClock:options.monotonicClock
   }); } catch (error) { error.message += ` (case ${cases}: ${command.operation} ${String(command.key).slice(0,40)})`; throw error; }
   assert.equal(result.response.status, expectedStatus);
   assert.equal(result.kvEvidence.bodyFixtures.size, 0, 'acquired read bodies must be closed on every outcome');
@@ -225,6 +225,60 @@ for (const metadataLength of [2000, 2001, 0xffffffff]) {
       assert.equal(count('body_read'), 0, label);
       if (status === 504) assert.equal(result.instance.exports.pulse_fastly_request_expired(), 1, label);
       else assert.deepEqual(body, {status:'failed', reason:delayMs < 10000 ? 'protocol' : 'timeout'}, label);
+    }
+  }
+}
+// One bad budget sample must fence even an unconditional follow-up write.
+// A shorter operation timeout with a healthy clock still permits recovery.
+const readThenWrite = compile(`export default async function handler(ctx) {
+  const store = ctx.kv('catalog');
+  const first = await store.getVersioned('read');
+  const second = await store.insertIfAbsent('marker', 'done');
+  return ctx.json({first, second});
+}`, 'kv-clock.ts', 20000);
+for (const [stage, metadataLength, delayMs] of [
+  ['lookup_wait_v2', 2000, 20], ['lookup_wait_v2', 2001, 20],
+  ['lookup_wait_v2', 2000, 10000], ['body_write', 2000, 10000],
+  ['insert_wait', 2000, 10000]
+]) {
+  for (const fault of ['none', 'error', 'regression']) {
+    const store = authority();
+    store.seed('catalog', 'read', codec.encodeConditionalKvValue('value'), 1n);
+    const label = [stage, metadataLength, delayMs, fault].join('/');
+    let armed = false, sampled = false;
+    const hard = fault !== 'none';
+    const {body, calls, result} = run({}, store, {
+      onCall(name) {
+        if (name === stage) {
+          armed = true;
+          return {delayMs, metadataLength};
+        }
+      },
+      monotonicClock(ms) {
+        if (armed) {
+          armed = false;
+          sampled = true;
+          if (fault === 'error') return {status:1};
+          if (fault === 'regression') return {nanoseconds:0n};
+        }
+        return {nanoseconds:BigInt(1000 + ms) * 1000000n};
+      }
+    }, readThenWrite, hard ? 504 : 200);
+    const dispatched = stage === 'insert_wait' || (!hard && stage !== 'body_write');
+    const count = name => calls.filter(c => c.stage === name).length;
+    assert.equal(sampled, true, label);
+    assert.equal(result.instance.exports.pulse_fastly_request_expired(), Number(hard), label);
+    assert.equal(count('body_close'), stage === 'body_write' ? 2 : 1, label);
+    assert.equal(count('insert'), Number(dispatched), label);
+    assert.equal(Boolean(store.get('catalog', 'marker')), dispatched, label);
+    if (hard && stage === 'lookup_wait_v2') {
+      assert.equal(count('body_read'), 0, label);
+      assert.equal(count('open'), 1, label);
+    }
+    if (!hard) {
+      if (stage === 'lookup_wait_v2' && delayMs === 10000) assert.deepEqual(body.first, {status:'failed', reason:'timeout'});
+      if (stage === 'lookup_wait_v2') assert.deepEqual(body.second, {status:'stored'});
+      else assert.deepEqual(body.second, {status:dispatched ? 'unknown' : 'not-stored', reason:'timeout'});
     }
   }
 }
