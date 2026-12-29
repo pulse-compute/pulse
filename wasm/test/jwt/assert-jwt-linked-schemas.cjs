@@ -95,9 +95,11 @@ async function exercise(cwd) {
   const native = tc.compileNativeProjectInMemory(node).native;
   const built = tc.buildProject(tc.resolveProject({ cwd, profile: 'fastly-native' }));
   const fastly = { wasm: fs.readFileSync(path.join(built.outDir, 'bin/main.wasm')) };
-  async function run(mode, route, body, authorization) {
-    const request = { method: 'POST', path: '/' + route, url: 'https://app.example/' + route, body: JSON.stringify(body),
+  function requestFor(route, body, authorization) {
+    return { method: 'POST', path: '/' + route, url: 'https://app.example/' + route, body: JSON.stringify(body),
       headers: [['content-type', 'application/json'], ['authorization', authorization]] };
+  }
+  async function run(mode, request) {
     if (mode === 'fastly-native') return tc.executeFastlyNativePlatformCapabilities(fastly, { request, clockUnixSeconds: now }).response;
     return (await tc.executeCanonicalNativeModule(native, tc.driver.executionOptions(node.providerConfig, {
       request, strict: true, captureJwtWallClock: () => ({ trusted: true, unixEpochSeconds: now })
@@ -106,7 +108,7 @@ async function exercise(cwd) {
   let cases = 0;
   for (const mode of ['node-native', 'fastly-native']) {
     for (const [route, body] of accepted) {
-      const response = await run(mode, route, body, valid);
+      const response = await run(mode, requestFor(route, body, valid));
       assert.equal(response.status, 200, `${mode} /${route}`);
       const value = JSON.parse(response.body);
       assert.deepEqual(value, body, `${mode} /${route}`);
@@ -115,10 +117,25 @@ async function exercise(cwd) {
       cases++;
     }
     for (const [route, body] of rejected) {
-      await assert.rejects(async () => run(mode, route, body, valid), error => Boolean(error.code), `${mode} /${route} must reject`);
+      await assert.rejects(run(mode, requestFor(route, body, valid)), error => mode === 'node-native'
+        ? error.code === 'PULSE_SCHEMA_DECODE'
+        : error.code === 'PULSE_FASTLY_NATIVE_PLATFORM_CAPABILITIES_MOCK_EXECUTION_FAILED' && error.detail?.lastError === 1005,
+      `${mode} /${route} must reject the schema value`);
       cases++;
     }
-    await assert.rejects(async () => run(mode, 'optional', { name: 'a' }, forged), error => /JWT|FASTLY/.test(error.code), `${mode} forged signature`);
+    const request = requestFor('optional', { name: 'a' }, forged);
+    if (mode === 'node-native') {
+      await assert.rejects(run(mode, request), { code: 'PULSE_JWT_SIGNATURE_INVALID' });
+    } else {
+      // The mock wraps both schema and JWT failures in the same execution error.
+      // Inspect the handled JWT failure and its precise reason in the guest.
+      const result = tc.executeFastlyNativePlatformCapabilities(fastly, {
+        request, clockUnixSeconds: now, allowHandledJwtError: true
+      });
+      assert.ok(result.response.status >= 400, 'forged signature must not succeed');
+      assert.equal(result.instance.exports.pulse_fastly_last_error(), 1008, 'JWT failure');
+      assert.equal(result.instance.exports.pulse_fastly_jwt_error(), 7, 'SIGNATURE_INVALID');
+    }
     cases++;
   }
   console.log(`ok - ${cases} optional, ScalarRecord and JsonValue cases beside linked ES256 on Node and Fastly Native`);

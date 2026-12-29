@@ -39,22 +39,27 @@ function writeProject(cwd) {
   }
   if (withStatus) fs.writeFileSync(path.join(cwd, 'schemas.ts'), `import { defineSchemaRegistry, schema } from '@pulse-compute/pulse/schema'
 export interface Reply { id_token: string, access_token: string }
-export default defineSchemaRegistry({ schemas: { 'app.Reply': schema<Reply>() } })
+export interface OptionalReply { id_token: string, access_token?: string, token_type?: string }
+export default defineSchemaRegistry({ schemas: {
+  'app.Reply': schema<Reply>(), 'app.OptionalReply': schema<OptionalReply>()
+} })
 `);
   const policy = JSON.stringify({ algorithms: ['RS256'], key: { type: 'jwks', keys: [jwk] },
     issuer, audience: 'client', requiredClaims: ['sub', 'exp', 'iat'] });
+  // Keep the required-field control beside the optional response from #708.
+  const exchange = (route, schema) => `app.get('${route}', async ctx => {
+  const reply = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).jsonWithStatus<{id_token:string}>('${schema}')
+  if (reply.status !== 200 || !reply.value) return ctx.text('denied', {status:403})
+  const verified = await jwt.verify(ctx, reply.value.id_token, ${policy})
+  return ctx.text(verified.claims.sub as string)
+})
+`;
   // The application owns the expected nonce. The constant stands in for a
   // previously loaded transaction. No token endpoint value selects the key.
   fs.writeFileSync(path.join(cwd, 'app.ts'), `import { Pulse } from '@pulse-compute/pulse'
 import { jwt } from '@pulse-compute/jwt'
 const app = new Pulse({auto:true})
-${withStatus ? `app.get('/exchange', async ctx => {
-  const reply = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).jsonWithStatus<{id_token:string}>('app.Reply')
-  if (reply.status !== 200 || !reply.value) return ctx.text('denied', {status:403})
-  const verified = await jwt.verify(ctx, reply.value.id_token, ${policy})
-  return ctx.text(verified.claims.sub as string)
-})
-` : `app.get('/callback', async ctx => {
+${withStatus ? exchange('/exchange', 'app.Reply') + exchange('/optional', 'app.OptionalReply') : `app.get('/callback', async ctx => {
   const exchange = await ctx.fetch('${endpoint}', {method:'POST', body:'code=test'}).json<{id_token?: string}>()
   const verified = await jwt.verify(ctx, exchange.id_token, ${policy})
   if (verified.claims.nonce !== '${nonce}') return ctx.text('denied', {status:403})
@@ -96,6 +101,9 @@ async function exercise(cwd) {
   const authorization = 'Bearer ' + alternate;
   const rows = withStatus ? [
     { name: 'status projection', upstream: 200, value: valid, authorization },
+    { name: 'optional fields present', upstream: 200, value: valid, authorization,
+      optional: { access_token: 'unused-access-value', token_type: 'Bearer' } },
+    { name: 'optional fields absent', upstream: 200, value: valid, authorization, optional: {} },
     { name: 'bad compact', upstream: 200, value: 'invalid-compact-input', authorization, error: 'MALFORMED' },
     { name: 'unexpected success status', upstream: 201, value: valid, denied: true },
     { name: 'declined exchange', upstream: 400, value: valid, authorization, denied: true },
@@ -126,10 +134,10 @@ async function exercise(cwd) {
   const modes = ['fastly-native', 'node-native', 'node-javascript', 'fastly-javascript'];
   for (const mode of modes) for (const row of rows) {
     const label = mode + ' / ' + row.name;
-    const route = row.bearer ? '/bearer' : row.upstream ? '/exchange' : '/callback';
+    const route = row.optional ? '/optional' : row.bearer ? '/bearer' : row.upstream ? '/exchange' : '/callback';
     const request = { method: 'GET', path: route, url: 'https://app.example' + route,
       headers: row.authorization ? [['authorization', row.authorization]] : [] };
-    const body = JSON.stringify({ id_token: row.value, access_token: 'unused-access-value' });
+    const body = JSON.stringify({ id_token: row.value, ...(row.optional ?? { access_token: 'unused-access-value' }) });
     const observed = [], sent = [];
     const options = {
       strict: true, bindings, schemaCodecs, onEffectObservation: event => observed.push(event), log: event => observed.push(event),
