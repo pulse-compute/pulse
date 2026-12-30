@@ -1,14 +1,13 @@
 # PUL-01 · RC.2 architecture freeze proposal
 
-**29 December 2026 · Independent re-review held acceptance at PUL-01A.**
-
-Recommend holding the current API, target matrix and package boundaries fixed.
-The original standalone reproduction below covers buffered HTTP overflow.
-The four original reproductions passed on PUL-01A. Wider checks exposed
-additional storage failures. Release qualification remains open.
+**30 December 2026 · Recommend accepting the scope through #718.**
+Release-owner approval remains pending. The [re-review](#post-repair-review)
+covers the storage repairs that followed the original hold at #715.
+Keep the API, target matrix and package boundaries fixed. Defer PUL-01G.
 
 | Decision input | Identity |
 | --- | --- |
+| Re-reviewed latest through #718 | `740ff6507e8748ae9724a6f78bceb1f8bc6e2237` |
 | Published RC.1 comparison | `d8fbeb2bbcc66494b7ccbbe0a13cd6bd5cec4c26` |
 | Reviewed Pulse source through #713 | `af847aab6d83bbfeb052c6f7acb5799ddfbcf86a` |
 | QUAL-00 working pack used for both clean consumer runs | `f0e4c355f43562961def84fe5eb34fb6fe6edc1f` |
@@ -144,6 +143,62 @@ These are focused regressions, separate from clean-pack evidence.
 | #710 and #516 | The earlier 142/251 release-profile result remains partial. The recovery runner passed in 70.98 s under its 90 s limit. CLI workflow and both workspace and installed retained-report checks passed. Keep report identity diagnostics and reopen on a reproducible clean-source mismatch. |
 | External package | Passed 11 contract checks against the working contracts, eight required-read checks and four FC-ABI-06 verifier tests. Recomputed the offline matrix with `node test/qualification/fc-abi-06/verify.mjs` in the independent checkout. Exact release peer installation remains separate. |
 
+## Post-repair review
+
+The [working-pack receipt](review.json) binds this review to the tree of
+[PR #718](https://github.com/pulse-compute/pulse/pull/718). Its tested head
+and the merged commit both resolve to
+`f0c5def8ef5fab58a869a8bd1fe80c702f766d85`. Compared with published RC.1,
+the release catalog differs only in crypto and S3 support descriptions.
+Keep the cache extension independent. No release version changed.
+
+### Focused replay
+
+The original candidate was built on Node 24.24.0. This independent Linux
+x64 replay used Node 24.19.0. It verified the archive inventory, tarball
+SHA-256 and lockfile integrity, then restored all 20 packages offline.
+The replay checked 1,264 package files against tarball bytes in each
+consumer. The local adapters replaced npm installation with a copy of the
+restored modules and the pinned dependency lock. The PUL-01 adapter used
+the E/F manifest and lock digests. The package and behavior checks remained
+in place. PUL-02 still requires its own clean installation.
+
+| Check | Result |
+| --- | --- |
+| PUL-00 | Three 5,000-row editions on Node JavaScript, Node Native and Fastly Native. Publication, replay, retained-value boundaries and the expected Fastly JavaScript exclusion matched. |
+| PUL-01 and NODE-01 | All 33 entry points resolved. Fixed and chunked HTTP input at 2 MiB, one byte over and recovery returned 200, 413 and 200 on both Node targets. The direct guest retained its separate unhandled-error result. Invalid UTF-8 and launcher lifecycle checks passed. |
+| Conditional KV | All 212 clock faults terminated at 504 without a follow-up marker or late dispatch. All 110 healthy controls passed. All 72 acquired read bodies closed once. The 2,079 matrix, 162 cleanup, 81 direct dispatch and 20 boundary observations matched. |
+| Metadata | At 9,999 ms oversized metadata failed with protocol error. At 10,000 and 10,001 ms the operation timed out. At 20,000 ms the request returned 504. Rejected bodies closed once without a read. |
+| S3 | Passed 204 reads, 129 writes, 300 LIST and DELETE executions, 168 transfers and 138 upload cases. An additional 168 deadline probes and 36 acknowledgement and cleanup probes matched the repaired results. |
+
+Recheck against the E/F archive identified by the SHA-256 of its
+`SHA256SUMS` file. Run its offline `verify.py` before comparing reports.
+The receipt hashes each observation array as UTF-8 JSON with sorted object
+keys, compact separators and original row order. Compare the PUL-00 and
+PUL-01 results separately from their recorded Node versions. Both sets of
+application artifact hashes matched.
+
+Seven KV fixture binaries differed only in the 128-byte UTF-16LE plan
+hash. Recomputing the plan with the original and current absolute source
+paths reproduced both values. Both Native upload Wasm digests matched,
+but the full build reports had different digests. Retain both identities.
+No artifact substitution or claim of a reproducible seal follows.
+The first local S3 attempts stopped on inherited module search paths and
+a missing fixture. A fresh isolated retry completed the full sequence.
+
+### Hosted evidence boundary
+
+The replay verified the original deployed artifact, independent provider
+observations and cleanup receipts offline. It sent no new hosted requests.
+Three 500s and a 503 preceded readiness. One startup response lacked the
+expected Denver suffix, so the original all-traffic location check failed.
+After readiness 28 requests returned 200 and three expected denials returned
+403. Six stored uploads had exact readbacks. For five uncertain timeouts
+the last independent reads still returned 404 after 39–64 seconds. No
+rollback guarantee follows. Three LIST pages matched provider inventory.
+Keep hosted capacity, deployed cross-location K4 and release qualification
+open. No downstream performance decision changes Pulse scope.
+
 ### Remaining work and decision
 
 Retain the delivered list/delete (#599), tag-byte preservation (#594),
@@ -156,25 +211,10 @@ the open forwarder experiment
 release approvals. Application policy, purge timing and rollout stay with
 their owners. No downstream sign-off is required.
 
-1. **Re-review held acceptance at `093cef04` (#715).** Independently
-   recheck PUL-01A through PUL-01F on one fresh working pack. In the Fastly
-   Native fixture, inject one failed or regressing conditional KV clock
-   sample. Verify a 504 and no subsequent mutation even if the clock recovers.
-   With a healthy clock, a shorter operation timeout must leave the handler
-   its remaining request time.
-   Check the upload deadline after framing, readiness and input release.
-   Verify the next read, write or normal finish starts before expiry.
-   A failed acknowledgement wait that consumes the operation budget leaves
-   the outcome unknown with reason `timeout`. Keep both deadline orders
-   for all seven S3 operations. Check copy byte order marks, echoed LIST
-   cursors, error responses and long keys on both Node targets and Fastly
-   Native. Preserve the NODE-01 invalid text and conditional write controls.
-   For Fastly KV reads, check oversized metadata at 9,999 ms (protocol),
-   10,000 and 10,001 ms (timeout), and the 20,000 ms request deadline (504).
-   Each rejected read must close the acquired body once without reading it.
-   Separately compare hosted KV reads, uploads and paginated LIST with
-   independent provider observations. Record startup failures and the
-   readback window. A missing object after a timeout does not prove rollback.
+1. **Focused re-review complete.** Retain the original #715 hold and
+   pre-fix failures. The [post-repair evidence](review.json) supersedes
+   the request to repeat these probes on a single working pack. Recheck
+   affected behavior if the reviewed source changes.
 2. **Release-owner decision pending.** Record accept or hold on the PR with
    owner, date, reviewed source and evidence commit, review link and any
    conditions. Merging the evidence alone does not accept the freeze.
