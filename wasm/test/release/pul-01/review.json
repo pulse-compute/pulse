@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "pulse.pul-01.review.v1",
+  "date": "2026-12-30",
+  "kind": "working-pack-replay",
+  "latest": "740ff6507e8748ae9724a6f78bceb1f8bc6e2237",
+  "testedHead": "5e3c93a4b27763adf4bbd91ea2037d9e76ad51f2",
+  "tree": "f0c5def8ef5fab58a869a8bd1fe80c702f766d85",
+  "packSha256": "7641c586a6bba940353b9e8eacb78daf20980b40a294757cebf6e3b504238f3a",
+  "catalogSha256": "7eaff778b7f47da7cd404cea4db77178911d43a6184c378035302794d9da2656",
+  "consumerLockSha256": "f8830f90c4e653a424755ef055ad836316a8cf12e1a9cc087f0d9f259a052ec0",
+  "archiveChecksumsSha256": "5c14b92d5db716f192a2c8f72207d21a41da05e96a85a448a19af1ffb2103525",
+  "packageFilesVerified": 1264,
+  "releaseVersion": "1.0.0-rc.1",
+  "node": "v24.19.0",
+  "archiveNode": "v24.24.0",
+  "platform": "linux-x64",
+  "installation": "offline-tarball-restore",
+  "sealed": false,
+  "newHostedRequests": 0,
+  "ownerApprovalClaimed": false,
+  "pul00": {
+    "status": "complete",
+    "reportSha256": "ef29b54174a9087f02be68237e470aff905db83a8ad51651cf41f0c723261fce",
+    "artifacts": {
+      "js/application/app.js": "687d7109a5aa953ca5485b7ffe33b24551e724306287318b7b7315f110552625",
+      "js/schema-json-codecs.cjs": "2ad89b227ab04c10f8220a0464738487c0ecb6f06b17afe92341f7c57d4d3841",
+      "native/canonical-native.wasm": "01aca58b4ed5ad069cfff77f589118102f66f2ff30bee5facb14eb7ee97e9f5f",
+      "edge/bin/main.wasm": "8a4c6b22f53f549579f520060142245517de8f223a0c1669ed76bd9263a56e82"
+    },
+    "excluded": [
+      "fastly-conditional-kv-incomplete",
+      "fastly-javascript-s3-raw-headers-unavailable"
+    ],
+    "targets": [
+      "js",
+      "native",
+      "edge"
+    ],
+    "rowsPerEdition": 5000,
+    "editionsPerTarget": 3
+  },
+  "pul01": {
+    "status": "complete",
+    "reportSha256": "a9cbb55b63c60bdc8b339ff0d2ded31919e3ffd501b2cd3d4a03b8658e80aa62",
+    "artifacts": {
+      "js/application/app.js": "2aae88d19741681849ec77c52d6d6ec4ae16f16fbacb40dcdbe7c71c1bb8a50d",
+      "native/canonical-native.wasm": "2c6dbd956714c4d6a28e575652388a08751ad32702d27617474eefd852a6abd9"
+    },
+    "tiers": {
+      "canonical-application": 3,
+      "supported-extension": 8,
+      "implementation": 9
+    },
+    "imports": 33,
+    "limit": 2097152,
+    "http": {
+      "javascript": {
+        "fixed": [
+          200,
+          413,
+          200
+        ],
+        "chunked": [
+          200,
+          413,
+          200
+        ]
+      },
+      "native": {
+        "fixed": [
+          200,
+          413,
+          200
+        ],
+        "chunked": [
+          200,
+          413,
+          200
+        ]
+      }
+    },
+    "direct": {
+      "status": 500,
+      "rejected": [
+        [
+          "request.body.text",
+          "PULSE_BODY_TOO_LARGE"
+        ]
+      ]
+    }
+  },
+  "node01": {
+    "targets": [
+      "native",
+      "javascript"
+    ],
+    "status": "passed",
+    "reportSha256": "e1a91d0343994daf742d42971394cf5df6541bac2e18b28c1e7314b8e8c5740d"
+  },
+  "observations": {
+    "kv-clock": {
+      "rows": 322,
+      "matchingRowsSha256": "b8c9e196265fd262914a4b3c616ef935d1b8c95e3f4dd4392bc6448852521c5b"
+    },
+    "direct": {
+      "rows": 81,
+      "matchingRowsSha256": "2bd3d68218402d17a9d0cc7baa4fe1a836749cb7230b58e03b633e2d8997b0ca"
+    },
+    "matrix": {
+      "rows": 2079,
+      "matchingRowsSha256": "3aebb69a1d0006b8333bf372ada9da447d57dd6c3d7b835d5fe13067ddbde509"
+    },
+    "cleanup": {
+      "rows": 162,
+      "matchingRowsSha256": "4e01a7a4958e1c53b1ae7f861bbcd07feab79f0f45328e1bf0e6bce813493fd0"
+    },
+    "boundary": {
+      "rows": 20,
+      "matchingRowsSha256": "f73cf7fafd142b8b930a231e2f25a893b256ac7de5181650d87bd642bf20c656"
+    },
+    "s3-matrix": {
+      "rows": 168,
+      "matchingRowsSha256": "971a253596c34aa3c87e2f3aae5d203f03ab53855ef10ab11aa25c05837aa7c3"
+    },
+    "s3-errors": {
+      "rows": 36,
+      "matchingRowsSha256": "19b4ab22986b1d1d3008a1dac74dd561c5a00d4616dcbe40caee43fe3aa58fe5"
+    }
+  },
+  "clock": {
+    "total": 322,
+    "normalClockControls": 110,
+    "faults": 212,
+    "failures": 0,
+    "normalClockFailures": 0,
+    "faultFailures": 0,
+    "markerAfterFault": 0,
+    "firstMutationAfterFault": 0,
+    "faultFailuresByStage": {},
+    "acquiredReadBodies": 72,
+    "unclosedReadBodies": 0
+  },
+  "s3": {
+    "reads": 204,
+    "writes": 129,
+    "list-delete": 300,
+    "transfer": 168,
+    "upload": 138
+  },
+  "uploadBuilds": {
+    "nodejavascript": {
+      "buildSha256": "ed1dd7ba07d4f16c1fb81aeebcd64509cad24367976be905bb6d242682447991",
+      "planHash": "ca93da9de7434233aab23c8f3261e434cc720aeaac26e8617a1648e73f94e097"
+    },
+    "nodenative": {
+      "buildSha256": "3dee3b48b5292c225a0300ac212b86350576474fe457bee96bbf8fa7d055ca70",
+      "wasmSha256": "98128e0b109130db3a9b9800c198c80322e1ca102c0f44ddcffdc1956f63a3c8"
+    },
+    "fastlynative": {
+      "buildSha256": "a2ec613b35abef7eaa88a3e243a11709bff708dbf3103de2594570baf57a53c0",
+      "wasmSha256": "cff6599a0507dbab62fd0b90c02a29420abd64672c97dc8504332da56bdbb89d"
+    }
+  },
+  "uploadProbeWasmSha256": "5e533903d444277c707bccce36c18211833f66b9e9c3f3d392d2bd4f7b3def75",
+  "differingIdentities": [
+    "KV guest plan hashes embed absolute consumer paths",
+    "Node Native and Fastly Native upload build report digests differ with matching Wasm"
+  ],
+  "hostedReceiptSha256": "3b2bcda04d5dea4063e86ef92387c6306f8d7a5841dfbc155167a215d0e7c883"
+}
