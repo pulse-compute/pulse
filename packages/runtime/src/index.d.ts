@@ -184,7 +184,18 @@ export type PulseKvDeleteResult =
   | { readonly status: 'not-deleted'; readonly reason: PulseKvNotStoredReason }
   | { readonly status: 'unknown'; readonly reason: 'transport' | 'timeout' | 'unavailable' | 'protocol' };
 
+declare const binaryBody: unique symbol;
+/** Immutable, request-local Fastly Native body. No byte access or JSON conversion. */
+export interface PulseBinaryBody {
+  readonly [binaryBody]: true;
+  readonly byteLength: number;
+  /** Present when the application selects the SHA-256 digest realization. */
+  readonly sha256?: string;
+}
+
 export interface PulseKvNamespace<T = unknown> {
+  /** Fastly Native. Raw bytes without a JSON envelope, 64 KiB total per request. */
+  getBytes(key: string): PulseParallelEffect<PulseKvVersionedResult<PulseBinaryBody>>;
   list(options: PulseKvListOptions): PulseParallelEffect<PulseKvListResult>;
   delete(key: string): PulseParallelEffect<PulseKvDeleteResult>;
   getVersioned(key: string): PulseParallelEffect<PulseKvVersionedResult<T>>;
@@ -319,7 +330,7 @@ export interface PulseContext extends PulseExecutionContext {
   };
   json(value: unknown, descriptor?: PulseJsonResponseOptions | string): PulseResult;
   text(value: string, options?: PulseResponseOptions): PulseResult;
-  response(input?: PulseResponseOptions & { readonly body?: string }): PulseResult;
+  response(input?: PulseResponseOptions & { readonly body?: string | PulseBinaryBody }): PulseResult;
 }
 
 export interface PulseRouteContext extends PulseContext {

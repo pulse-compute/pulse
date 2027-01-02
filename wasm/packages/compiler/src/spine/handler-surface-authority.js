@@ -191,7 +191,7 @@ function extractProviderCall(expression, ctxName, kvAliases = new Map(), options
     }
   }
 
-  if (['get', 'put', 'getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)) {
+  if (['get', 'put', 'getBytes', 'getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)) {
     let store;
     if (receiver && ts.isCallExpression(receiver) && isPropertyAccessNamed(receiver.expression, ctxName, 'kv', options) && receiver.arguments.length === 1) {
       store = receiver.arguments[0];
@@ -199,7 +199,7 @@ function extractProviderCall(expression, ctxName, kvAliases = new Map(), options
       store = kvAliases.get(receiver.text);
     }
     if (store) {
-      if (['getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)
+      if (['getBytes', 'getVersioned', 'insertIfAbsent', 'putExpiring', 'compareAndSwap', 'list', 'delete'].includes(method)
         && !ts.isStringLiteral(store) && !ts.isNoSubstitutionTemplateLiteral(store)) return undefined;
       const expiring = method === 'putExpiring' || (method === 'insertIfAbsent' && current.arguments.length === 3);
       const operation = expiring && method === 'insertIfAbsent' ? 'insertIfAbsentExpiring' : method;
@@ -210,7 +210,7 @@ function extractProviderCall(expression, ctxName, kvAliases = new Map(), options
         if (!(ts.isPropertyAssignment(field) || ts.isShorthandPropertyAssignment(field))
           || !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) || field.name.text !== 'ttl') return undefined;
       }
-      const expected = expiring || method === 'compareAndSwap' ? 3 : ['get', 'getVersioned', 'delete', 'list'].includes(method) ? 1 : 2;
+      const expected = expiring || method === 'compareAndSwap' ? 3 : ['get', 'getBytes', 'getVersioned', 'delete', 'list'].includes(method) ? 1 : 2;
       if (current.arguments.length === expected) {
         return Object.freeze({
           call: current,
