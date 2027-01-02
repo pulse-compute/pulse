@@ -13,14 +13,16 @@ const { executeFastlyNativePlatformCapabilities: run } = require(join(testing, '
 const cwd = mkdtempSync(join(consumer, 'binary-kv-'));
 try {
   mkdirSync(join(cwd, '.pulse'));
-  writeFileSync(join(cwd, '.pulse/config.ts'), `
+  const config = `
 import { defineConfig } from '@pulse-compute/pulse'
 export default defineConfig(scope => ({
   pulse: { entry: 'app.ts', defaultProfile: 'proof', strict: true },
   proof: { host: 'fastly', target: 'native', outDir: 'out',
     fastly: { build: { name: 'bytes' }, bindings: { kv: { images: 'images' } } } }
 }))
-`);
+`;
+  const configFile = join(cwd, '.pulse/config.ts');
+  writeFileSync(configFile, config);
   writeFileSync(join(cwd, 'app.ts'), `
 import { Pulse } from '@pulse-compute/pulse'
 const app = new Pulse({auto:true})
@@ -39,7 +41,8 @@ app.get('/', async ctx => {
 })
 export default app
 `);
-  execFileSync(process.execPath, [join(modules, 'cli/bin/pulse.js'), 'build', '--json'], { cwd });
+  const build = () => execFileSync(process.execPath, [join(modules, 'cli/bin/pulse.js'), 'build', '--json'], { cwd, stdio: 'pipe' });
+  build();
   const wasm = readFileSync(join(cwd, 'out/bin/main.wasm'));
   for (const [size, other, status] of [
     [-1, 0, 404], [0, 0, 200], [1, 0, 200], [777, 500, 200],
@@ -60,6 +63,12 @@ export default app
       assert.deepEqual(response.bodyBytes, bytes);
       assert.equal(new Headers(response.headers).get('content-length'), String(size));
     }
+  }
+  for (const [host, target] of [['node', 'native'], ['node', 'javascript'], ['fastly', 'javascript']]) {
+    const profile = {host, target, outDir:'out'};
+    if (host === 'fastly') profile.fastly = {bindings:{kv:{images:'images'}}};
+    writeFileSync(configFile, config.slice(0, config.indexOf('  proof:')) + '  proof: ' + JSON.stringify(profile) + '\n}))\n');
+    assert.throws(build, error => JSON.parse(error.stderr.length ? error.stderr : error.stdout).error.code === 'PULSE_PROVIDER_CAPABILITY_UNSUPPORTED');
   }
 } finally {
   rmSync(cwd, { recursive: true, force: true });

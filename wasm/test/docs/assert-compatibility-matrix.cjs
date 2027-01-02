@@ -118,7 +118,14 @@ assert.deepEqual(
   Array(4).fill('HS256, ES256, RS256')
 );
 
-assert.equal(HANDLER_SURFACE_DEFINITIONS.every((entry) => entry.targetSupport.javascript), true);
+// Keep the complete set of Native-only surfaces explicit. The installed
+// binary-kv fixture also verifies rejection by both JS targets and Node Native.
+assert.deepEqual(
+  HANDLER_SURFACE_DEFINITIONS.filter(entry => !entry.targetSupport.javascript).map(entry => entry.id),
+  ['ctx.kv.getBytes']
+);
+const binaryKV = fs.readFileSync(path.join(repoRoot, 'wasm/test/kv/binary-kv.md'), 'utf8');
+assert.deepEqual(targetCells(tableRows(binaryKV, capabilityHeader).get('KV getBytes')), ['No', 'No', 'No', 'Native KV hostcalls']);
 const javascriptAwait = HANDLER_SURFACE_DEFINITIONS.find((entry) => entry.id === 'javascript.await');
 assert.ok(javascriptAwait);
 assert.deepEqual(javascriptAwait.targetSupport, { javascript: true, native: false });

@@ -1,5 +1,9 @@
 # Bounded binary KV responses on Fastly Native
 
+| Capability | Node JS | Fastly JS | Node Native | Fastly Native | Notes |
+|---|---|---|---|---|---|
+| KV `getBytes` | No | No | No | Native KV hostcalls | Bounded opaque response body, 64 KiB total per request. |
+
 Run `node wasm/test/kv/binary-kv.cjs <installed-consumer-root>` against a working
 pack. This compiles a guest and exercises the injected host. It makes no
 claims about deployed performance.
