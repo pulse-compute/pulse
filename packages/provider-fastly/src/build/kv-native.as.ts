@@ -29,7 +29,7 @@ function __kv_result(status: string, reason: string = ''): i32 {
 }
 function __kv_failure(index: i32, reason: string): i32 {
   const kind = __pulse_fastly_effect_kind(index);
-  return __kv_result(kind == 15 || kind == 23 ? 'failed' : __kv_dispatched[index] ? 'unknown' : kind == 22 ? 'not-deleted' : 'not-stored', reason);
+  return __kv_result((kind == 15 || kind == 36) || kind == 23 ? 'failed' : __kv_dispatched[index] ? 'unknown' : kind == 22 ? 'not-deleted' : 'not-stored', reason);
 }
 function __kv_fail(index: i32, reason: string): void { __pulse_fastly_ready_effect(index, __kv_failure(index, reason)); }
 function __kv_expired(index: i32): bool {
@@ -219,7 +219,7 @@ function __pulse_fastly_kv_conditional_begin(index: i32, payload: __PulseFastlyV
     const config = new StaticArray<i32>(1);
     __kv_dispatched[index] = true;
     status = fastly_kv_store_delete(storeHandle[0], changetype<usize>(keyBytes), keyBytes.byteLength, 0, changetype<usize>(config), changetype<usize>(pending));
-  } else if (__KV_HAS_READ && kind == 15) {
+  } else if (__KV_HAS_READ && (kind == 15 || kind == 36)) {
     const config = new StaticArray<i32>(1);
     status = fastly_kv_store_lookup(storeHandle[0], changetype<usize>(keyBytes), keyBytes.byteLength, 0, changetype<usize>(config), changetype<usize>(pending));
   } else if (__KV_HAS_WRITE) {
@@ -264,8 +264,13 @@ function __kv_utf8(data: Uint8Array, length: i32): bool {
 // effects enter their waits serially; no result or pending hostcall owns this
 // scratch buffer. Only the written prefix is inspected, including after errors.
 @lazy let __kv_read_buffer: Uint8Array | null = null;
+// Keep the borrowed scratch buffer separate from bodies held across awaits.
+// Limit the sum of live snapshots, even for a parallel group or repeated site.
+let __kv_byte_total: i32 = 0;
 function __kv_read(index: i32, body: i32, generation: u64): i32 {
-  const isList = __KV_HAS_LIST && __pulse_fastly_effect_kind(index) == 23, max = isList ? __KV_envelopeBytes : __KV_wireBytes;
+  const binary = __KV_HAS_BYTES && __pulse_fastly_effect_kind(index) == 36;
+  const isList = __KV_HAS_LIST && __pulse_fastly_effect_kind(index) == 23;
+  const max = binary ? __KV_valueBytes - __kv_byte_total : isList ? __KV_envelopeBytes : __KV_wireBytes;
   // A short list fits in the point-read scratch space. Reserving the
   // entire envelope up front can trap a fixed-memory linked guest even
   // for an empty page. Grow only after actually filling the first buffer.
@@ -289,6 +294,22 @@ function __kv_read(index: i32, body: i32, generation: u64): i32 {
     if (written[0] < 0 || written[0] > capacity) return __kv_failure(index, 'protocol');
     if (!written[0]) break;
     count += written[0]; if (count > max) return __kv_failure(index, 'too-large');
+  }
+  if (binary) {
+    const bytes = buffer.slice(0, count);
+    const body = host_value_object();
+    __pulse_fastly_value(body).binaryBody = bytes;
+    __kv_set(body, 'byteLength', host_value_number(f64(count)));
+    if (!__kv_byte_digest(bytes, body)) return __kv_failure(index, 'unavailable');
+    const left = __kv_remaining(index);
+    if (left <= 0) return __kv_failure(index, left == 0 ? 'timeout' : 'unavailable');
+    const found = __kv_result('found'), version = __kv_token(generation);
+    __kv_private(version);
+    __kv_set(found, 'generation', __pulse_fastly_string_value(version));
+    __kv_set(found, 'value', body);
+    __pulse_fastly_deep_freeze(found);
+    __kv_byte_total += count;
+    return found;
   }
   if (!__kv_utf8(buffer, count)) return __kv_failure(index, 'protocol');
   const parser = new __PulseJsonParser(String.UTF8.decodeUnsafe(buffer.dataStart, count, false), true), parsed = parser.parse();
@@ -338,7 +359,7 @@ function __kv_wait(index: i32): i32 {
   // teardown; never call an unready wait just to drain it, and never retry.
   const ready = __kv_ready(index, pending); if (ready <= 0) return __kv_ready_failure(index, ready);
   const error = new StaticArray<i32>(1), kind = __pulse_fastly_effect_kind(index);
-  if ((__KV_HAS_WRITE || __KV_HAS_DELETE) && kind != 15 && kind != 23) {
+  if ((__KV_HAS_WRITE || __KV_HAS_DELETE) && kind != 15 && kind != 36 && kind != 23) {
     const status = __KV_HAS_DELETE && kind == 22 ? fastly_kv_store_delete_wait(pending, changetype<usize>(error)) : __KV_HAS_WRITE ? fastly_kv_store_insert_wait(pending, changetype<usize>(error)) : 1;
     const remaining = __kv_remaining(index); if (remaining <= 0) return __kv_failure(index, remaining == 0 ? 'timeout' : 'unavailable');
     if (status != 0) return __kv_failure(index, 'transport');
@@ -360,7 +381,7 @@ function __kv_wait(index: i32): i32 {
   }
   if (!acquired) {
     if (status != 0) return __kv_failure(index, 'transport');
-    if (error[0] == 3 && kind == 15) return __kv_result('not-found');
+    if (error[0] == 3 && (kind == 15 || kind == 36)) return __kv_result('not-found');
     if (error[0] == 2 && kind == 23) return __kv_failure(index, 'invalid-cursor');
     return __kv_failure(index, error[0] == 5 ? 'too-large' : error[0] == 6 ? 'unavailable' : error[0] == 7 ? 'throttled' : 'protocol');
   }

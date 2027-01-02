@@ -483,6 +483,13 @@ const HANDLER_SURFACE_DEFINITIONS = Object.freeze([
     nativeBehavior: 'emit-kv-put-effect',
     status: 'supported'
   }),
+  surface({
+    id: 'ctx.kv.getBytes', class: 'effect', canonicalOperation: 'effect.kv.getBytes',
+    publicForms: ["ctx.kv('namespace').getBytes(key)"],
+    awaitPolicy: 'required-when-consumed', validPositions: ['await-expression', 'parallel-member'],
+    targetSupport: { javascript: false, native: true }, nativeBehavior: 'emit-bounded-binary-kv-read',
+    redaction: 'key-generation-value-required', status: 'supported'
+  }),
   ...['getVersioned', 'insertIfAbsent', 'insertIfAbsentExpiring', 'putExpiring', 'compareAndSwap', 'list', 'delete'].map((method) => surface({
     id: `ctx.kv.${method}`, class: 'effect', canonicalOperation: `effect.kv.${method}`,
     publicForms: [`ctx.kv<T>('namespace').${method === 'insertIfAbsentExpiring' ? 'insertIfAbsent' : method}(${

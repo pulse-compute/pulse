@@ -13,7 +13,7 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
   localExecution: true,
   capabilities: [
     'host.extension', 'request', 'fastly.execution', 'fastly.geo', 'fastly.device', 'request.body.forward', 'response.json', 'response.text', 'response.custom', 'fetch',
-    'time.wall-clock', 'crypto.signMacText', 'crypto.randomHandle', 'crypto.verifyMacText', 'crypto.digestText', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'assets.lookup',
+    'time.wall-clock', 'crypto.signMacText', 'crypto.randomHandle', 'crypto.verifyMacText', 'crypto.digestText', 'config.get', 'secret.get', 'kv.get', 'kv.put', 'kv.getBytes', 'kv.getVersioned', 'kv.insertIfAbsent', 'kv.insertIfAbsentExpiring', 'kv.putExpiring', 'kv.compareAndSwap', 'kv.list', 'kv.delete', 'assets.lookup',
     'grip.channel', 'grip.hold', 'grip.publish', 'grip.broadcast', 'jwt.verify', 'jwt.sign',
     'opaque.pass-through', 's3.head', 's3.getText', 's3.putText', 's3.getBody', 's3.list', 's3.delete', 's3.putBody', 's3.copyObject', 's3.readPrefix', 's3.signUpload'
   ],
@@ -39,6 +39,7 @@ const FASTLY_PROVIDER_DESCRIPTOR = canonical.normalizeDescriptor({
     'kv.put': 'fastly.kv-store.put',
     'kv.list': 'fastly.native.kv-store.list',
     'kv.delete': 'fastly.native.kv-store.delete',
+    'kv.getBytes': 'fastly.native.kv-store.getBytes',
     'kv.getVersioned': 'fastly.native.kv-store.getVersioned',
     'kv.insertIfAbsent': 'fastly.native.kv-store.insertIfAbsent',
     'kv.insertIfAbsentExpiring': 'fastly.native.kv-store.insertIfAbsentExpiring',
